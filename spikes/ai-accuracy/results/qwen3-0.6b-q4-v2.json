@@ -1,0 +1,556 @@
+{
+ "summary": {
+  "model": "Qwen3-0.6B-Q4_K_M.gguf",
+  "transport": "cli",
+  "set": "test",
+  "prompt": "v2",
+  "reasoning": "off",
+  "gpu": false,
+  "load_seconds": 0.83,
+  "peak_rss_mb": 730,
+  "passed": 14,
+  "total": 24,
+  "invalid": 1,
+  "by_level": {
+   "easy": "10/10",
+   "medium": "4/8",
+   "hard": "0/6"
+  },
+  "median_seconds": 1.36,
+  "median_tokens": 28,
+  "median_tokens_per_s": 128.7
+ },
+ "rows": [
+  {
+   "id": "t01",
+   "level": "easy",
+   "request": "Put 2026_ in front of every file name",
+   "tokens": 21,
+   "seconds": 2.64,
+   "tokens_per_s": 98.1,
+   "raw": "{\"actions\": [{\"type\": \"add_prefix\", \"text\": \"2026_\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "add_prefix",
+     "text": "2026_"
+    }
+   ],
+   "got": [
+    "2026_budget.xlsx",
+    "2026_plan.docx",
+    "2026_todo.txt"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t02",
+   "level": "easy",
+   "request": "Add _final to the end of the name",
+   "tokens": 17,
+   "seconds": 1.43,
+   "tokens_per_s": 101.3,
+   "raw": "{\"actions\": [{\"type\": \"add_suffix\", \"text\": \"_final\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "add_suffix",
+     "text": "_final"
+    }
+   ],
+   "got": [
+    "thesis_final.pdf",
+    "slides_final.pptx"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t03",
+   "level": "easy",
+   "request": "Replace spaces with underscores",
+   "tokens": 20,
+   "seconds": 1.5,
+   "tokens_per_s": 95.7,
+   "raw": "{\"actions\": [{\"type\": \"replace\", \"find\": \" \", \"with\": \"_\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "replace",
+     "find": " ",
+     "with": "_"
+    }
+   ],
+   "got": [
+    "my_summer_trip.jpg",
+    "to_do_list.txt"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t04",
+   "level": "easy",
+   "request": "Remove the DSC_ prefix",
+   "tokens": 19,
+   "seconds": 1.44,
+   "tokens_per_s": 99.6,
+   "raw": "{\"actions\": [{\"type\": \"remove_prefix\", \"text\": \"DSC_\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_prefix",
+     "text": "DSC_"
+    }
+   ],
+   "got": [
+    "0012.jpg",
+    "0458.jpg"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t05",
+   "level": "easy",
+   "request": "Remove the first 5 characters",
+   "tokens": 23,
+   "seconds": 1.4,
+   "tokens_per_s": 95.6,
+   "raw": "{\"actions\": [{\"type\": \"remove_chars\", \"count\": 5, \"from\": \"start\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_chars",
+     "count": 5,
+     "from": "start"
+    }
+   ],
+   "got": [
+    "hello.txt",
+    "world.md"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t06",
+   "level": "easy",
+   "request": "Delete the last 2 characters of each name",
+   "tokens": 23,
+   "seconds": 1.55,
+   "tokens_per_s": 88.2,
+   "raw": "{\"actions\": [{\"type\": \"remove_chars\", \"count\": 2, \"from\": \"end\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_chars",
+     "count": 2,
+     "from": "end"
+    }
+   ],
+   "got": [
+    "notes.txt",
+    "chapter.doc"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t07",
+   "level": "easy",
+   "request": "Change 'draft' to 'final'",
+   "tokens": 22,
+   "seconds": 1.18,
+   "tokens_per_s": 142.8,
+   "raw": "{\"actions\": [{\"type\": \"replace\", \"find\": \"draft\", \"with\": \"final\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "replace",
+     "find": "draft",
+     "with": "final"
+    }
+   ],
+   "got": [
+    "final_report.pdf",
+    "my_final.txt"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t08",
+   "level": "easy",
+   "request": "Remove the suffix _old",
+   "tokens": 17,
+   "seconds": 1.14,
+   "tokens_per_s": 146.5,
+   "raw": "{\"actions\": [{\"type\": \"remove_suffix\", \"text\": \"_old\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_suffix",
+     "text": "_old"
+    }
+   ],
+   "got": [
+    "config.yaml",
+    "index.html"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t09",
+   "level": "easy",
+   "request": "Remove the text 'copy of ' from the names",
+   "tokens": 18,
+   "seconds": 1.35,
+   "tokens_per_s": 143.0,
+   "raw": "{\"actions\": [{\"type\": \"remove\", \"text\": \"copy of \"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove",
+     "text": "copy of "
+    }
+   ],
+   "got": [
+    "invoice.pdf",
+    "letter.doc"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t10",
+   "level": "easy",
+   "request": "Insert a dash after the 4th character",
+   "tokens": 20,
+   "seconds": 1.19,
+   "tokens_per_s": 104.6,
+   "raw": "{\"actions\": [{\"type\": \"insert\", \"text\": \"-\", \"at\": 4}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "insert",
+     "text": "-",
+     "at": 4
+    }
+   ],
+   "got": [
+    "2024-report.pdf",
+    "2025-budget.xls"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t11",
+   "level": "medium",
+   "request": "Remove 'Screenshot ' from the beginning and replace spaces with dashes",
+   "tokens": 34,
+   "seconds": 1.31,
+   "tokens_per_s": 128.7,
+   "raw": "{\"actions\": [{\"type\": \"remove_prefix\", \"text\": \"Screenshot \"}, {\"type\": \"replace\", \"find\": \" \", \"with\": \"-\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_prefix",
+     "text": "Screenshot "
+    },
+    {
+     "type": "replace",
+     "find": " ",
+     "with": "-"
+    }
+   ],
+   "got": [
+    "2026-01-05.png",
+    "main-window.png"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t12",
+   "level": "medium",
+   "request": "Replace underscores with spaces and add ' (edited)' at the end",
+   "tokens": 36,
+   "seconds": 1.26,
+   "tokens_per_s": 138.8,
+   "raw": "{\"actions\": [{\"type\": \"replace\", \"find\": \"_\", \"with\": \" \"}, {\"type\": \"add_suffix\", \"text\": \" (edited)\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "replace",
+     "find": "_",
+     "with": " "
+    },
+    {
+     "type": "add_suffix",
+     "text": " (edited)"
+    }
+   ],
+   "got": [
+    "holiday photo (edited).jpg",
+    "team meeting notes (edited).txt"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t13",
+   "level": "medium",
+   "request": "Remove all digits from the names",
+   "tokens": 42,
+   "seconds": 1.28,
+   "tokens_per_s": 148.6,
+   "raw": "{\"actions\": [{\"type\": \"remove_chars\", \"count\": 1, \"from\": \"start\"}, {\"type\": \"remove_chars\", \"count\": 1, \"from\": \"end\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_chars",
+     "count": 1,
+     "from": "start"
+    },
+    {
+     "type": "remove_chars",
+     "count": 1,
+     "from": "end"
+    }
+   ],
+   "got": [
+    "rack0.mp3",
+    "023summary.doc"
+   ],
+   "result": "wrong"
+  },
+  {
+   "id": "t14",
+   "level": "medium",
+   "request": "Change the extension from jpeg to jpg",
+   "tokens": 28,
+   "seconds": 1.22,
+   "tokens_per_s": 135.9,
+   "raw": "{\"actions\": [{\"type\": \"replace\", \"find\": \"jpg\", \"with\": \"jpeg\", \"target\": \"extension\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "replace",
+     "find": "jpg",
+     "with": "jpeg",
+     "target": "extension"
+    }
+   ],
+   "got": [
+    "cat.jpeg",
+    "dog.jpeg"
+   ],
+   "result": "wrong"
+  },
+  {
+   "id": "t15",
+   "level": "medium",
+   "request": "Remove the first 2 and the last 2 characters",
+   "tokens": 42,
+   "seconds": 1.32,
+   "tokens_per_s": 146.3,
+   "raw": "{\"actions\": [{\"type\": \"remove_chars\", \"count\": 2, \"from\": \"start\"}, {\"type\": \"remove_chars\", \"count\": 2, \"from\": \"end\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_chars",
+     "count": 2,
+     "from": "start"
+    },
+    {
+     "type": "remove_chars",
+     "count": 2,
+     "from": "end"
+    }
+   ],
+   "got": [
+    "main.py",
+    "data.csv"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t16",
+   "level": "medium",
+   "request": "Add 'backup_' at the start and '_2026' at the end",
+   "tokens": 34,
+   "seconds": 1.55,
+   "tokens_per_s": 101.2,
+   "raw": "{\"actions\": [{\"type\": \"add_prefix\", \"text\": \"backup_\"}, {\"type\": \"add_suffix\", \"text\": \"_2026\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "add_prefix",
+     "text": "backup_"
+    },
+    {
+     "type": "add_suffix",
+     "text": "_2026"
+    }
+   ],
+   "got": [
+    "backup_db_2026.sql",
+    "backup_site_2026.zip"
+   ],
+   "result": "pass"
+  },
+  {
+   "id": "t17",
+   "level": "medium",
+   "request": "Replace 'é' with 'e'",
+   "tokens": 28,
+   "seconds": 1.36,
+   "tokens_per_s": 139.8,
+   "raw": "{\"actions\": [{\"type\": \"replace\", \"find\": \"é\", \"with\": \"e\", \"target\": \"extension\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "replace",
+     "find": "é",
+     "with": "e",
+     "target": "extension"
+    }
+   ],
+   "got": [
+    "café.txt",
+    "résumé.pdf"
+   ],
+   "result": "wrong"
+  },
+  {
+   "id": "t18",
+   "level": "medium",
+   "request": "Remove dots from the name but keep the extension",
+   "tokens": 42,
+   "seconds": 1.82,
+   "tokens_per_s": 99.1,
+   "raw": "{\"actions\": [{\"type\": \"remove_chars\", \"count\": 1, \"from\": \"end\"}, {\"type\": \"remove_chars\", \"count\": 1, \"from\": \"start\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_chars",
+     "count": 1,
+     "from": "end"
+    },
+    {
+     "type": "remove_chars",
+     "count": 1,
+     "from": "start"
+    }
+   ],
+   "got": [
+    "y.file.nam.txt",
+    "1.2..zip"
+   ],
+   "result": "wrong"
+  },
+  {
+   "id": "t19",
+   "level": "hard",
+   "request": "Remove the track number at the start, like '01 - '",
+   "tokens": 20,
+   "seconds": 1.27,
+   "tokens_per_s": 86.3,
+   "raw": "{\"actions\": [{\"type\": \"remove_prefix\", \"text\": \"01 - \"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_prefix",
+     "text": "01 - "
+    }
+   ],
+   "got": [
+    "Intro.mp3",
+    "12 - Finale.mp3"
+   ],
+   "result": "wrong"
+  },
+  {
+   "id": "t20",
+   "level": "hard",
+   "request": "Remove the text in parentheses, together with the space before it",
+   "tokens": 28,
+   "seconds": 1.47,
+   "tokens_per_s": 140.2,
+   "raw": "{\"actions\": [{\"type\": \"remove\", \"text\": \"( \"}, {\"type\": \"remove\", \"text\": \" \"}] } [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove",
+     "text": "( "
+    },
+    {
+     "type": "remove",
+     "text": " "
+    }
+   ],
+   "got": [
+    "report(1).pdf",
+    "photo(copy).jpg"
+   ],
+   "result": "wrong"
+  },
+  {
+   "id": "t21",
+   "level": "hard",
+   "request": "Dates are written like 2024-03-15; change them to 15-03-2024",
+   "tokens": 41,
+   "seconds": 1.46,
+   "tokens_per_s": 107.0,
+   "raw": "{\"actions\": [{\"type\": \"regex\", \"pattern\": \"^(\\\\d{4}-\\\\d{2}-\\\\d{2})$\", \"with\": \"$1-$2-$3\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "regex",
+     "pattern": "^(\\d{4}-\\d{2}-\\d{2})$",
+     "with": "$1-$2-$3"
+    }
+   ],
+   "got": [
+    "2024-03-15 notes.txt",
+    "2023-12-01 minutes.txt"
+   ],
+   "result": "wrong"
+  },
+  {
+   "id": "t22",
+   "level": "hard",
+   "request": "Keep only the part before the first underscore",
+   "tokens": 16,
+   "seconds": 1.25,
+   "tokens_per_s": 121.8,
+   "raw": "{\"actions\": [{\"type\": \"remove_suffix\", \"text\": \"_\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "remove_suffix",
+     "text": "_"
+    }
+   ],
+   "got": [
+    "invoice_2024_final.pdf",
+    "photo_edit_v2.jpg"
+   ],
+   "result": "wrong"
+  },
+  {
+   "id": "t23",
+   "level": "hard",
+   "request": "Delete anything inside square brackets, brackets included",
+   "tokens": 34,
+   "seconds": 1.36,
+   "tokens_per_s": 143.3,
+   "raw": "{\"actions\": [{\"type\": \"regex\", \"pattern\": \".*?\\\\[.*?\\\\]\", \"with\": \"$1\\\\[.*?\\\\]\"}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "regex",
+     "pattern": ".*?\\[.*?\\]",
+     "with": "$1\\[.*?\\]"
+    }
+   ],
+   "result": "invalid",
+   "error": "IndexError: no such group"
+  },
+  {
+   "id": "t24",
+   "level": "hard",
+   "request": "Move the year from the end to the start, e.g. 'report 2024' becomes '2024 report'",
+   "tokens": 43,
+   "seconds": 1.38,
+   "tokens_per_s": 144.4,
+   "raw": "{\"actions\": [{\"type\": \"insert\", \"text\": \"2024\", \"at\": 1}, {\"type\": \"insert\", \"text\": \" report\", \"at\": 1}]} [end of text]\n\n\n",
+   "actions": [
+    {
+     "type": "insert",
+     "text": "2024",
+     "at": 1
+    },
+    {
+     "type": "insert",
+     "text": " report",
+     "at": 1
+    }
+   ],
+   "got": [
+    "r report2024eport 2024.pdf",
+    "s report2024ummary 2025.doc"
+   ],
+   "result": "wrong"
+  }
+ ]
+}

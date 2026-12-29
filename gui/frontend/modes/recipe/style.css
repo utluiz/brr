@@ -1,0 +1,178 @@
+/* Recipe mode. What differs from the panels is the top: a palette of
+   actions and the steps made from them.
+   The colours, the type and every part shared with the other modes (a
+   field, a button, the tree, the list, the footer) are the design
+   system's: /theme.css. This file adds the parts only this mode has: a
+   chip, a saved recipe, a step. They are built from the same tokens. */
+
+:root { --tree-w: 230px; }
+
+body {
+  display: grid;
+  grid-template-rows: auto auto minmax(140px, 1fr) auto;
+  gap: 8px;
+  padding: 8px;
+}
+
+label.check { min-height: 20px; }
+
+/* ------------------------------------------------------------ path bar -- */
+.pathbar { display: flex; align-items: center; gap: 8px; }
+.pathbar input[type="text"] { flex: 1; min-width: 0; }
+.pathbar label.check { margin-left: 4px; }
+#folders[aria-pressed="true"] { font-weight: 600; }
+
+/* -------------------------------------------------------------- recipe -- */
+.recipe { display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: 46vh; }
+
+/* Every action, one click away: a chip for each thing a person wants to do. */
+.palette { display: flex; align-items: flex-start; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; }
+.chip {
+  appearance: none;
+  height: var(--h-2); padding: 0 10px 0 7px;
+  border: 1px solid var(--line); border-radius: var(--r-pill);
+  background: var(--bg-2); color: var(--text); font-weight: 500; white-space: nowrap;
+}
+.chip::before { content: "+"; margin-right: 4px; opacity: .6; font-weight: 400; }
+.chip:hover { background: var(--sel); border-color: var(--accent-edge); }
+.chip.apart { margin-left: 6px; padding: 0 10px; background: none; }
+.chip.apart::before { content: none; }
+.chip.apart[aria-pressed="true"] { border-color: var(--accent); }
+
+/* Under the palette, side by side while they fit: the saved recipes, and
+   the steps the engine suggests for the names as they stand. One click each. */
+.shelves { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.shelves:not(:has(> :not([hidden]))) { display: none; }
+.shelf { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.shelf .caption { margin: 0 3px 0 4px; color: var(--text-2); }
+.shelf .list { display: contents; }
+
+/* A saved recipe: its name uses it, its ✕ deletes it. */
+.kept {
+  display: inline-flex; align-items: center; height: var(--h-2); max-width: 100%;
+  border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--bg-2);
+}
+.kept:hover { background: var(--sel); border-color: var(--accent-edge); }
+.kept.current { border-color: var(--accent); background: var(--sel); }
+.kept .chip { height: 24px; max-width: 240px; padding-right: 2px; border: 0; background: none; overflow: hidden; text-overflow: ellipsis; }
+.kept .chip::before { content: "★"; font-size: 10px; opacity: .7; }
+.kept.current .chip::before { opacity: 1; color: var(--accent); }
+.kept .chip:disabled { opacity: .5; }
+.forget {
+  appearance: none; flex: none; width: 20px; height: 20px; margin-right: 3px; padding: 0; border: 0; border-radius: var(--r-pill);
+  background: none; color: var(--text-2); font-size: 9px; opacity: .45;
+}
+.kept:is(:hover, :focus-within) .forget { opacity: 1; }
+.forget:hover { background: var(--danger-bg); color: var(--danger); }
+.chip.back::before { content: "↩"; }
+.naming { display: inline-flex; align-items: center; gap: 5px; margin: 0; }
+.naming input { width: 190px; height: var(--h-2); padding: 0 9px; border-color: var(--accent); border-radius: var(--r-pill); outline: none; }
+.naming button { height: 24px; padding: 0 11px; border: 0; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.naming .said { color: var(--danger); }
+.chip.idea { border-style: dashed; border-color: var(--accent-edge); background: var(--accent-bg); }
+.chip.idea::before { content: "✦"; font-size: 10px; opacity: .8; }
+.chip.idea:hover { background: var(--sel); }
+
+.finder { position: relative; flex: none; width: 164px; }
+.finder input { width: 100%; height: var(--h-2); padding: 0 9px; border-radius: var(--r-pill); }
+.found { position: absolute; z-index: 10; top: 30px; right: 0; width: 430px; max-height: 52vh; overflow: auto; padding: 4px; }
+.found .group { padding: 7px 8px 2px; font-size: var(--size-s); font-weight: 600; opacity: .6; }
+.found .group:first-child { padding-top: 3px; }
+.found .hit { display: flex; gap: 10px; padding: 3px 8px; border-radius: var(--r-1); white-space: nowrap; }
+.found .hit b { flex: none; min-width: 118px; font-weight: 600; }
+.found .hit span { overflow: hidden; text-overflow: ellipsis; opacity: .7; }
+.found .none { padding: 6px 8px; color: var(--text-2); }
+
+/* The steps. One line each; the step being worked on opens below its line.
+   A step is a panel: it takes the panel's line, corner and, when it is the
+   one worked on, the accent. */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow: auto; min-height: 0; }
+.steps:empty { display: none; }
+.step { border: 1px solid var(--line); border-radius: var(--r-3); background: var(--stripe); }
+.step.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-bg); }
+.step.dragging { opacity: .85; box-shadow: 0 6px 18px var(--shadow); }
+.step.fresh { animation: fresh 1.4s ease-out; }
+@keyframes fresh { from { background: var(--mark); } }
+@media (prefers-reduced-motion: reduce) { .step.fresh { animation: none; } }
+.step .row { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 3px 6px; }
+
+.grip {
+  appearance: none; flex: none; width: 20px; height: var(--h); padding: 0; border: 0; border-radius: var(--r-1);
+  background: none; color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; cursor: grab; touch-action: none;
+}
+.grip:hover { background: var(--hover); color: var(--text); }
+.step.dragging .grip { cursor: grabbing; }
+.step.fixed .grip { visibility: hidden; }
+
+.sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex: 1; min-width: 0; }
+.sentence b { font-weight: 600; }
+.sentence .word { white-space: nowrap; }
+.step.off .sentence { opacity: .5; }
+
+.step :is(input[type="text"], input[type="number"], select) { min-width: 0; }
+.step input[type="text"] { width: 15ch; }
+.step input[type="text"].short { width: 6ch; }
+.step input[type="text"].long { width: 26ch; }
+.step input[type="number"] { width: 7ch; }
+.step .value { display: inline-flex; gap: 4px; }
+.step .combo { display: inline-flex; }
+.step .combo input[type="text"] { flex: none; width: 19ch; } /* the longest format of the list, YYYY-MM-DD hh.mm.ss */
+.step .needs { outline: 2px dashed var(--accent-edge); outline-offset: 1px; border-radius: var(--r-2); }
+body:has(.step.dragging) { -webkit-user-select: none; user-select: none; cursor: grabbing; }
+
+/* Words to switch on or off, each on its own. */
+.set { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.set button { padding: 0 7px; border-radius: var(--r-pill); background: var(--bg); color: var(--text-2); font-weight: 400; }
+.set button[aria-pressed="true"] { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
+
+.badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.badge { padding: 1px 7px; border-radius: var(--r-pill); background: var(--hover); color: var(--text-2); white-space: nowrap; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; }
+.step.active .badges { display: none; }
+
+.result { flex: none; min-width: 78px; max-width: 34ch; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.result { appearance: none; height: 20px; padding: 0 7px; border: 0; border-radius: var(--r-pill); background: none; font: inherit; }
+button.result:hover { background: var(--hover); }
+/* The list shows the names as they are after this step: the steps below it are not in them. */
+.step.upto button.result { background: var(--accent); color: var(--on-accent); }
+.step.later > .row { opacity: .45; }
+.result.hit { color: var(--ok); font-weight: 600; }
+.result.bad { color: var(--danger); font-weight: 600; }
+
+.x, .open {
+  appearance: none; flex: none; width: var(--h); height: var(--h); padding: 0; border: 0; border-radius: var(--r-1);
+  background: none; color: var(--text-2); line-height: 1;
+}
+:is(.x, .open):hover { background: var(--hover); color: var(--text); }
+.open { display: grid; place-items: center; }
+
+/* What shows only for the step being worked on: its kinds, its other options. */
+.more { display: none; flex-direction: column; gap: 8px; padding: 2px 10px 9px 34px; }
+.step.active .more { display: flex; }
+.more .caption { color: var(--text-2); flex: none; }
+/* One of several: the kinds of a step, side by side in one control. */
+.kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kinds .segments { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--edge); border-radius: var(--r-2); overflow: hidden; }
+.kinds button { padding: 0 9px; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: var(--bg); font-weight: 400; }
+.kinds button:last-child { border-right: 0; }
+.kinds button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.option { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.option.wide { flex-basis: 100%; align-items: flex-start; }
+
+.pairs { display: flex; flex-direction: column; gap: 3px; }
+.pair { display: flex; align-items: center; gap: 6px; }
+.pair .arrow { color: var(--text-2); }
+
+.hint { margin: 0; padding: 2px 4px; color: var(--text-2); }
+.hint b { color: var(--text); font-weight: 600; }
+
+/* ------------------------------------------------- tree | splitter | list -- */
+.browser { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.browser .tree, .browser .splitter { display: none; }
+body.with-tree .browser { grid-template-columns: var(--tree-w) 8px minmax(0, 1fr); }
+body.with-tree .browser .tree, body.with-tree .browser .splitter { display: block; }
+
+/* -------------------------------------------------------------- footer -- */
+footer { min-height: var(--h-2); }
+.actions button.primary { min-width: 136px; }

@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title translate="no">Bulk renaming goes brr</title>
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/shell.css">
+</head>
+<body>
+
+<!-- Classic mode: every rule in a panel, all on one screen. Markup
+     contract: see /panels.js. -->
+
+<header class="pathbar">
+  <button id="up"
+          data-i18n-title="window.toolbar.up: Tooltip and screen-reader name of the toolbar's ↑ button, which shows the folder one level above the one on show."
+          data-i18n-aria-label="window.toolbar.up: Tooltip and screen-reader name of the toolbar's ↑ button, which shows the folder one level above the one on show."
+          title="Up one level" aria-label="Up one level">↑</button>
+  <input type="text" id="path"
+         data-i18n-aria-label="window.toolbar.path.aria: Screen-reader name of the toolbar's text field that holds the path of the folder on show."
+         data-i18n-title="window.toolbar.path.tip: Tooltip of the toolbar's text field that holds the path of the folder on show."
+         aria-label="Folder" title="The folder whose items are renamed. Type a path and press Enter; network folders work too.">
+  <button id="browse" data-i18n="window.toolbar.browse: Toolbar button that opens the system's dialog to choose the folder to list.">Browse…</button>
+  <label class="check"
+         data-i18n="window.toolbar.only_changes: Checkbox of the folder toolbar: the list shows only the items whose name the rules change."
+         data-i18n-title="classic.toolbar.only_changes.tip: Tooltip of the Show changes only checkbox of the folder toolbar."
+         title="Hide the items that the rules leave unchanged"><input type="checkbox" id="only-changes"> Show changes only</label>
+  <button id="assist"
+          data-i18n="window.toolbar.assist: Button of the folder toolbar: opens a dialog where the user says what the names should become and an AI model writes the rules."
+          data-i18n-title="window.toolbar.assist.tip: Tooltip of the Create with AI… button of the folder toolbar; model means an AI model that runs on the user's computer."
+          title="Say what the names should become; a model on this computer writes the rules, and you see what they do first">Create with AI…</button>
+  <button id="transfer"
+          data-i18n="window.toolbar.transfer: Button of the folder toolbar: opens a dialog that shows the rules as text to copy and takes rules pasted in."
+          data-i18n-title="classic.toolbar.transfer.tip: Tooltip of the Import / Export… button of the folder toolbar; command means a command line for a terminal."
+          title="Copy the rules as a command or a config file, or paste rules in">Import / Export…</button>
+  <select id="mode"></select>
+</header>
+
+<main class="browser">
+  <nav class="tree" id="tree"
+       data-i18n-aria-label="window.tree.aria: Screen-reader name of the tree of folders beside the list."
+       aria-label="Folders"></nav>
+  <div class="splitter" id="splitter"></div>
+  <section class="files" id="list" tabindex="0"
+           data-i18n-aria-label="window.list.aria: Screen-reader name of the list of the folder's files and folders, with their new names."
+           aria-label="Items in this folder">
+    <table>
+      <colgroup>
+        <col class="c-name"><col class="c-name"><col class="c-size">
+        <col class="c-date"><col class="c-date"><col class="c-status">
+      </colgroup>
+      <thead>
+        <tr>
+          <th data-sort="name" data-i18n="window.column.name: Heading of the first column of the list of items: the name each item has now.">Name</th>
+          <th data-i18n="window.column.new_name: Heading of the list's second column: the name each item gets from the rules.">New Name</th>
+          <th class="num" data-sort="size" data-i18n="window.column.size: Heading of the list's column that shows the size of each file.">Size</th>
+          <th data-sort="modified" data-i18n="window.column.modified: Heading of the list's column that shows when each item was last changed.">Modified</th>
+          <th data-sort="created" data-i18n="window.column.created: Heading of the list's column that shows when each item was created.">Created</th>
+          <th data-i18n="window.column.status: Heading of the list's last column: whether each item is renamed, or what is wrong with its new name.">Status</th>
+        </tr>
+      </thead>
+      <tbody id="files"></tbody>
+    </table>
+  </section>
+</main>
+
+<section class="rules">
+  <fieldset style="grid-area: regex" data-panel="regex">
+    <legend><label data-i18n="classic.regex.title: Title of the panel whose rule finds text with a regular expression and replaces it (short for regular expression)."><input type="checkbox" data-field="regex.on"> RegEx <span class="order">(1)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="fields">
+      <label data-i18n="classic.regex.match: Label of a text field in the RegEx panel: the pattern the rule looks for in each name (verb: find what fits)."
+             data-i18n-title="classic.regex.match.tip: Tooltip of the Match field in the RegEx panel."
+             title="Regular expression to look for in the name">Match</label><input type="text" data-reads="regex" data-field="regex.match">
+      <label data-i18n="classic.regex.replace: Label of a text field in the RegEx panel: the text put in place of what the Match field finds."
+             data-i18n-title="classic.regex.replace.tip: Tooltip of the Replace field in the RegEx panel; match is a noun here, and $1 and $2 are typed as shown."
+             title="Text that replaces each match; $1, $2… insert captured groups">Replace</label><input type="text" data-field="regex.replace">
+    </div>
+    <div class="checks">
+      <label data-i18n="classic.regex.include_ext: Checkbox of the RegEx panel: the search and replace covers the file's extension too."
+             data-i18n-title="classic.regex.include_ext.tip: Tooltip of the Include extension checkbox in the RegEx panel."
+             title="Also search and replace inside the extension"><input type="checkbox" data-field="regex.include_ext"> Include extension</label>
+      <label data-i18n="classic.regex.simple: Checkbox of the RegEx panel: the Match field takes the wildcards * and ? in place of a regular expression."
+             data-i18n-title="classic.regex.simple.tip: Tooltip of the Simple checkbox in the RegEx panel."
+             title="Use the wildcards * and ? instead of a regular expression"><input type="checkbox" data-field="regex.simple"> Simple</label>
+    </div>
+  </fieldset>
+
+  <fieldset style="grid-area: name" data-panel="name">
+    <legend><label data-i18n="classic.name.title: Title of the Name panel, the rule that keeps, removes or replaces the name an item has (noun)."><input type="checkbox" data-field="name.on"> Name <span class="order">(2)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="fields">
+      <label data-i18n="classic.name.mode: Label of the dropdown in the Name panel that chooses what happens to the name an item has."
+             data-i18n-title="classic.name.mode.tip: Tooltip of the Name dropdown in the Name panel."
+             title="What to do with the existing name">Name</label>
+      <select data-field="name.mode">
+        <option value="keep" data-i18n="classic.name.mode.keep: Option of the Name panel's dropdown: the item's existing name is kept, for the other rules to change (verb).">Keep
+        <option value="remove" data-i18n="classic.name.mode.remove: Option of the Name panel's dropdown: the item's name is taken away (verb).">Remove
+        <option value="fixed" data-i18n="classic.name.mode.fixed: Option of the Name panel's dropdown: every item gets the name typed in the New name field in place of its own.">Fixed
+      </select>
+      <label data-i18n="classic.name.text: Label of a text field in the Name panel: the name every item gets when the Name dropdown is set to Fixed."
+             data-i18n-title="classic.name.text.tip: Tooltip of the New name field in the Name panel; Name is the dropdown beside it, Fixed its option; the tokens {date} and {counter:3} are typed as shown."
+             title="The name to use when Name is set to Fixed. Tokens such as {date} and {counter:3} work here.">New name</label><input type="text" data-field="name.text">
+    </div>
+  </fieldset>
+
+  <fieldset style="grid-area: replace" data-panel="replace">
+    <legend><label data-i18n="classic.replace.title: Title of the Replace panel: the rule that finds a text in a name and puts another in its place (verb)."><input type="checkbox" data-field="replace.on"> Replace <span class="order">(3)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="fields">
+      <label data-i18n="classic.replace.find: Label of a text field in the Replace panel: the text to look for; the With field holds what replaces it."
+             data-i18n-title="classic.replace.find.tip: Tooltip of the Replace field in the Replace panel."
+             title="Text to look for in the name">Replace</label><input type="text" data-field="replace.find">
+      <label data-i18n="classic.replace.with: Label of the Replace panel's field for the text that takes the place of the one found; read as Replace a With b."
+             data-i18n-title="classic.replace.with.tip: Tooltip of the With field in the Replace panel."
+             title="Text to put in its place; leave empty to delete the text">With</label><input type="text" data-field="replace.with">
+    </div>
+    <div class="checks">
+      <label data-i18n="classic.replace.match_case: Checkbox of the Replace panel: the search tells upper case letters from lower case ones."
+             data-i18n-title="classic.replace.match_case.tip: Tooltip of the Match case checkbox in the Replace panel."
+             title="Treat upper and lower case as different"><input type="checkbox" data-field="replace.match_case"> Match case</label>
+      <label data-i18n="classic.replace.first: Checkbox of the Replace panel: only the first occurrence of the text in each name is replaced."
+             data-i18n-title="classic.replace.first.tip: Tooltip of the First only checkbox in the Replace panel."
+             title="Replace only the first occurrence in each name"><input type="checkbox" data-field="replace.first"> First only</label>
+    </div>
+  </fieldset>
+
+  <fieldset style="grid-area: case" data-panel="case">
+    <legend><label data-i18n="classic.case.title: Title of the Case panel, the rule that changes the upper and lower case of letters."><input type="checkbox" data-field="case.on"> Case <span class="order">(4)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="fields">
+      <label data-i18n="classic.case.mode: Label of the dropdown in the Case panel that chooses the case the names change to."
+             data-i18n-title="classic.case.mode.tip: Tooltip of the Change to dropdown in the Case panel."
+             title="How to change upper and lower case">Change to</label>
+      <select data-field="case.mode">
+        <option value="same" data-i18n="classic.case.mode.same: Option of the Case panel's dropdown: the case stays as it is.">No change
+        <option value="lower" data-i18n="classic.case.mode.lower: Option of the Case panel's dropdown, written in small letters as an example of itself: the name is written in lower case.">lower case
+        <option value="upper" data-i18n="classic.case.mode.upper: Option of the Case panel's dropdown, written in capitals as an example of itself: the name is written in capital letters.">UPPER CASE
+        <option value="title" data-i18n="classic.case.mode.title: Option of the Case panel's dropdown, written as an example of itself: every word starts with a capital.">Title Case
+        <option value="sentence" data-i18n="classic.case.mode.sentence: Option of the Case panel's dropdown, written as an example of itself: only the first letter of the name is a capital.">Sentence case
+        <option value="first_letter" data-i18n="classic.case.mode.first_letter: Option of the Case panel's dropdown: the first letter of each word becomes a capital and the rest stays as it is.">First Letters
+        <option value="invert" data-i18n="classic.case.mode.invert: Option of the Case panel's dropdown: every upper case letter becomes lower case and the reverse, as the option itself is written.">iNVERT
+        <option value="camel" data-i18n="classic.case.mode.camel: Option of the Case panel's dropdown: the words are joined, the first in lower case, each next one with a capital.">camelCase
+        <option value="pascal" data-i18n="classic.case.mode.pascal: Option of the Case panel's dropdown: the words are joined and each starts with a capital, as the option itself is written.">PascalCase
+        <option value="snake" data-i18n="classic.case.mode.snake: Option of the Case panel's dropdown: lower case words joined by underscores, as the option itself is written.">snake_case
+        <option value="kebab" data-i18n="classic.case.mode.kebab: Option of the Case panel's dropdown: lower case words joined by hyphens, as the option itself is written.">kebab-case
+      </select>
+      <label data-i18n="classic.case.except: Label of a text field in the Case panel: words that keep the case they are typed with there."
+             data-i18n-title="classic.case.except.tip: Tooltip of the Except field in the Case panel; CD and iPad are examples of such words."
+             title="Words to leave exactly as typed here, separated by commas, such as CD, iPad">Except</label><input type="text" placeholder="CD, iPad" translate="no" data-field="case.except">
+    </div>
+  </fieldset>
+
+  <fieldset style="grid-area: remove" data-panel="remove">
+    <legend><label data-i18n="classic.remove.title: Title of the Remove panel: the rule that takes characters or words out of a name (verb)."><input type="checkbox" data-field="remove.on"> Remove <span class="order">(5)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="fields four">
+      <label data-i18n="classic.remove.first: Label of a number field in the Remove panel: that many characters are removed from the start of the name; n stands for the number."
+             data-i18n-title="classic.remove.first.tip: Tooltip of the First n field in the Remove panel."
+             title="Remove this many characters from the start">First n</label><input type="number" min="0" data-field="remove.first">
+      <label data-i18n="classic.remove.last: Label of a number field in the Remove panel: that many characters are removed from the end of the name; n stands for the number."
+             data-i18n-title="classic.remove.last.tip: Tooltip of the Last n field in the Remove panel."
+             title="Remove this many characters from the end">Last n</label><input type="number" min="0" data-field="remove.last">
+      <label data-i18n="classic.remove.from: Label of a number field in the Remove panel: the position of the first character removed; read as From 3 to 5."
+             data-i18n-title="classic.remove.from.tip: Tooltip of the From field in the Remove panel; the sentence goes on in the tooltip of the to field."
+             title="Remove characters starting at this position…">From</label><input type="number" min="0" data-field="remove.from">
+      <label data-i18n="classic.remove.to: Label of a number field in the Remove panel: the position of the last character removed; read as From 3 to 5."
+             data-i18n-title="classic.remove.to.tip: Tooltip of the to field in the Remove panel; it ends the sentence begun in the tooltip of the From field."
+             title="…up to and including this position">to</label><input type="number" min="0" data-field="remove.to">
+      <label data-i18n="classic.remove.chars: Label of a text field in the Remove panel: each of the characters typed there is removed from the name (noun)."
+             data-i18n-title="classic.remove.chars.tip: Tooltip of the Characters field in the Remove panel."
+             title="Remove each of these characters wherever it appears">Characters</label><input type="text" data-field="remove.chars">
+      <label data-i18n="classic.remove.words: Label of a text field in the Remove panel: the words typed there are removed from the name."
+             data-i18n-title="classic.remove.words.tip: Tooltip of the Words field in the Remove panel."
+             title="Remove these words; separate several with spaces">Words</label><input type="text" data-field="remove.words">
+    </div>
+    <div class="fields three">
+      <label data-i18n="classic.remove.crop_mode: Label in the Remove panel of a dropdown and a text field: cuts off everything before, or after, the text typed (verb)."
+             data-i18n-title="classic.remove.crop_mode.tip: Tooltip of the Crop label and its dropdown in the Remove panel."
+             title="Remove everything before, or after, the text you give">Crop</label>
+      <select data-field="remove.crop_mode">
+        <option value="before" data-i18n="classic.remove.crop_mode.before: Option of the Crop dropdown in the Remove panel: everything before the text typed beside it is removed.">Before
+        <option value="after" data-i18n="classic.remove.crop_mode.after: Option of the Crop dropdown in the Remove panel: everything after the text typed beside it is removed.">After
+      </select>
+      <input type="text"
+             data-i18n-aria-label="classic.remove.crop: Tooltip and screen-reader name of the text field beside Crop in the Remove panel: the text where the name is cut."
+             data-i18n-title="classic.remove.crop: Tooltip and screen-reader name of the text field beside Crop in the Remove panel: the text where the name is cut."
+             aria-label="Crop at this text" title="Crop at this text" data-field="remove.crop">
+    </div>
+    <div class="checks">
+      <label data-i18n="classic.remove.digits: Checkbox of the Remove panel: the digits 0 to 9 are removed from the name."
+             data-i18n-title="classic.remove.digits.tip: Tooltip of the Digits checkbox in the Remove panel."
+             title="Remove the digits 0–9"><input type="checkbox" data-field="remove.digits"> Digits</label>
+      <label data-i18n="classic.remove.letters: Checkbox of the Remove panel: all letters are removed from the name."
+             data-i18n-title="classic.remove.letters.tip: Tooltip of the Letters checkbox in the Remove panel."
+             title="Remove letters"><input type="checkbox" data-field="remove.letters"> Letters</label>
+      <label data-i18n="classic.remove.symbols: Checkbox of the Remove panel: punctuation and symbols such as ! @ # are removed from the name."
+             data-i18n-title="classic.remove.symbols.tip: Tooltip of the Symbols checkbox in the Remove panel."
+             title="Remove punctuation and symbols such as ! @ # ( )"><input type="checkbox" data-field="remove.symbols"> Symbols</label>
+    </div>
+    <div class="checks">
+      <label data-i18n="classic.remove.accents: Checkbox of the Remove panel: accent marks are taken off letters, so é becomes e."
+             data-i18n-title="classic.remove.accents.tip: Tooltip of the Accents checkbox in the Remove panel."
+             title="Remove accents: é becomes e"><input type="checkbox" data-field="remove.accents"> Accents</label>
+      <label data-i18n="classic.remove.trim: Checkbox of the Remove panel: the spaces at the start and the end of the name are removed (verb)."
+             data-i18n-title="classic.remove.trim.tip: Tooltip of the Trim checkbox in the Remove panel."
+             title="Remove spaces at the start and end"><input type="checkbox" data-field="remove.trim"> Trim</label>
+      <label data-i18n="classic.remove.double_spaces: Checkbox of the Remove panel: each run of two or more spaces becomes a single space."
+             data-i18n-title="classic.remove.double_spaces.tip: Tooltip of the Double spaces checkbox in the Remove panel; a run is several spaces in a row."
+             title="Turn each run of spaces into a single space"><input type="checkbox" data-field="remove.double_spaces"> Double spaces</label>
+    </div>
+    <div class="line">
+      <span class="spacer"></span>
+      <label data-i18n="classic.remove.lead_dots: Label of a dropdown in the Remove panel: one dot, or two, is removed from the start of the name."
+             data-i18n-title="classic.remove.lead_dots.tip: Tooltip of the Leading dots dropdown in the Remove panel."
+             title="Remove dots from the start of the name">Leading dots</label>
+      <select class="fit" data-field="remove.lead_dots">
+        <option value="none" data-i18n="classic.remove.lead_dots.none: Option of the Leading dots dropdown in the Remove panel: no dots are removed from the start of the name.">None
+        <option value=".">.
+        <option value="..">..
+      </select>
+    </div>
+  </fieldset>
+
+  <fieldset style="grid-area: add" data-panel="add">
+    <legend><label data-i18n="classic.add.title: Title of the Add panel: the rule that adds text to a name (verb)."><input type="checkbox" data-field="add.on"> Add <span class="order">(7)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="fields">
+      <label data-i18n="classic.add.prefix: Label of a text field in the Add panel: text added at the start of the name."
+             data-i18n-title="classic.add.prefix.tip: Tooltip of the Prefix field in the Add panel."
+             title="Text to add at the start of the name">Prefix</label><input type="text" data-field="add.prefix">
+      <label data-i18n="classic.add.insert: Label of a text field in the Add panel: text put inside the name, at the place given in At position (verb)."
+             data-i18n-title="classic.add.insert.tip: Tooltip of the Insert field in the Add panel."
+             title="Text to insert inside the name">Insert</label><input type="text" data-field="add.insert">
+      <label data-i18n="classic.add.at: Label of a number field in the Add panel: the place in the name, counted in characters, where the Insert text goes."
+             data-i18n-title="classic.add.at.tip: Tooltip of the At position field in the Add panel; it stands for the text of the Insert field."
+             title="Where to insert it, counted from the start; a negative number counts from the end">At position</label><input type="number" data-field="add.at">
+      <label data-i18n="classic.add.suffix: Label of a text field in the Add panel: text added at the end of the name, before the extension."
+             data-i18n-title="classic.add.suffix.tip: Tooltip of the Suffix field in the Add panel."
+             title="Text to add at the end of the name, before the extension">Suffix</label><input type="text" data-field="add.suffix">
+    </div>
+    <div class="checks"><label data-i18n="classic.add.word_space: Checkbox of the Add panel: a space is added before each capital letter, so MyFile becomes My File."
+             data-i18n-title="classic.add.word_space.tip: Tooltip of the Word space checkbox in the Add panel; MyFile is an example of a file name."
+             title="Add a space before each capital letter: MyFile becomes My File"><input type="checkbox" data-field="add.word_space"> Word space</label></div>
+  </fieldset>
+
+  <fieldset style="grid-area: date" data-panel="date">
+    <legend><label data-i18n="classic.date.title: Title of the panel whose rule adds a date to each name: a date of the item itself, or today's."><input type="checkbox" data-field="date.on"> Auto Date <span class="order">(8)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="fields">
+      <label data-i18n="classic.date.mode: Label of a dropdown in the Auto Date panel: where the date is added to the name."
+             data-i18n-title="classic.date.mode.tip: Tooltip of the Mode dropdown in the Auto Date panel."
+             title="Where to add the date">Mode</label>
+      <select data-field="date.mode">
+        <option value="none" data-i18n="classic.date.mode.none: Option of the Mode dropdown in the Auto Date panel: the date is not added.">None
+        <option value="prefix" data-i18n="classic.date.mode.prefix: Option of the Mode dropdown in the Auto Date panel: the date goes at the start of the name.">Prefix
+        <option value="suffix" data-i18n="classic.date.mode.suffix: Option of the Mode dropdown in the Auto Date panel: the date goes at the end of the name.">Suffix
+      </select>
+      <label data-i18n="classic.date.type: Label of a dropdown in the Auto Date panel: which date is added, such as the date modified or today's (noun: kind)."
+             data-i18n-title="classic.date.type.tip: Tooltip of the Type dropdown in the Auto Date panel."
+             title="Which date to use">Type</label>
+      <select data-field="date.type">
+        <option value="modified" data-i18n="classic.date.type.modified: Option of the Type dropdown in the Auto Date panel: the date the item was last changed is the one added.">Modified
+        <option value="created" data-i18n="classic.date.type.created: Option of the Type dropdown in the Auto Date panel: the date the item was created is the one added.">Created
+        <option value="accessed" data-i18n="classic.date.type.accessed: Option of the Type dropdown in the Auto Date panel: the date the item was last opened is the one added.">Opened
+        <option value="now" data-i18n="classic.date.type.now: Option of the Type dropdown in the Auto Date panel: today's date is the one added.">Today
+      </select>
+      <label class="over"
+             data-i18n="classic.date.format: Label of a field in the Auto Date panel: the way the date is written, such as YYYY-MM-DD (noun)."
+             data-i18n-title="classic.date.format.tip: Tooltip of the Format field in the Auto Date panel; the codes YYYY to ss and the brackets are typed as shown."
+             title="How the date is written. Pick one from the list, or type your own with YYYY YY MMMM MMM MM M DD D hh mm ss. Other letters go between [ and ]">Format</label>
+      <input type="text" data-choices="date-formats" data-field="date.format" spellcheck="false">
+      <label data-i18n="classic.date.separator: Label of a field in the Auto Date panel: the text between the date and the name."
+             data-i18n-title="classic.date.separator.tip: Tooltip of the Separator field in the Auto Date panel."
+             title="Text between the date and the name">Separator</label><input type="text" data-field="date.separator">
+      <label data-i18n="classic.date.offset: Label of a field in the Auto Date panel: an amount of time the date is shifted by before it is written, such as +1d or -2h."
+             data-i18n-title="classic.date.offset.tip: Tooltip of the Offset field in the Auto Date panel; the examples and the units are typed as shown: y years, mo months, w weeks, d days, h hours, m minutes, s seconds."
+             title="Moves the date by an amount of time before it is written: +1d is a day later, -2h two hours earlier, +1y 6mo a year and six months later. The units are y, mo, w, d, h, m and s">Offset</label><input type="text" placeholder="+1d" translate="no" data-field="date.offset">
+    </div>
+  </fieldset>
+
+  <fieldset style="grid-area: num" data-panel="numbering">
+    <legend><label data-i18n="classic.numbering.title: Title of the panel whose rule adds a running number to each name."><input type="checkbox" data-field="numbering.on"> Numbering <span class="order">(10)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="fields four">
+      <label data-i18n="classic.numbering.mode: Label of a dropdown in the Numbering panel: where the number is added to the name."
+             data-i18n-title="classic.numbering.mode.tip: Tooltip of the Mode dropdown in the Numbering panel."
+             title="Where to add the number">Mode</label>
+      <select data-field="numbering.mode">
+        <option value="none" data-i18n="classic.numbering.mode.none: Option of the Mode dropdown in the Numbering panel: the number is not added.">None
+        <option value="prefix" data-i18n="classic.numbering.mode.prefix: Option of the Mode dropdown in the Numbering panel: the number goes at the start of the name.">Prefix
+        <option value="suffix" data-i18n="classic.numbering.mode.suffix: Option of the Mode dropdown in the Numbering panel: the number goes at the end of the name.">Suffix
+        <option value="insert" data-i18n="classic.numbering.mode.insert: Option of the Mode dropdown in the Numbering panel: the number goes inside the name, at the position typed in the at field.">Insert
+      </select>
+      <label data-i18n="classic.numbering.at: Label of a number field in the Numbering panel: the position of the number when Mode is Insert; read as Insert at 3."
+             data-i18n-title="classic.numbering.at.tip: Tooltip of the at field in the Numbering panel; Mode is the dropdown beside it and Insert one of its options."
+             title="Position of the number when Mode is Insert">at</label><input type="number" data-field="numbering.at">
+      <label data-i18n="classic.numbering.start: Label of a number field in the Numbering panel: the number the first item gets (noun, not the verb)."
+             data-i18n-title="classic.numbering.start.tip: Tooltip of the Start field in the Numbering panel."
+             title="The first number">Start</label><input type="number" data-field="numbering.start">
+      <label data-i18n="classic.numbering.step: Label of a number field in the Numbering panel: how much the number grows from one item to the next; not a step of a recipe."
+             data-i18n-title="classic.numbering.step.tip: Tooltip of the Step field in the Numbering panel: the amount by which the number grows from one item to the next."
+             title="How much to add for each item; negative counts down">Step</label><input type="number" data-field="numbering.step">
+    </div>
+    <div class="fields">
+      <label data-i18n="classic.numbering.pad: Label of a field in the Numbering panel: the number of digits, filled up with zeros in front (short for padding)."
+             data-i18n-title="classic.numbering.pad.tip: Tooltip of the Pad field in the Numbering panel; auto is a value the user types and stays as it is."
+             title="Number of digits, padded with zeros: a number, or auto to fit the list">Pad</label><input type="text" data-field="numbering.pad">
+      <label data-i18n="classic.numbering.separator: Label of a field in the Numbering panel: the text between the number and the name."
+             data-i18n-title="classic.numbering.separator.tip: Tooltip of the Separator field in the Numbering panel."
+             title="Text between the number and the name">Separator</label><input type="text" data-field="numbering.separator">
+      <label data-i18n="classic.numbering.type: Label of a dropdown in the Numbering panel: the number system the numbers are written in (noun: kind)."
+             data-i18n-title="classic.numbering.type.tip: Tooltip of the Type dropdown in the Numbering panel."
+             title="Number system to count in">Type</label>
+      <select data-field="numbering.type">
+        <option value="decimal" data-i18n="classic.numbering.type.decimal: Option of the Type dropdown in the Numbering panel: the numbers are written in decimal, as 1, 2, 3.">Base 10 (Decimal)
+        <option value="hex" data-i18n="classic.numbering.type.hex: Option of the Type dropdown in the Numbering panel: the numbers are written in hexadecimal, as 9, a, b; Hex is short for hexadecimal.">Base 16 (Hex)
+        <option value="octal" data-i18n="classic.numbering.type.octal: Option of the Type dropdown in the Numbering panel: the numbers are written in octal, as 7, 10, 11.">Base 8 (Octal)
+        <option value="binary" data-i18n="classic.numbering.type.binary: Option of the Type dropdown in the Numbering panel: the numbers are written in binary, as 1, 10, 11.">Base 2 (Binary)
+        <option value="roman" data-i18n="classic.numbering.type.roman: Option of the Type dropdown in the Numbering panel: the numbers are written as Roman numerals, as i, ii, iii.">Roman Numerals
+        <option value="letters" data-i18n="classic.numbering.type.letters: Option of the Type dropdown in the Numbering panel: the items are counted with letters, a, b, c, in place of numbers.">a–z
+      </select>
+    </div>
+    <div class="checks">
+      <label data-i18n="classic.numbering.per_folder: Checkbox of the Numbering panel: the numbers start again in each folder."
+             data-i18n-title="classic.numbering.per_folder.tip: Tooltip of the Per folder checkbox in the Numbering panel."
+             title="Start numbering again in each folder"><input type="checkbox" data-field="numbering.per_folder"> Per folder</label>
+      <label data-i18n="classic.numbering.upper: Checkbox of the Numbering panel: a counter written in hex, Roman numerals or letters uses capital letters."
+             data-i18n-title="classic.numbering.upper.tip: Tooltip of the Capitals checkbox in the Numbering panel; hex means hexadecimal numbers, a–z letter counters."
+             title="Write hex, Roman numerals and a–z in capitals"><input type="checkbox" data-field="numbering.upper"> Capitals</label>
+    </div>
+  </fieldset>
+
+  <fieldset style="grid-area: move" data-panel="move">
+    <legend><label data-i18n="classic.move.title: Title of the panel whose rule moves the first or last characters of a name to another place in it."><input type="checkbox" data-field="move.on"> Move Parts <span class="order">(6)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="line">
+      <select data-i18n-aria-label="classic.move.mode.aria: Screen-reader name of the first dropdown in the Move Parts panel."
+              data-i18n-title="classic.move.mode.tip: Tooltip of the first dropdown in the Move Parts panel."
+              aria-label="Part of the name to move" title="Which part of the name to move" data-field="move.mode">
+        <option value="none" data-i18n="classic.move.mode.none: Option of the first dropdown in the Move Parts panel: no part of the name is moved.">None
+        <option value="first" data-i18n="classic.move.mode.first: Option of the first dropdown in the Move Parts panel: the first characters of the name move; n is the number typed beside it.">Move first n
+        <option value="last" data-i18n="classic.move.mode.last: Option of the first dropdown in the Move Parts panel: the last characters of the name move; n is the number typed beside it.">Move last n
+      </select>
+      <input type="number" min="0" class="narrow"
+             data-i18n-aria-label="classic.move.count.aria: Screen-reader name of the first number field in the Move Parts panel: how many characters move."
+             data-i18n-title="classic.move.count.tip: Tooltip of the first number field in the Move Parts panel."
+             aria-label="Number of characters" title="How many characters to move" data-field="move.count">
+      <select data-i18n-aria-label="classic.move.to.aria: Screen-reader name of the second dropdown in the Move Parts panel."
+              data-i18n-title="classic.move.to.tip: Tooltip of the second dropdown in the Move Parts panel; it stands for the part of the name that moves."
+              aria-label="Where to put the part" title="Where to put it" data-field="move.to">
+        <option value="start" data-i18n="classic.move.to.start: Option of the second dropdown in the Move Parts panel: the part moves to the start of the name.">To start
+        <option value="end" data-i18n="classic.move.to.end: Option of the second dropdown in the Move Parts panel: the part moves to the end of the name.">To end
+        <option value="position" data-i18n="classic.move.to.position: Option of the second dropdown in the Move Parts panel: the part moves to the position typed beside it.">To position
+      </select>
+      <input type="number" class="narrow"
+             data-i18n-aria-label="classic.move.position.aria: Screen-reader name of the last number field in the Move Parts panel: the place in the name the part moves to."
+             data-i18n-title="classic.move.position.tip: Tooltip of the last number field in the Move Parts panel; To position is an option of the dropdown before it."
+             aria-label="Position" title="The position, when the part goes To position" data-field="move.position">
+    </div>
+  </fieldset>
+
+  <fieldset style="grid-area: folder" data-panel="folder">
+    <legend><label data-i18n="classic.folder.title: Title of the panel whose rule adds the name of the item's folder before or after the item's name."><input type="checkbox" data-field="folder.on"> Append Folder Name <span class="order">(9)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="line">
+      <label data-i18n="classic.folder.mode: Label of the dropdown in the Append Folder Name panel: whether the folder's name goes before or after the item's name."
+             data-i18n-title="classic.folder.mode.tip: Tooltip of the Position dropdown in the Append Folder Name panel."
+             title="Where to add the folder's name">Position</label>
+      <select data-field="folder.mode">
+        <option value="none" data-i18n="classic.folder.mode.none: Option of the Position dropdown in the Append Folder Name panel: the folder's name is not added.">None
+        <option value="prefix" data-i18n="classic.folder.mode.prefix: Option of the Position dropdown in the Append Folder Name panel: the folder's name goes at the start of the name.">Prefix
+        <option value="suffix" data-i18n="classic.folder.mode.suffix: Option of the Position dropdown in the Append Folder Name panel: the folder's name goes at the end of the name.">Suffix
+      </select>
+      <label data-i18n="classic.folder.separator: Label of a field in the Append Folder Name panel: the text between the folder's name and the item's name."
+             data-i18n-title="classic.folder.separator.tip: Tooltip of the Separator field in the Append Folder Name panel."
+             title="Text between the folder name and the item name">Separator</label><input type="text" class="narrow" data-field="folder.separator">
+      <label data-i18n="classic.folder.levels: Label of a number field in the Append Folder Name panel: how many folders above the item give their names."
+             data-i18n-title="classic.folder.levels.tip: Tooltip of the Levels field in the Append Folder Name panel; parent folders are the folders above the item."
+             title="How many parent folders to include">Levels</label><input type="number" min="1" class="narrow" data-field="folder.levels">
+    </div>
+  </fieldset>
+
+  <fieldset style="grid-area: ext" data-panel="extension">
+    <legend><label data-i18n="classic.extension.title: Title of the Extension panel: the rule that changes the extension of a file name, such as jpg."><input type="checkbox" data-field="extension.on"> Extension <span class="order">(11)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="line">
+      <select data-i18n-aria-label="classic.extension.mode.aria: Screen-reader name of the dropdown in the Extension panel."
+              data-i18n-title="classic.extension.mode.tip: Tooltip of the dropdown in the Extension panel."
+              aria-label="Change the extension" title="How to change the extension" data-field="extension.mode">
+        <option value="same" data-i18n="classic.extension.mode.same: Option of the Extension panel's dropdown: the extension stays as it is.">No change
+        <option value="lower" data-i18n="classic.extension.mode.lower: Option of the Extension panel's dropdown, written in small letters as an example of itself: the extension is written in lower case.">lower case
+        <option value="upper" data-i18n="classic.extension.mode.upper: Option of the Extension panel's dropdown, written in capitals as an example of itself: the extension is written in capital letters.">UPPER CASE
+        <option value="fixed" data-i18n="classic.extension.mode.fixed: Option of the Extension panel's dropdown: every file gets the extension typed beside it in place of its own.">Fixed
+        <option value="extra" data-i18n="classic.extension.mode.extra: Option of the Extension panel's dropdown: the typed extension is added after the existing one, so a.jpg becomes a.jpg.bak.">Extra
+        <option value="remove" data-i18n="classic.extension.mode.remove: Option of the Extension panel's dropdown: the file's extension is taken away (verb).">Remove
+      </select>
+      <input type="text"
+             data-i18n-aria-label="classic.extension.text.aria: Screen-reader name of the text field in the Extension panel that holds the extension to use."
+             data-i18n-title="classic.extension.text.tip: Tooltip of the text field in the Extension panel; Fixed and Extra are options of the dropdown beside it."
+             aria-label="New extension" title="The extension to use for Fixed or Extra" data-field="extension.text">
+    </div>
+  </fieldset>
+</section>
+
+<section class="bottom">
+  <fieldset data-panel="filters">
+    <legend><label data-i18n="classic.filters.title: Title of the Filters panel, which chooses the items of the folder that the list shows (plural noun)."><input type="checkbox" data-field="filters.on"> Filters <span class="order">(12)</span></label><button class="reset" hidden>↺</button></legend>
+    <div class="line">
+      <label data-i18n="classic.filters.mask: Label of a text field in the Filters panel: a pattern with wildcards, such as *.jpg, for the names the list shows."
+             data-i18n-title="classic.filters.mask.tip: Tooltip of the Mask field in the Filters panel; the characters *, ? and ; are typed as shown."
+             title="List only the names that match; * stands for any text, ? for one character, ; separates several">Mask</label><input type="text" placeholder="*" data-reads="wildcards" data-field="filters.mask">
+      <label data-i18n="classic.filters.exclude: Label of a text field in the Filters panel: a pattern for names that the list leaves out."
+             data-i18n-title="classic.filters.exclude.tip: Tooltip of the Except field in the Filters panel; the characters *, ? and ; are typed as shown."
+             title="Leave out the names that match; * stands for any text, ? for one character, ; separates several">Except</label><input type="text" data-reads="wildcards" data-field="filters.exclude">
+      <label data-i18n="classic.filters.kind: Label of a dropdown in the Filters panel: whether the list shows files, folders or both (verb)."
+             data-i18n-title="classic.filters.kind.tip: Tooltip of the Show dropdown in the Filters panel, which chooses files, folders or both."
+             title="What to list">Show</label>
+      <select class="fit" data-field="filters.kind">
+        <option value="both" data-i18n="classic.filters.kind.both: Option of the Show dropdown in the Filters panel: the list shows both files and folders.">Files and folders
+        <option value="files" data-i18n="classic.filters.kind.files: Option of the Show dropdown in the Filters panel: the list shows files only.">Files
+        <option value="folders" data-i18n="classic.filters.kind.folders: Option of the Show dropdown in the Filters panel: the list shows folders only.">Folders
+      </select>
+      <label class="check"
+             data-i18n="classic.filters.hidden: Checkbox of the Filters panel: the list also shows hidden items; the word describes the items."
+             data-i18n-title="classic.filters.hidden.tip: Tooltip of the Hidden checkbox in the Filters panel."
+             title="List hidden items too"><input type="checkbox" data-field="filters.hidden"> Hidden</label>
+      <label class="check"
+             data-i18n="classic.filters.subfolders: Checkbox of the Filters panel: the list also shows what is inside the folder's subfolders."
+             data-i18n-title="classic.filters.subfolders.tip: Tooltip of the Subfolders checkbox in the Filters panel."
+             title="List what is inside subfolders too"><input type="checkbox" data-field="filters.subfolders"> Subfolders</label>
+      <label class="check"
+             data-i18n="classic.filters.group: Checkbox of the Filters panel: files that differ only by extension, such as a photo and its raw file, get the same new name."
+             data-i18n-title="classic.filters.group.tip: Tooltip of the Keep pairs together checkbox in the Filters panel; photo.jpg and photo.raw are example file names."
+             title="Files that differ only by extension, such as photo.jpg and photo.raw, get the same new name"><input type="checkbox" data-field="filters.group"> Keep pairs together</label>
+    </div>
+  </fieldset>
+  <div class="actions">
+    <button id="reset-all" data-i18n="classic.reset_all: Button at the bottom of the window: clears every rule and puts all panels back as they start.">Reset All</button>
+    <button id="undo" data-i18n="window.undo: Button at the bottom of the window: gives the items back the names they had before the last rename.">Undo Rename</button>
+    <button id="rename" class="primary" data-i18n="window.rename: The main button at the bottom of the window: gives the selected items their new names (verb).">Rename</button>
+  </div>
+</section>
+
+<footer>
+  <span id="chain"></span>
+  <span id="counts" role="status" aria-live="polite"></span>
+</footer>
+
+<script src="/locale.js"></script>
+<script src="/shell.js"></script>
+<script src="/tokens.js"></script>
+<script src="/panels.js"></script>
+<script src="/assist.js"></script>
+<script>panelsUI.start();</script>
+</body>
+</html>

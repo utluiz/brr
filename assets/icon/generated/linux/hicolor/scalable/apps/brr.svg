@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- brr (Bulk Rename Repeat): a b in the middle and a ring of files round it,
+       each with an r, on pine green with the grain of a painted plaster swatch.
+       To change it: edit this file, then run `mise run icons`.
+       Rules for the artwork: docs/reference/tooling.md#icons -->
+  <defs>
+    <!-- Pine: #1b4135 at the middle, a little lighter above and darker below. -->
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#25564a"/>
+      <stop offset=".5" stop-color="#1b4135"/>
+      <stop offset="1" stop-color="#132f26"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfe8dc" stop-opacity=".3"/>
+      <stop offset=".3" stop-color="#bfe8dc" stop-opacity="0"/>
+      <stop offset=".8" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".35"/>
+    </linearGradient>
+    <clipPath id="shape"><rect width="1024" height="1024" rx="230"/></clipPath>
+    <!-- The texture. Each filter turns noise into two paints, a pale green where the
+         noise is high and a near-black green where it is low, so the pine stays pine.
+         In each matrix the last row sets how much paint: strength * noise + offset. -->
+    <filter id="patches" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="3" seed="4" result="n"/>
+      <feColorMatrix in="n" values="0 0 0 0 .5  0 0 0 0 .8  0 0 0 0 .7  0 0 0 2 -1" result="pale"/>
+      <feColorMatrix in="n" values="0 0 0 0 .01  0 0 0 0 .06  0 0 0 0 .04  0 0 0 -2 1" result="dark"/>
+      <feMerge><feMergeNode in="pale"/><feMergeNode in="dark"/></feMerge>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="11" result="n"/>
+      <feColorMatrix in="n" values="0 0 0 0 .6  0 0 0 0 .85  0 0 0 0 .76  0 0 0 2.4 -1.2" result="pale"/>
+      <feColorMatrix in="n" values="0 0 0 0 .01  0 0 0 0 .06  0 0 0 0 .04  0 0 0 -2.4 1.2" result="dark"/>
+      <feMerge><feMergeNode in="pale"/><feMergeNode in="dark"/></feMerge>
+    </filter>
+    <filter id="specks" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".19" numOctaves="1" seed="23" result="n"/>
+      <feColorMatrix in="n" values="0 0 0 0 .8  0 0 0 0 .95  0 0 0 0 .88  0 0 0 12 -8.4" result="pale"/>
+      <feColorMatrix in="n" values="0 0 0 0 .01  0 0 0 0 .05  0 0 0 0 .03  0 0 0 -12 3.6" result="dark"/>
+      <feMerge><feMergeNode in="pale"/><feMergeNode in="dark"/></feMerge>
+    </filter>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#04140f" flood-opacity=".45"/>
+    </filter>
+    <!-- One file, at twelve o'clock: a page with a folded corner and an r cut out of it. -->
+    <mask id="hole" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <path d="M488.2 119.3V195.3M488.2 146.3A27 27 0 0 1 535.8 128.9" fill="none" stroke="#000" stroke-width="29" stroke-linecap="round"/>
+    </mask>
+    <g id="file">
+      <g mask="url(#hole)"><path d="M457 52H539L585 98V222a18 18 0 0 1 -18 18H457a18 18 0 0 1 -18 -18V70a18 18 0 0 1 18 -18Z" fill="#f4efde"/></g>
+      <path d="M539 52V87.2a10.8 10.8 0 0 0 10.8 10.8H585Z" fill="#c9c3ab"/>
+    </g>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <g clip-path="url(#shape)">
+    <rect width="1024" height="1024" filter="url(#patches)" opacity=".22"/>
+    <rect width="1024" height="1024" filter="url(#grain)" opacity=".45"/>
+    <rect width="1024" height="1024" filter="url(#specks)" opacity=".25"/>
+  </g>
+  <!-- The edge of the swatch: light along the top, shade along the bottom. -->
+  <rect x="5" y="5" width="1014" height="1014" rx="225" fill="none" stroke="url(#edge)" stroke-width="10"/>
+  <!-- The files, on a ring of radius 366, each turned to follow the ring.
+       The top one is the brightest and each one behind it is fainter,
+       so the ring seems to turn clockwise: rename, repeat. -->
+  <g>
+    <use xlink:href="#file"/>
+    <use xlink:href="#file" transform="rotate(45 512 512)" opacity=".3"/>
+    <use xlink:href="#file" transform="rotate(90 512 512)" opacity=".4"/>
+    <use xlink:href="#file" transform="rotate(135 512 512)" opacity=".51"/>
+    <use xlink:href="#file" transform="rotate(180 512 512)" opacity=".61"/>
+    <use xlink:href="#file" transform="rotate(225 512 512)" opacity=".71"/>
+    <use xlink:href="#file" transform="rotate(270 512 512)" opacity=".82"/>
+    <use xlink:href="#file" transform="rotate(315 512 512)" opacity=".92"/>
+  </g>
+  <!-- The b. -->
+  <g fill="none" stroke="#f4efde" stroke-width="80" stroke-linecap="round" filter="url(#lift)">
+    <path d="M416 354V670"/>
+    <circle cx="512" cy="574" r="96"/>
+  </g>
+</svg>

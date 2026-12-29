@@ -1,0 +1,131 @@
+# The tests, as the tasks of the README run them. The other workflows call
+# this one; by hand: Actions, test, Run workflow.
+#
+#   quick:    formatting, vet and the unit tests, on macOS, Windows and Linux
+#   thorough: also the window check and the disk images, on two versions of
+#             macOS; the Windows tests with their files on a network share;
+#             the Linux package, installed, and the window check, on two
+#             versions of Ubuntu
+name: test
+
+on:
+  workflow_call:
+    inputs:
+      thorough:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      thorough:
+        description: Also the window check, the disk images, the network share and the Linux package
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Thorough: the oldest system on offer, on Intel, and the newest, on Apple silicon.
+        os: ${{ fromJSON(inputs.thorough && '["macos-15-intel", "macos-26"]' || '["macos-26"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/cache@v6
+        with:
+          path: .cache
+          key: go-${{ matrix.os }}-${{ hashFiles('go.sum') }}
+      - run: mise run check
+      - run: mise run test
+      - if: inputs.thorough
+        run: mise run test:volumes
+      - if: inputs.thorough
+        run: mise run test:window
+      - name: Keep the pictures of the window check
+        if: inputs.thorough && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-check-${{ matrix.os }}
+          path: dist/check/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  linux:
+    name: Linux (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Thorough: the oldest Ubuntu the app runs on, and the newest, on Arm.
+        os: ${{ fromJSON(inputs.thorough && '["ubuntu-24.04", "ubuntu-26.04-arm"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/cache@v6
+        with:
+          path: .cache
+          key: go-${{ matrix.os }}-${{ hashFiles('go.sum') }}
+      - name: What the app loads when it starts, a screen that nobody sees and a session bus
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 libwebkitgtk-6.0-4 adwaita-icon-theme xvfb xauth dbus dbus-x11
+      - run: mise run check
+      - run: xvfb-run -a dbus-run-session -- mise run test
+      # Ubuntu denies user namespaces, which the web view's sandbox needs, to a
+      # program without an AppArmor profile. The package installs one.
+      - name: The package installs, and its app starts as Ubuntu is set up
+        if: inputs.thorough
+        run: |
+          mise run package:local
+          sudo apt-get install -y ./dist/local/*.deb
+          xvfb-run -a dbus-run-session -- brr-gui --check
+      - name: The window check, from source
+        if: inputs.thorough
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 # a program built here has no profile
+          xvfb-run -a dbus-run-session -- mise run test:window
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: "0" # as the Windows programs are built
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: go
+      - run: mise exec -- go test ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/...
+
+  # A folder of the runner, reached as \\localhost\brr: the path of a network
+  # folder, and the system's code for one. The tests make their files in the
+  # temporary folder, so that is what points there.
+  windows-share:
+    name: Windows, files on a network share
+    if: inputs.thorough
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: go
+      - name: The tests of what renames files, on the share
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'brr-share'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          New-SmbShare -Name brr -Path $folder -FullAccess Everyone | Out-Null
+          $env:GOTMPDIR = $env:RUNNER_TEMP   # the compiler keeps its own files off the share
+          $env:TMP = $env:TEMP = '\\localhost\brr'
+          mise exec -- go test ./core/... ./gui/... ./cmd/brr/...

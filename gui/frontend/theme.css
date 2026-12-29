@@ -1,0 +1,320 @@
+/* The design system of every mode: one palette, light and dark; one type;
+   one set of sizes and corners; and the parts every mode is built from: a
+   field, a button, a panel, the tree, the list, a popover, a dialog.
+
+   A mode's own stylesheet lays these parts out and adds what only it has.
+   It names no colour, no font and no corner of its own: it uses the ones
+   here, so a part looks the same in every mode.
+
+   - What is selected gets a tint, not a fill: the text on it stays the
+     text of the list, and what changes in a name keeps its colours. Only
+     small things are filled with the accent, and they carry --on-accent.
+   - A button with no class is a plain button; class="primary" is the one
+     that commits. A text field, a number field and a select are fields.
+   - The parts are written with :where(), which gives a rule no weight:
+     any rule of a mode or of shell.css wins over them.
+
+   Every pair that carries text has a contrast of 4.5 to 1 or more, in
+   light and in dark: gui/theme_test.go checks the pairs, and that no other
+   stylesheet names a colour, a font or a corner. */
+
+/* The colours are plain values, the light page here and the dark one right
+   after it, token for token. No light-dark() and no color-mix(): the web
+   view of macOS 13.0 has neither, and a token it cannot read colours nothing. */
+:root {
+  color-scheme: light dark;
+
+  /* ------------------------------------------------------------ colour -- */
+  /* Surfaces, text and lines */
+  --bg: #ffffff;          /* the window, its lists and fields */
+  --bg-2: #f4f5f7;        /* what sits on it: a plain button, a chip */
+  --bg-3: #e9ebef;        /* the same, under the pointer */
+  --text: #1d1f23;
+  --text-2: #5a6069;      /* what recedes: a name that stays, a caption */
+  /* The text, let through: its last two digits are how much of it shows. */
+  --line: #1d1f2329;      /* 16 in 100: between and around parts */
+  --edge: #1d1f234d;      /* 30 in 100: around a field: it must be found */
+  --stripe: #1d1f230a;    /*  4 in 100 */
+  --hover: #1d1f231a;     /* 10 in 100: under the pointer, where there is no fill */
+
+  /* The accent is the brand's pine; mint stands in for it on a dark page. */
+  --accent: #1b4135;
+  --accent-2: #25564a;    /* the same, under the pointer */
+  --on-accent: #f4efde;   /* cream on pine, dark pine on mint */
+  --sel: #dfe9e5;         /* its tint, under what is selected */
+  /* The accent, let through. */
+  --accent-bg: #1b41350f;     /*  6 in 100: under what is switched on */
+  --mark: #1b413547;          /* 28 in 100: under text selected in a field */
+  --accent-edge: #1b413599;   /* 60 in 100: around what the accent only touches */
+
+  /* What happens to a name */
+  --ok: #0a6b2b;          /* characters that arrive; "Rename" */
+  --ok-bg: #c9efd3;
+  --danger: #b3261e;      /* a conflict, an error */
+  --danger-bg: #fbdcd8;   /* characters that go */
+  --change: #7a5200;      /* characters written another way: their case, the format of a date */
+  --change-bg: #fbe9a8;
+  --move: #6b2fa0;        /* characters put in another place */
+  --move-bg: #ead9f7;
+
+  --shadow: #0000004d;
+  --scrim: #00000059;
+
+  /* The brand, taken from the icon. --brand is the colour for the name in
+     text: pine on a light page, mint on a dark one. */
+  --pine: #1b4135; --pine-light: #25564a; --pine-dark: #132f26; --cream: #f4efde; --mint: #7cc7ae;
+  --brand: #1b4135;
+
+  /* -------------------------------------------------------------- type -- */
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --size: 12px;        /* everything */
+  --size-s: 11px;      /* the title of a group, a key */
+  --size-l: 14px;      /* the title of a dialog */
+
+  /* ------------------------------------------------- space, size, corner -- */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px;        /* the only gaps: 4, 8 and 12 */
+  --h: 22px;           /* a control: a field, a plain button, a row of the list */
+  --h-2: 26px;         /* what acts: the buttons at the bottom, a chip */
+  --arrow: 10px;       /* the arrow that opens and folds: a folder of the tree, a step */
+  /* Its shape: two lines that meet, with round ends. Only the shape is read: the arrow takes the colour of its text. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.25 1.25 7 5 3.25 8.75' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --r-1: 4px;          /* inside a part: a row of the tree, an entry of a popover */
+  --r-2: 6px;          /* a control, a list */
+  --r-3: 8px;          /* a panel, a popover */
+  --r-4: 12px;         /* a dialog */
+  --r-pill: 999px;     /* a chip, a badge */
+  --ring: 2px solid var(--accent);            /* where the keyboard is */
+  --pop: 0 8px 28px var(--shadow);            /* under what floats over the page */
+
+  /* The system's own controls, the cursor and its scroll bars take the palette too. */
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  scrollbar-color: var(--edge) transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #202124; --bg-2: #2a2c30; --bg-3: #34363b;
+    --text: #e8eaed; --text-2: #a6abb3;
+    --line: #e8eaed29; --edge: #e8eaed4d; --stripe: #e8eaed0a; --hover: #e8eaed1a;
+    --accent: #7cc7ae; --accent-2: #93d3bd; --on-accent: #132f26; --sel: #2a403a;
+    --accent-bg: #7cc7ae0f; --mark: #7cc7ae47; --accent-edge: #7cc7ae99;
+    --ok: #7ddc9a; --ok-bg: #1f5a33; --danger: #ff9b91; --danger-bg: #5a2520;
+    --change: #f2cc60; --change-bg: #5a4500; --move: #d4a8ff; --move-bg: #4a2a70;
+    --shadow: #00000080; --scrim: #00000080;
+    --brand: #7cc7ae;
+  }
+}
+
+/* ---------------------------------------------------------------- page -- */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: var(--size)/1.35 var(--font); cursor: default; overflow: hidden; }
+input, select, button, textarea { font: inherit; margin: 0; }
+code, kbd { font-family: var(--mono); }
+[hidden] { display: none !important; }
+::selection { background: var(--mark); }
+::placeholder { color: var(--text-2); opacity: 1; }
+
+/* The same ring on everything the keyboard reaches. */
+:focus-visible { outline: var(--ring); outline-offset: -1px; }
+:where(input[type="checkbox"], input[type="radio"]):focus-visible { outline-offset: 1px; }
+
+/* --------------------------------------------------------------- field -- */
+:where(input[type="text"], input[type="number"], input[type="search"], input[type="password"], select, textarea) {
+  height: var(--h); padding: 0 6px;
+  border: 1px solid var(--edge); border-radius: var(--r-2);
+  background: var(--bg); color: var(--text);
+}
+:where(select) { padding: 0 2px 0 4px; }
+:where(textarea) { height: auto; padding: 6px 8px; }
+:where(input, select, textarea):disabled { background: var(--bg-2); color: var(--text-2); }
+.invalid { outline: 2px solid var(--danger); outline-offset: -1px; }
+
+/* What a field reads besides plain text is said at its end: .* for a
+   regular expression, *? for wildcards. The field stands in a .reads, whose
+   data-reads names what it reads; one that reads plain text has no mark. */
+.reads { position: relative; display: inline-flex; min-width: 0; }
+.reads::after {
+  position: absolute; top: 0; bottom: 0; right: 6px; display: flex; align-items: center;
+  color: var(--text-2); font: 600 var(--size-s) var(--mono); letter-spacing: .5px; pointer-events: none;
+}
+.reads[data-reads="regex"]::after { content: ".*"; }
+.reads[data-reads="wildcards"]::after { content: "*?"; }
+.reads:is([data-reads="regex"], [data-reads="wildcards"]) > input { padding-right: 24px; }
+
+/* A checkbox is the system's, in the accent. Its label holds it and its words. */
+label.check, .checks label, legend label { display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap; }
+
+/* -------------------------------------------------------------- button -- */
+:where(button:not([class]), button.primary) {
+  appearance: none; height: var(--h); padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--r-2);
+  background: var(--bg-2); color: var(--text); font-weight: 500; white-space: nowrap;
+}
+:where(button:not([class]):hover:not(:disabled)) { background: var(--bg-3); }
+:where(button:not([class])[aria-pressed="true"]) { border-color: var(--accent); background: var(--sel); }
+/* One filled button for the one action that commits; the rest are quiet. */
+:where(button.primary) { border-color: transparent; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+:where(button.primary:hover:not(:disabled)) { background: var(--accent-2); }
+button:disabled { opacity: .45; }
+
+/* The buttons that act on the whole: at the bottom of the window, and of a dialog. */
+.actions { display: flex; align-items: center; gap: var(--s-2); }
+.actions button, dialog :where(button:not([class]), button.primary) { height: var(--h-2); padding: 0 12px; }
+.actions button:focus-visible { outline-offset: 2px; }
+
+/* A button that reads as a word of the text. */
+.link {
+  appearance: none; border: 0; background: none; padding: 0 2px; border-radius: var(--r-1);
+  color: var(--text); font: inherit; font-weight: 600; text-decoration: underline;
+}
+
+/* --------------------------------------------------------------- panel -- */
+fieldset {
+  margin: 0; min-width: 0; padding: 2px 8px 8px;
+  border: 1px solid var(--line); border-radius: var(--r-3);
+  display: flex; flex-direction: column; gap: var(--s-1);
+}
+/* fit-content: WebKit otherwise stretches a flex legend and cuts the whole top border. */
+legend { display: flex; align-items: center; gap: var(--s-1); width: fit-content; padding: 0 4px; font-weight: 600; }
+/* A panel that changes something. */
+fieldset.active { border-color: var(--accent); background: var(--accent-bg); }
+fieldset.invalid { outline-offset: 1px; }
+
+/* ------------------------------------------------- the tree and the list -- */
+.tree, .files { border: 1px solid var(--line); border-radius: var(--r-2); overflow: auto; min-height: 0; }
+.splitter { cursor: col-resize; }
+
+.tree { padding: 4px; }
+.tree details > div, .tree details > details { margin-left: 16px; }
+.tree summary, .tree .leaf { display: flex; align-items: center; gap: var(--s-1); min-height: 20px; padding: 0 4px; border-radius: var(--r-1); white-space: nowrap; }
+.tree .leaf { padding-left: calc(2 * var(--s-1) + var(--arrow)); }
+
+/* The arrow that opens and folds: two lines that meet, as a V. It is drawn,
+   not a character of the type: the same size and weight on every system.
+   It points at what is folded and turns down when that opens. On the button
+   of a list to pick from it points down. Whatever folds has it: a folder of
+   the tree, a step, a <summary> anywhere. The heading the list is ordered by
+   has it too: up from the smallest to the largest, down the other way. */
+:where(summary) { display: flex; align-items: center; gap: var(--s-1); list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before, .open::before, .combo button::before, th[aria-sort="ascending"]::after, th[aria-sort="descending"]::after {
+  content: ""; flex: none; width: var(--arrow); height: var(--arrow); background: currentColor;
+  -webkit-mask: var(--chevron) center / contain no-repeat; mask: var(--chevron) center / contain no-repeat;
+  transition: transform .12s ease-out;
+}
+details[open] > summary::before, .open[aria-expanded="true"]::before, .combo button::before, th[aria-sort="descending"]::after { transform: rotate(90deg); }
+th[aria-sort="ascending"]::after { transform: rotate(-90deg); }
+/* It shows as it points: only what opens and folds turns under the eye. */
+th[aria-sort="ascending"]::after, th[aria-sort="descending"]::after { display: inline-block; margin-left: var(--s-1); vertical-align: -1px; transition: none; }
+@media (prefers-reduced-motion: reduce) { summary::before, .open::before { transition: none; } }
+.tree summary::before { color: var(--text-2); }
+
+.icon { width: 16px; height: 16px; flex: none; }
+
+.files table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.files col.c-size { width: 86px; }
+.files col.c-date { width: 134px; }
+.files col.c-status { width: 112px; }
+.files th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--bg); text-align: left; font-weight: 600;
+  height: 24px; padding: 0 8px; border-bottom: 1px solid var(--line);
+  box-shadow: inset -1px 0 var(--line);
+}
+/* The edge between two headings: drag it to give a column more room. */
+.col-edge { position: absolute; top: 0; right: 0; bottom: 0; width: 7px; cursor: col-resize; }
+.col-edge:hover, .col-edge:active { background: var(--hover); }
+.files td {
+  height: var(--h); padding: 0 8px;
+  white-space: pre; overflow: hidden; text-overflow: ellipsis;   /* pre: a name keeps its spaces, so a change of spaces shows */
+  font-variant-numeric: tabular-nums;                             /* digits line up down a column */
+}
+.files .num { text-align: right; }
+.files tbody tr:nth-child(even) { background: var(--stripe); }
+.files .cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.files td.empty { height: 72px; text-align: center; color: var(--text-2); white-space: normal; }
+
+/* The folder of an item of a subfolder. The name beside it takes the room it
+   needs first; the path starts at nothing and grows into what is left, up to
+   its own length. So where the two do not fit, the path is cut, not the name. */
+.files .dir { flex: 1 1 0; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+
+/* Long names lose their middle, never their end: the extension stays visible. */
+.fname { display: flex; flex: 0 1 auto; min-width: 0; }
+.fname .head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.fname .tail { flex: none; white-space: pre; }
+
+/* Selected: a tint under the row, the row's own colours on it, and the
+   accent along its edge. */
+.files tr.sel td { background: var(--sel); }
+.files tr.sel td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.tree .sel { background: var(--sel); font-weight: 600; }
+
+/* Only what changes stands out. A new name that stays the same recedes;
+   the characters that arrive and the ones that go are marked. So are, where
+   the rules say what they did, the ones written another way (their case,
+   the format of a date) and the ones put in another place: in the new name
+   they stand out as what arrives does, in the old one they are tinted as
+   what goes is. */
+.files .same { color: var(--text-2); }
+ins, del, mark { text-decoration: none; border-radius: 2px; }
+ins { background: var(--ok-bg); color: var(--ok); font-weight: 600; }
+del { background: var(--danger-bg); }
+mark { background: var(--change-bg); color: var(--change); font-weight: 600; }
+mark.moved { background: var(--move-bg); color: var(--move); }
+.files td:first-child mark { color: inherit; font-weight: inherit; }
+
+/* The status says it in words and a symbol, not by colour alone. */
+.files .st-rename { color: var(--ok); }
+.files .st-conflict { color: var(--danger); font-weight: 600; }
+.files tr.conflict ins { background: var(--danger-bg); color: var(--danger); }
+
+/* Names that are only tried: see glimpse in panels.js. */
+.files tr.tried td:nth-child(2) { outline: 1px dashed var(--text-2); outline-offset: -2px; font-style: italic; }
+
+/* -------------------------------------------------------------- footer -- */
+/* What will run, in order, on the left; the tally on the right. */
+footer { display: flex; align-items: center; gap: var(--s-3); min-height: 20px; color: var(--text-2); }
+footer .bad { color: var(--danger); font-weight: 600; }
+#chain { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chain b { color: var(--text); font-weight: 600; }
+#chain b.bad { color: var(--danger); }
+#counts { white-space: nowrap; }
+
+/* ------------------------------------------------- a popover, a dialog -- */
+/* What floats over the page: a list to pick from, the answers of a search. */
+.choices, .found {
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--r-3); box-shadow: var(--pop);
+}
+/* The entry the keyboard is on. */
+.choices .choice.at, .found .hit.at { background: var(--accent); color: var(--on-accent); }
+
+dialog {
+  border: 1px solid var(--line); border-radius: var(--r-4); box-shadow: var(--pop);
+  background: var(--bg); color: var(--text);
+}
+dialog::backdrop { background: var(--scrim); }
+dialog h2 { margin: 0; font-size: var(--size-l); font-weight: 600; }
+
+/* ------------------------------------- the system's accessibility settings -- */
+@media (prefers-contrast: more) {
+  :root { --line: #1d1f2380; --edge: #1d1f23b3; --text-2: var(--text); }   /* the text, 50 and 70 in 100 */
+  .files tr.sel td, .files tr.sel td:first-child { box-shadow: inset 0 1px var(--accent), inset 0 -1px var(--accent); }
+  .tree .sel { outline: 1px solid var(--accent); outline-offset: -1px; }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --line: #e8eaed80; --edge: #e8eaedb3; }
+}
+@media (forced-colors: active) {
+  ins { text-decoration: underline; }
+  del { text-decoration: line-through; }
+  mark { text-decoration: underline dotted; }
+  mark.moved { text-decoration: underline wavy; }
+  fieldset.active { border-width: 2px; }
+  .files tr.sel td, .tree .sel { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .files tr.sel :is(ins, del, mark, .same, .st-rename, .st-conflict) { background: none; color: inherit; }
+}

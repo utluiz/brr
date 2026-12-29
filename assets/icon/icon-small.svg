@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- brr at 32 px and less: a bolder b, and blank pages where icon.svg has files
+       with an r, which are too fine to read this small. No texture either.
+       Keep the two files in step. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#25564a"/>
+      <stop offset=".5" stop-color="#1b4135"/>
+      <stop offset="1" stop-color="#132f26"/>
+    </linearGradient>
+    <!-- One page, at twelve o'clock, its corner cut. -->
+    <path id="page" d="M462 52H538L574 88V184a12 12 0 0 1 -12 12H462a12 12 0 0 1 -12 -12V64a12 12 0 0 1 12 -12Z"/>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <!-- A ring of radius 388, the pages turned and fading like the files in icon.svg. -->
+  <g fill="#f4efde">
+    <use xlink:href="#page"/>
+    <use xlink:href="#page" transform="rotate(45 512 512)" opacity=".3"/>
+    <use xlink:href="#page" transform="rotate(90 512 512)" opacity=".4"/>
+    <use xlink:href="#page" transform="rotate(135 512 512)" opacity=".51"/>
+    <use xlink:href="#page" transform="rotate(180 512 512)" opacity=".61"/>
+    <use xlink:href="#page" transform="rotate(225 512 512)" opacity=".71"/>
+    <use xlink:href="#page" transform="rotate(270 512 512)" opacity=".82"/>
+    <use xlink:href="#page" transform="rotate(315 512 512)" opacity=".92"/>
+  </g>
+  <g fill="none" stroke="#f4efde" stroke-width="112" stroke-linecap="round">
+    <path d="M394 322V702"/>
+    <circle cx="512" cy="584" r="118"/>
+  </g>
+</svg>

@@ -1,0 +1,133 @@
+# brr
+
+Bulk renaming goes **brr** (Bulk Rename Repeat). A bulk file renamer for macOS, Windows and Linux: one engine, driven by a CLI, a config file or a GUI. [Plan and status](docs/plan.md) · [architecture](docs/architecture.md) · [actions](docs/reference/actions.md)
+
+**Everything runs locally through `mise run <task>`.** No CI or cloud service is needed.
+
+## Set up
+
+Development is on macOS. Windows and Linux binaries are cross-built there. The dev loop, the tests and `package:local` also run on a Linux machine: [Linux](docs/reference/tooling.md#linux).
+
+1. Install [mise](https://mise.jdx.dev/getting-started.html) and:
+   - **macOS:** the Xcode Command Line Tools (`xcode-select --install`; the macOS app needs a C compiler).
+   - **Linux:** GTK 4 and WebKitGTK 6.0 (`sudo apt install libgtk-4-1 libwebkitgtk-6.0-4` on Ubuntu). No C compiler is needed.
+2. In the repo:
+
+   ```sh
+   mise trust
+   mise install
+   ```
+
+`mise install` fetches Go and [resvg](https://github.com/linebender/resvg), which draws the icons. The first task run downloads the Go modules into `.cache/`. After that everything works offline.
+
+## Dev loop
+
+| Working on | Run | Loop |
+|---|---|---|
+| Engine, CLI | `mise run dev -- --add-prefix x -- file.txt` | Runs from source. Dry-run unless `--apply` |
+| Pages (HTML, CSS, JS) | `mise run gui:browser`, then open http://127.0.0.1:5175 | No build step: edit, reload. Uses the real engine |
+| App window, menus | `mise run gui` | Restart after a Go change |
+
+- Go changes under `gui/`, `panels/`, `platform/` or `core/` need the task restarted; page changes do not.
+- Settings (`settings.json`), the rules last set (`rules.json`), saved recipes (`recipes/*.yaml`) and undo journals go to the per-user config folder: `~/Library/Application Support/brr` on macOS, `%AppData%\brr` on Windows, `~/.config/brr` on Linux. Set `BRR_STATE_DIR` to keep a dev run apart.
+- **AI assist:** in the app, File → Create Rules with AI… (⌘K); it asks before downloading a model (0.4 or 1.1 GB, into `ai/` of the state folder), and deletes a downloaded one again on request. After that the CLI works too: `mise run dev -- suggest "remove the first 4 characters" --in FOLDER`. Set `BRR_AI_DIR` to keep the models elsewhere. The app can also ask Claude, OpenAI, Google AI Studio, Groq, OpenRouter or a server of the user's own, with the user's key: the dialog says what is sent, and where to, before a key is saved, and the key goes to the system's password store. [How it works](docs/architecture.md#ai-assist)
+- **Languages:** the window speaks English, Spanish and Brazilian Portuguese (View → Language). Every text is a message with an id and an explanation, written in the code. Each language has one file, [`gui/locales/es.json`](gui/locales/es.json) and [`gui/locales/pt-BR.json`](gui/locales/pt-BR.json); [`gui/locales/en.reference.json`](gui/locales/en.reference.json) is the reference for translators (each id, its English words and what it is), written from the code by `mise run messages` and not loaded by the app. A text without a translation fails `go test ./gui/`. [How](docs/architecture.md#gui)
+- Where things live: [repo layout](docs/reference/tooling.md#repo-layout-and-tests).
+
+## Test
+
+```sh
+mise run test                          # engine, panels, app API, CLI, packaging tool
+mise run test -- -run TestNumbering    # only the tests that match
+mise run test:window                   # the hidden app window, used as a person would: clicks, keys, menus; pictures in dist/check/
+mise run test:volumes                  # renames on disk images of APFS, HFS+, exFAT and FAT32 (macOS only, about a minute)
+mise run check                         # formatting, vet for macOS, Windows and Linux, no-GPL licence rule
+mise run test:linux                    # the tests and the window check on Ubuntu, in Docker
+mise run test:windows                  # builds the tests as .exe files in dist/windows-tests/
+```
+
+- Run `check` before sharing a change.
+- **Linux:** `test:linux` builds the programs here and runs them in an Ubuntu container, so it needs Docker. They also run [on GitHub](#on-github) at every push. [Detail](docs/reference/tooling.md#linux)
+- **Windows:** the tests run [on GitHub](#on-github) at every push. By hand: copy `dist/windows-tests/*.exe` to a Windows machine and run each one.
+- **`test:window` opens no window** and stays in the background. Run it after changing pages or the shell: the window's web view is stricter than a browser (for example, it does not follow redirects), so a page can work in `gui:browser` and fail in the app. On macOS it also sends real clicks and keys and uses the real menus. **Add a step for every GUI change** in [check_native.go](cmd/brr-gui/check_native.go) instead of testing by hand.
+
+## Build
+
+```sh
+mise run build
+```
+
+Fills `dist/`. The version comes from the [`VERSION`](VERSION) file.
+
+| Folder | Contents |
+|---|---|
+| `macos-arm64/`, `macos-amd64/` | `brr` (CLI), `brr-gui` (app) |
+| `windows-amd64/`, `windows-arm64/` | `brr.exe`, `brr-gui.exe` |
+| `linux-amd64/`, `linux-arm64/` | `brr` (CLI), `brr-gui` (app) |
+| `THIRD-PARTY-NOTICES.txt` | Licence texts of the dependencies; every download includes it |
+
+The macOS programs need **macOS 13 or later**, the oldest that Go 1.27 runs on. The Linux app needs **GTK 4.8 and WebKitGTK 6.0 (2.40) or later**: Ubuntu 24.04, Debian 12, Fedora 38 and later. [Other distributions](docs/reference/tooling.md#linux)
+
+**App icon:** the artwork is one file, [`assets/icon/icon.svg`](assets/icon/icon.svg). After changing it, run `mise run icons`: it rebuilds the icon files for macOS, Windows and Linux, which are kept in the repo. Sizes of 32 px and less are drawn from the simpler [`icon-small.svg`](assets/icon/icon-small.svg). [Detail](docs/reference/tooling.md#icons)
+
+**Texts:** after adding or changing a text of the window, run `mise run messages` and give the text its words in each language's file in [`gui/locales/`](gui/locales/), under its id. A new language is one more file there and an entry in `gui.Languages`. [Detail](docs/architecture.md#gui)
+
+## Distribute
+
+Direct download, no app store. Follow the steps below by hand, or run them [on GitHub](#on-github).
+
+1. Set the new number in `VERSION`.
+2. Build everything, try the built app in the web view, and make the downloads:
+
+   ```sh
+   mise run package
+   ```
+
+3. Upload the contents of `dist/release/` to the download host.
+
+| In `dist/release/` | For |
+|---|---|
+| `brr-<version>-macos.dmg` | The app, for Intel and Apple Silicon Macs. Drag it into Applications |
+| `brr-<version>-windows-x64.zip`, `…-arm64.zip` | The app: `brr.exe`, no installer |
+| `brr_<version>_amd64.deb`, `…_arm64.deb` | The app and the CLI, for Ubuntu and Debian: `sudo apt install ./brr_….deb` |
+| `brr-<version>-linux-x64.tar.gz`, `…-arm64.tar.gz` | The app and the CLI, for other distributions. `README.txt` inside says what to install |
+| `brr-cli-<version>-macos.zip`, `…-windows-x64.zip`, `…-windows-arm64.zip`, `…-linux-x64.tar.gz`, `…-linux-arm64.tar.gz` | The CLI |
+| `SHA256SUMS` | Check a download with `shasum -a 256 -c SHA256SUMS` |
+
+`dist/macos-universal/brr.app` is the same app, unpacked, to try locally.
+
+**Faster, without the tests:**
+
+```sh
+mise run package:local      # seconds: this machine only → dist/local/brr.app and dist/local/brr (CLI); on Linux, the .deb and the archives
+mise run package:untested   # every download, as package makes them, without trying the built app first
+```
+
+- `package:local` builds for this machine's processor alone and leaves `dist/release/` as it is. Open the result with `open dist/local/brr.app`.
+- `build` and `package` run on a Mac: the macOS app is signed and its disk image built with macOS tools.
+- Neither runs a test. Before a release, use `mise run package`: it tries the built app in the web view and stops if the window does not work.
+
+**Before a public release:**
+
+- **The downloads are not signed with a certificate,** so macOS and Windows warn the user on first launch: [signing](docs/reference/tooling.md#signing).
+
+Not built: a Windows installer, signing and notarisation (`mise run sign`), and rpm, Flatpak or AppImage packages. [Detail](docs/reference/tooling.md#packaging)
+
+## On GitHub
+
+The workflows in [`.github/workflows/`](.github/workflows/) call the same tasks. The repo is public, so GitHub's runners are free.
+
+| When | What runs |
+|---|---|
+| Push to the main branch | `check` and `test` on macOS, Windows and Linux. A **snapshot**: the downloads of that commit, kept 14 days (Actions → the run → Artifacts) |
+| Pull request | Every test: also `test:window` and `test:volumes` on macOS 15 (Intel) and 26, the Windows tests on a network share, and on Ubuntu 24.04 and 26.04 the `.deb`, installed, and `test:window`. A snapshot |
+| By hand: Actions → **test** → Run workflow | Every test, on the chosen branch |
+| By hand: Actions → **release** → Run workflow | Every test, then the number in `VERSION` goes up (patch, minor or major, as chosen), `package`, a commit and tag `v1.2.3`, and a GitHub release with the downloads |
+
+- **A release publishes nothing if a step fails.** It runs on the main branch only; the "keep" option releases the number in `VERSION` unchanged.
+- **Release notes:** the text of the form's notes field, then the commits made on the main branch since the last release, then GitHub's list of merged pull requests and contributors.
+
+## More
+
+- [Decisions](docs/decisions.md) · [rename safety and network folders](docs/reference/safety.md) · [edge cases and known limits](docs/reference/audit.md) · [tooling and distribution](docs/reference/tooling.md)
+- Licence: [MIT](LICENSE)

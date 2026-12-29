@@ -1,0 +1,40 @@
+{
+  "dev": [
+    {"id": "d01", "level": "easy", "request": "Add 'new_' to the beginning of each name", "names": ["report.pdf", "notes.txt"], "expected": ["new_report.pdf", "new_notes.txt"]},
+    {"id": "d02", "level": "easy", "request": "Replace every dash with an underscore", "names": ["my-file-name.txt", "a-b.png"], "expected": ["my_file_name.txt", "a_b.png"]},
+    {"id": "d03", "level": "easy", "request": "Delete the word TEMP from the names", "names": ["TEMPdata.csv", "reportTEMP.doc"], "expected": ["data.csv", "report.doc"]},
+    {"id": "d04", "level": "easy", "request": "Remove the first 3 characters", "names": ["001song.mp3", "abcdef.txt"], "expected": ["song.mp3", "def.txt"]},
+    {"id": "d05", "level": "easy", "request": "Append _v2 to the name", "names": ["logo.svg", "banner.png"], "expected": ["logo_v2.svg", "banner_v2.png"]},
+    {"id": "d06", "level": "medium", "request": "Remove any numbers", "names": ["file123.txt", "a1b2c3.md"], "expected": ["file.txt", "abc.md"]},
+    {"id": "d07", "level": "medium", "request": "Change the extension htm to html", "names": ["index.htm", "about.htm"], "expected": ["index.html", "about.html"]},
+    {"id": "d08", "level": "medium", "request": "Remove 'IMG-' from the start and add '-edited' at the end", "names": ["IMG-beach.jpg", "IMG-city.jpg"], "expected": ["beach-edited.jpg", "city-edited.jpg"]},
+    {"id": "d09", "level": "hard", "request": "Turn names like 'Smith, John' into 'John Smith'", "names": ["Smith, John.pdf", "Doe, Jane.pdf"], "expected": ["John Smith.pdf", "Jane Doe.pdf"]},
+    {"id": "d10", "level": "easy", "request": "Cut off the last 4 characters of the name", "names": ["photo_old.jpg", "draft_tmp.doc"], "expected": ["photo.jpg", "draft.doc"]}
+  ],
+  "test": [
+    {"id": "t01", "level": "easy", "request": "Put 2026_ in front of every file name", "names": ["budget.xlsx", "plan.docx", "todo.txt"], "expected": ["2026_budget.xlsx", "2026_plan.docx", "2026_todo.txt"]},
+    {"id": "t02", "level": "easy", "request": "Add _final to the end of the name", "names": ["thesis.pdf", "slides.pptx"], "expected": ["thesis_final.pdf", "slides_final.pptx"]},
+    {"id": "t03", "level": "easy", "request": "Replace spaces with underscores", "names": ["my summer trip.jpg", "to do list.txt"], "expected": ["my_summer_trip.jpg", "to_do_list.txt"]},
+    {"id": "t04", "level": "easy", "request": "Remove the DSC_ prefix", "names": ["DSC_0012.jpg", "DSC_0458.jpg"], "expected": ["0012.jpg", "0458.jpg"]},
+    {"id": "t05", "level": "easy", "request": "Remove the first 5 characters", "names": ["12345hello.txt", "abcdeworld.md"], "expected": ["hello.txt", "world.md"]},
+    {"id": "t06", "level": "easy", "request": "Delete the last 2 characters of each name", "names": ["notes01.txt", "chapterXX.doc"], "expected": ["notes.txt", "chapter.doc"]},
+    {"id": "t07", "level": "easy", "request": "Change 'draft' to 'final'", "names": ["draft_report.pdf", "my_draft.txt"], "expected": ["final_report.pdf", "my_final.txt"]},
+    {"id": "t08", "level": "easy", "request": "Remove the suffix _old", "names": ["config_old.yaml", "index_old.html"], "expected": ["config.yaml", "index.html"]},
+    {"id": "t09", "level": "easy", "request": "Remove the text 'copy of ' from the names", "names": ["copy of invoice.pdf", "copy of letter.doc"], "expected": ["invoice.pdf", "letter.doc"]},
+    {"id": "t10", "level": "easy", "request": "Insert a dash after the 4th character", "names": ["2024report.pdf", "2025budget.xls"], "expected": ["2024-report.pdf", "2025-budget.xls"]},
+    {"id": "t11", "level": "medium", "request": "Remove 'Screenshot ' from the beginning and replace spaces with dashes", "names": ["Screenshot 2026 01 05.png", "Screenshot main window.png"], "expected": ["2026-01-05.png", "main-window.png"]},
+    {"id": "t12", "level": "medium", "request": "Replace underscores with spaces and add ' (edited)' at the end", "names": ["holiday_photo.jpg", "team_meeting_notes.txt"], "expected": ["holiday photo (edited).jpg", "team meeting notes (edited).txt"]},
+    {"id": "t13", "level": "medium", "request": "Remove all digits from the names", "names": ["track01.mp3", "2023summary4.doc"], "expected": ["track.mp3", "summary.doc"]},
+    {"id": "t14", "level": "medium", "request": "Change the extension from jpeg to jpg", "names": ["cat.jpeg", "dog.jpeg"], "expected": ["cat.jpg", "dog.jpg"]},
+    {"id": "t15", "level": "medium", "request": "Remove the first 2 and the last 2 characters", "names": ["__main__.py", "xxdataxx.csv"], "expected": ["main.py", "data.csv"]},
+    {"id": "t16", "level": "medium", "request": "Add 'backup_' at the start and '_2026' at the end", "names": ["db.sql", "site.zip"], "expected": ["backup_db_2026.sql", "backup_site_2026.zip"]},
+    {"id": "t17", "level": "medium", "request": "Replace 'é' with 'e'", "names": ["café.txt", "résumé.pdf"], "expected": ["cafe.txt", "resume.pdf"]},
+    {"id": "t18", "level": "medium", "request": "Remove dots from the name but keep the extension", "names": ["my.file.name.txt", "v1.2.3.zip"], "expected": ["myfilename.txt", "v123.zip"]},
+    {"id": "t19", "level": "hard", "request": "Remove the track number at the start, like '01 - '", "names": ["01 - Intro.mp3", "12 - Finale.mp3"], "expected": ["Intro.mp3", "Finale.mp3"]},
+    {"id": "t20", "level": "hard", "request": "Remove the text in parentheses, together with the space before it", "names": ["report (1).pdf", "photo (copy).jpg"], "expected": ["report.pdf", "photo.jpg"]},
+    {"id": "t21", "level": "hard", "request": "Dates are written like 2024-03-15; change them to 15-03-2024", "names": ["2024-03-15 notes.txt", "2023-12-01 minutes.txt"], "expected": ["15-03-2024 notes.txt", "01-12-2023 minutes.txt"]},
+    {"id": "t22", "level": "hard", "request": "Keep only the part before the first underscore", "names": ["invoice_2024_final.pdf", "photo_edit_v2.jpg"], "expected": ["invoice.pdf", "photo.jpg"]},
+    {"id": "t23", "level": "hard", "request": "Delete anything inside square brackets, brackets included", "names": ["movie[1080p].mkv", "song[live][hq].mp3"], "expected": ["movie.mkv", "song.mp3"]},
+    {"id": "t24", "level": "hard", "request": "Move the year from the end to the start, e.g. 'report 2024' becomes '2024 report'", "names": ["report 2024.pdf", "summary 2025.doc"], "expected": ["2024 report.pdf", "2025 summary.doc"]}
+  ]
+}

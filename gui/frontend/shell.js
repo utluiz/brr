@@ -1,0 +1,368 @@
+// The part of the window every mode shares: the calls to the engine, the
+// mode switcher, the import/export dialog, the About screen, and the layout
+// that is kept between runs. A mode is a page under /modes/<id>/ that loads this file;
+// the chain lives in the Go shell, so moving between modes keeps every rule.
+
+const shell = (() => {
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+  const WIN = /Win/.test(navigator.platform);
+
+  // ?scheme=light or ?scheme=dark shows the page in that scheme, whatever the
+  // system's is. docs/design/ uses it to show both side by side. The colours
+  // follow the system's scheme, so the rules for a dark system are told to
+  // hold always, or never.
+  const scheme = new URLSearchParams(location.search).get("scheme");
+  if (scheme === "light" || scheme === "dark") {
+    document.documentElement.style.colorScheme = scheme;
+    const dark = "(prefers-color-scheme: dark)";
+    for (const sheet of document.styleSheets) {
+      for (const rule of sheet.cssRules) {
+        if (rule.media?.mediaText.includes(dark)) rule.media.mediaText = scheme === "dark" ? rule.media.mediaText.replace(dark, "(min-width: 0px)") : "not all";
+      }
+    }
+  }
+
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+
+  /** Calls the engine. Resolves to the reply; a refusal carries .error or .problems. */
+  async function api(path, body, more = {}) {
+    const response = await fetch(`/api/${path}`, body === undefined ? {} : {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      ...more,
+    });
+    const reply = await response.json();
+    if (!response.ok) reply.failed = true;
+    return reply;
+  }
+
+  // ------------------------------------------------------------------ layout --
+  // How the window was left: the tree, the switches of the view. The session
+  // writes it to its settings, so the next run starts the same way. See
+  // Layout in gui/app.go.
+
+  let layout = { tree: { open: [] } };
+  let unsaved;
+
+  /** Takes the layout the session kept. */
+  function restore(kept) {
+    if (kept) layout = kept;
+    // A page that is left takes its last changes with it.
+    addEventListener("pagehide", () => { if (unsaved) saveLayout({ keepalive: true }); });
+    return layout;
+  }
+
+  function saveLayout(more) {
+    clearTimeout(unsaved);
+    unsaved = null;
+    return api("layout", layout, more).catch(() => {});
+  }
+
+  /** Changes part of the layout. It is saved a moment later, so a burst of changes is one save. */
+  function keep(change) {
+    Object.assign(layout, change);
+    clearTimeout(unsaved);
+    unsaved = setTimeout(saveLayout, 200);
+  }
+
+  // ---------------------------------------------------------------- language --
+  // The words are English in the pages and in the scripts. Each text is a
+  // message, written where it is used: its id, its English words, and what
+  // it is, for whoever translates it.
+  //
+  //   t({ id: "window.rename", defaultMessage: "Rename", description: "The main button; it renames the selected items" })
+  //   <button data-i18n="window.rename: The main button; it renames the selected items">Rename</button>
+  //
+  // /locale.js, which a page loads before this file, brings the language the
+  // app speaks and its words for each id: see gui/locale.go. A message the
+  // catalogue lacks stays English and its id is noted in `untranslated`,
+  // which the checks read. Nothing is looked up by its English words.
+
+  const locale = window.brrLocale || { lang: "en", messages: {} };
+  const lang = locale.lang;
+  const words = locale.messages || {};
+  const untranslated = new Set();
+  document.documentElement.lang = lang;
+
+  // Whether a text has words of its own: "{name}: {reason}" has none.
+  const worded = (text) => /\p{L}/u.test(text.replace(/\{\w+\}/g, ""));
+
+  /** The words of a message in the app's language. {name} in them stands for values.name. */
+  function t(message, values) {
+    let out = words[message.id];
+    if (!out) {
+      if (lang !== "en" && worded(message.defaultMessage)) untranslated.add(message.id);
+      out = message.defaultMessage;
+    }
+    return values ? out.replace(/\{(\w+)\}/g, (all, name) => (name in values ? values[name] : all)) : out;
+  }
+
+  /** A message that counts: `one` for 1, `many` for the rest. {n} in them is the count. */
+  const plural = (n, one, many, values) => t(n === 1 ? one : many, { n, ...values });
+
+  // Button labels are written in title case, the convention of macOS and Linux; Windows uses sentence case.
+  // A catalogue writes them the way its language does, on both.
+  // (No lookbehind in the pattern: the web view of macOS 13.0 to 13.2 cannot read one, and the whole file would fail.)
+  const cased = (s) => (!WIN || lang !== "en" ? s : s.replace(/(\s)([A-Z])(?=[a-z])/g, (all, space, c) => space + c.toLowerCase()));
+  const label = (message, values) => cased(t(message, values));
+
+  /**
+   * Puts the text a page's file was written with in the app's language,
+   * under `root`. An element names the message its text is with data-i18n,
+   * and the one of its title, placeholder, aria-label or alt with
+   * data-i18n-title and so on: the id, a colon, and what the text is.
+   *
+   *   <label data-i18n="classic.case.except: Label of the field for words that keep their case"
+   *          data-i18n-title="classic.case.except.tip: Tooltip of that field" title="Words to leave…">Except</label>
+   *
+   * The text is the element's own: what its elements hold has names of its
+   * own. A script puts its own texts through t, and what the folder holds
+   * (names, paths) is never looked up.
+   */
+  function localize(root = document.body) {
+    if (lang === "en") return root;
+    const put = (text, out) => text.replace(/^(\s*)[\s\S]*?(\s*)$/, (all, before, after) => before + out + after);
+    // The words of the message an attribute names: "id: what it is".
+    const named = (element, attribute) => {
+      const id = element.getAttribute(attribute).split(":", 1)[0].trim();
+      if (!words[id]) untranslated.add(id);
+      return words[id];
+    };
+    const marked = (attribute) =>
+      [root, ...root.querySelectorAll(`[${attribute}]`)].filter((element) => element.hasAttribute(attribute) && !element.closest('[translate="no"]'));
+    for (const element of marked("data-i18n")) {
+      // An option without a value sends its text: that stays what it was.
+      if (element.tagName === "OPTION" && !element.hasAttribute("value")) element.setAttribute("value", element.value);
+      const out = named(element, "data-i18n");
+      const text = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && /\p{L}/u.test(node.nodeValue));
+      if (out && text) text.nodeValue = put(text.nodeValue, out);
+    }
+    for (const name of ["title", "placeholder", "aria-label", "alt"]) {
+      for (const element of marked("data-i18n-" + name)) {
+        const out = named(element, "data-i18n-" + name);
+        if (out) element.setAttribute(name, out);
+      }
+    }
+    return root;
+  }
+  localize();
+
+  /**
+   * Fills the mode switcher, in the order of the modes' keys. Choosing a
+   * mode saves it and loads its page; so does its key with ⌘ (Ctrl on
+   * Windows): ⌘1, ⌘2, ⌘3, as the View menu shows them.
+   */
+  function modeSwitcher(select, state) {
+    const modes = [...state.modes].sort((a, b) => (a.key || "").localeCompare(b.key || ""));
+    const go = async (id) => {
+      if (unsaved) await saveLayout();
+      await api("mode", { id });
+      location.href = `/modes/${id}/`;
+    };
+    select.replaceChildren(...modes.map((m) => {
+      const option = el("option", "", m.title);
+      option.value = m.id;
+      option.title = m.description;
+      return option;
+    }));
+    select.value = state.mode;
+    select.title = t({ id: "shell.mode.tip", defaultMessage: "How the rules are shown. Switching keeps them.", description: "Tooltip of the dropdown at the top of the window that switches the mode; “them” is the rules." });
+    select.setAttribute("aria-label", t({ id: "shell.mode.aria", defaultMessage: "Mode", description: "Name, for screen readers, of the dropdown at the top of the window that switches the mode: how the rules are shown." }));
+    select.addEventListener("change", () => go(select.value));
+    document.addEventListener("keydown", (e) => {
+      if (!(MAC ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;
+      const mode = modes.find((m) => m.key && m.key === e.key);
+      if (!mode) return;
+      e.preventDefault();
+      if (mode.id !== state.mode) go(mode.id);
+    });
+  }
+
+  /**
+   * The import/export dialog: the rules as a command or a config file, to
+   * copy out, or to paste in. onImport gets the new state.
+   */
+  let dialog;
+  async function transfer(onImport) {
+    if (!dialog) {
+      dialog = el("dialog", "transfer");
+      dialog.innerHTML = `
+        <h2>${t({ id: "shell.transfer.title", defaultMessage: "Rules as text", description: "Title of the import/export dialog, and the name of its text box for screen readers." })}</h2>
+        <p>${t({ id: "shell.transfer.intro", defaultMessage: "Copy the rules to use them in a terminal or a config file, or paste rules here and import them.", description: "Introduction under the title of the import/export dialog; says what the dialog is for." })}</p>
+        <div class="line">
+          <label for="transfer-as">${t({ id: "shell.transfer.as", defaultMessage: "Show as", description: "Label of the dropdown of the import/export dialog that chooses the notation, as in “Show as: Config file (YAML)”." })}</label>
+          <select id="transfer-as">
+            <option value="sh">${t({ id: "shell.transfer.as.sh", defaultMessage: "Command (macOS, Linux)", description: "Choice of “Show as” in the import/export dialog: the rules as a command for a terminal of macOS or Linux." })}</option>
+            <option value="powershell">${t({ id: "shell.transfer.as.powershell", defaultMessage: "Command (PowerShell)", description: "Choice of “Show as” in the import/export dialog: the rules as a command for PowerShell, the terminal of Windows." })}</option>
+            <option value="yaml">${t({ id: "shell.transfer.as.yaml", defaultMessage: "Config file (YAML)", description: "Choice of “Show as” in the import/export dialog: the rules as a config file in YAML notation." })}</option>
+            <option value="json">${t({ id: "shell.transfer.as.json", defaultMessage: "Config file (JSON)", description: "Choice of “Show as” in the import/export dialog: the rules as a config file in JSON notation." })}</option>
+          </select>
+          <span class="spacer"></span>
+          <button id="transfer-copy">${t({ id: "shell.dialog.copy", defaultMessage: "Copy", description: "Button of the import/export dialog and of the AI dialog; copies the rules shown in the text box to the clipboard." })}</button>
+        </div>
+        <textarea id="transfer-text" spellcheck="false" aria-label="${t({ id: "shell.transfer.title", defaultMessage: "Rules as text", description: "Title of the import/export dialog, and the name of its text box for screen readers." })}"></textarea>
+        <p id="transfer-problems" role="alert"></p>
+        <div class="line">
+          <span class="spacer"></span>
+          <button id="transfer-close">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog and the AI dialog." })}</button>
+          <button id="transfer-import" class="primary">${t({ id: "shell.transfer.import", defaultMessage: "Import", description: "Main button of the import/export dialog; makes the rules in the text box the rules of the window (verb)." })}</button>
+        </div>`;
+      document.body.append(dialog);
+    }
+    const $ = (id) => dialog.querySelector(`#${id}`);
+    const texts = await api("export");
+    const as = $("transfer-as");
+    as.value = layout.transfer_as || (WIN ? "powershell" : "sh");
+    // Rules that a command cannot say are written as no command: texts.problem says why.
+    const show = () => { $("transfer-text").value = texts[as.value]; $("transfer-problems").textContent = texts[as.value] ? "" : texts.problem || ""; };
+    as.onchange = () => { keep({ transfer_as: as.value }); show(); };
+    $("transfer-copy").onclick = () => {
+      // The clipboard API exists only where the page counts as secure, which
+      // a web view may not grant; copying the selection works everywhere.
+      const text = $("transfer-text");
+      const fallback = () => { text.select(); document.execCommand("copy"); };
+      text.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(text.value).catch(fallback);
+      else fallback();
+    };
+    $("transfer-close").onclick = () => dialog.close();
+    $("transfer-import").onclick = async () => {
+      const reply = await api("import", { text: $("transfer-text").value });
+      if (reply.failed) {
+        $("transfer-problems").textContent = (reply.problems || [{ message: reply.error }]).map((p) => p.message).join(" ");
+        return;
+      }
+      dialog.close();
+      onImport(reply);
+    };
+    show();
+    dialog.showModal();
+  }
+
+  /** The text field that has the keyboard, if one does. */
+  const typingIn = () => {
+    const field = document.activeElement;
+    return field?.matches?.('textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"]') ? field : null;
+  };
+
+  /** Native menu → page. The runtime is simply missing in a plain browser. */
+  function onMenu(handlers) {
+    import("/wails/runtime.js")
+      // A dialog is in front: the menu bar does nothing to the page behind it.
+      .then((wails) => Object.entries(handlers).forEach(([name, fn]) => wails.Events.On(name, () => {
+        if (!document.querySelector("dialog[open]")) fn();
+      })))
+      .catch(() => {});
+  }
+
+  /**
+   * Undo, Redo and Select All of the Edit menu belong to the text field that
+   * has the keyboard, in a dialog too. With none, they are the page's: it
+   * says what they do to the rest with onEdit.
+   */
+  const fieldEdits = {
+    undo: () => document.execCommand("undo"),
+    redo: () => document.execCommand("redo"),
+    "select-all": (field) => field.select(),
+  };
+  let pageEdits = {};
+  const onEdit = (handlers) => { pageEdits = handlers; };
+  import("/wails/runtime.js")
+    .then((wails) => Object.entries(fieldEdits).forEach(([name, edit]) => wails.Events.On("edit-" + name, () => {
+      const field = typingIn();
+      if (field) edit(field);
+      else if (!document.querySelector("dialog[open]")) pageEdits[name]?.();
+    })))
+    .catch(() => {});
+
+  // View → Theme. theme.css is served for the theme that is kept, so the
+  // page reads it again; the colours on show stay until the new ones are there.
+  import("/wails/runtime.js")
+    .then((wails) => wails.Events.On("theme", () => {
+      const sheets = () => [...document.querySelectorAll('link[rel="stylesheet"][href^="/theme.css"]')];
+      const last = sheets().pop();
+      if (!last) return;
+      const next = last.cloneNode();
+      next.href = `/theme.css?${Date.now()}`;
+      // The newest sheet is the last one. Once it is there, every older one goes, also one
+      // that is still on its way: two changes in a row end with the colours of the second.
+      next.onload = () => { for (const old of sheets()) { if (old === next) break; old.remove(); } };
+      last.after(next);
+    }))
+    .catch(() => {});
+
+  // View → Language. Every text of the page is in the old language: the
+  // page loads again, with the rules and the list as the session holds them.
+  import("/wails/runtime.js")
+    .then((wails) => wails.Events.On("language", () => location.reload()))
+    .catch(() => {});
+
+  /** Text with every "brr" in it set in the brand's colour: see .brr in shell.css. */
+  function branded(text, name = "brr") {
+    const parts = document.createDocumentFragment();
+    text.split(name).forEach((part, i) => {
+      if (i) parts.append(el("b", "brr", name));
+      parts.append(part);
+    });
+    return parts;
+  }
+
+  /**
+   * The About screen: the logo, what the app is, its version and when it
+   * was built, in UTC as the build wrote it (2026-12-28T14:03:07Z). The About
+   * entry of the menu opens it, in every mode.
+   */
+  let aboutDialog;
+  async function about() {
+    const info = await api("about");
+    if (!aboutDialog) {
+      aboutDialog = el("dialog", "about");
+      aboutDialog.setAttribute("aria-labelledby", "about-title");
+      aboutDialog.innerHTML = `
+        <img id="about-logo" src="/logo.svg" alt="">
+        <h2 id="about-title"></h2>
+        <p id="about-stands-for"></p>
+        <p id="about-build"></p>
+        <button id="about-close" class="primary">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog and the AI dialog." })}</button>`;
+      document.body.append(aboutDialog);
+      aboutDialog.querySelector("#about-close").onclick = () => aboutDialog.close();
+    }
+    const $ = (id) => aboutDialog.querySelector(`#${id}`);
+    $("about-title").replaceChildren(branded(info.tagline, info.name));
+    // "Bulk Rename Repeat": the first letters are the name.
+    $("about-stands-for").replaceChildren(...info.stands_for.split(" ").flatMap((word, i) =>
+      [i ? " " : "", el("b", "brr", word[0]), word.slice(1)]));
+    $("about-build").textContent = info.built
+      ? t({ id: "shell.about.version.built", defaultMessage: "Version {version} · built {built}", description: "Line of the About dialog; {version} is the app's version number, {built} the date and time of the build, in ISO digits." }, info)
+      : t({ id: "shell.about.version", defaultMessage: "Version {version}", description: "Line of the About dialog when the moment of the build is not known; {version} is the app's version number." }, info);
+    if (!aboutDialog.open) aboutDialog.showModal();
+  }
+  onMenu({ about });
+
+  /**
+   * The window shows the pages larger or smaller, as a browser does: ⌘+ and
+   * ⌘− (Ctrl on Windows) step through a browser's sizes, ⌘0 is the actual
+   * size. The shell does it and keeps the size for the next run. Not for a
+   * plain browser, which zooms by itself.
+   */
+  function zoomKeys() {
+    const changes = { "=": "in", "+": "in", "-": "out", "_": "out", "0": "reset" };
+    document.addEventListener("keydown", (e) => {
+      const change = changes[e.key];
+      if (!change || !(MAC ? e.metaKey : e.ctrlKey) || e.altKey) return;
+      e.preventDefault();
+      api("zoom", { change });
+    });
+  }
+
+  return {
+    MAC, WIN, el, api, lang, t, plural, label, cased, localize, untranslated,
+    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, branded, zoomKeys,
+  };
+})();

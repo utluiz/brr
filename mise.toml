@@ -1,0 +1,146 @@
+[tools]
+go = "1.27.1"
+
+# resvg draws the icon artwork: mise run icons. It is named by address because
+# mise's own entry installs the Intel build on Apple Silicon, which needs Rosetta.
+[tools."http:resvg"]
+version = "0.51.0"
+
+[tools."http:resvg".platforms]
+macos-arm64 = { url = "https://github.com/linebender/resvg/releases/download/v{{version}}/resvg-macos-aarch64.zip", checksum = "sha256:6720c6c1cea5ea65297571a49f765183c3074977a9e84554cdc036296c5c7b57" }
+macos-x64 = { url = "https://github.com/linebender/resvg/releases/download/v{{version}}/resvg-macos-x86_64.zip", checksum = "sha256:7456793302f49bafba1f7438c4e6d23e86c9596d1d3fa017c9b0e6afc4c25b1b" }
+linux-x64 = { url = "https://github.com/linebender/resvg/releases/download/v{{version}}/resvg-linux-x86_64.tar.gz", checksum = "sha256:e2a3e1fd663fe4d1bb9569b8080dd86115194a47cdf3462c98bdcb2f1c453bb8" }
+linux-arm64 = { url = "https://github.com/linebender/resvg/releases/download/v{{version}}/resvg-linux-aarch64.tar.gz", checksum = "sha256:1446361095f6adec060b7fdab67aa41c3fc223d370fb99e3974d117c5dbe24cd" }
+windows-x64 = { url = "https://github.com/linebender/resvg/releases/download/v{{version}}/resvg-win-x86_64.zip", checksum = "sha256:a8cf69ee6452141d1014db2474de27bdcbcc7c2c3f0985c30006282bce580762" }
+windows-arm64 = { url = "https://github.com/linebender/resvg/releases/download/v{{version}}/resvg-win-aarch64.zip", checksum = "sha256:78814927982412274e0f26367a29c7e725cdf2c8c7da67dfb969bc8208172a41" }
+
+[vars]
+# The identifier of the app: the macOS bundle, which macOS ties saved permissions to,
+# and the Linux desktop entry, by which the desktop matches the window with its icon.
+bundle_id = "br.com.didache.brr"
+# On a Linux machine the app is built without a C compiler: Wails' purego build
+# loads GTK 4 and WebKitGTK when the app starts. Elsewhere these leave Go's defaults.
+goflags = "-modcacherw{% if os() == 'linux' %} -tags=purego{% endif %}"
+cgo = "{% if os() == 'linux' %}0{% endif %}"
+# For package:local: the folder of this machine's build, and how its app is built.
+host = "{% if os() == 'linux' %}linux{% else %}macos{% endif %}"
+app_cgo = "{% if os() == 'linux' %}0{% else %}1{% endif %}"
+app_tags = "production{% if os() == 'linux' %},purego{% endif %}"
+
+# Product tasks. The GUI prototypes (kept out of the repo) have their own
+# file: prototypes/mise.toml.
+# Everything runs locally; the workflows in .github/workflows/ call the same tasks.
+# Go caches live in .cache/ so a first run after cloning is the only download.
+# The app is compiled for macOS 13 and later, the oldest that Go 1.27 runs on;
+# left alone, the C compiler would claim an older one.
+[tasks.dev]
+description = "Run the CLI from source: mise run dev -- --add-prefix x -- file.txt"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
+run = "go run ./cmd/brr"
+
+[tasks.gui]
+description = "Run the app window from source"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
+run = "go run ./cmd/brr-gui"
+
+[tasks."gui:browser"]
+description = "Develop the pages in a browser at http://127.0.0.1:5175: no window, and an edit shows on reload"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
+run = "go run ./cmd/brr-gui --serve 127.0.0.1:5175 --pages gui/frontend"
+
+[tasks.test]
+description = "Run the tests of the engine, the panels, the app and the CLI"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
+run = "go test ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/..."
+
+[tasks.check]
+description = "Formatting, vet for macOS, Windows and Linux, and the licence rule (no GPL)"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
+run = [
+  'test -z "$(gofmt -l core ai panels gui platform cmd tools)" || { gofmt -l core ai panels gui platform cmd tools; echo "run: gofmt -w core ai panels gui platform cmd tools"; exit 1; }',
+  "go vet ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+  "GOOS=windows go vet ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/...",
+  "GOOS=linux CGO_ENABLED=0 go vet -tags purego ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+  "go run ./tools/licensecheck ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+]
+
+[tasks.build]
+description = "Build the CLI and the app for macOS, Windows and Linux into dist/. Runs on a Mac"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
+run = [
+  "GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION)\" -o dist/macos-arm64/brr ./cmd/brr",
+  "GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION)\" -o dist/macos-amd64/brr ./cmd/brr",
+  "GOOS=windows GOARCH=amd64 go build -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION)\" -o dist/windows-amd64/brr.exe ./cmd/brr",
+  "GOOS=windows GOARCH=arm64 go build -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION)\" -o dist/windows-arm64/brr.exe ./cmd/brr",
+  "GOOS=darwin GOARCH=arm64 CGO_ENABLED=1 go build -tags production -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ)\" -o dist/macos-arm64/brr-gui ./cmd/brr-gui",
+  "GOOS=darwin GOARCH=amd64 CGO_ENABLED=1 go build -tags production -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ)\" -o dist/macos-amd64/brr-gui ./cmd/brr-gui",
+  "GOOS=windows GOARCH=amd64 go build -tags production -trimpath -ldflags \"-s -w -H windowsgui -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ)\" -o dist/windows-amd64/brr-gui.exe ./cmd/brr-gui",
+  "GOOS=windows GOARCH=arm64 go build -tags production -trimpath -ldflags \"-s -w -H windowsgui -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ)\" -o dist/windows-arm64/brr-gui.exe ./cmd/brr-gui",
+  "GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION)\" -o dist/linux-amd64/brr ./cmd/brr",
+  "GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION)\" -o dist/linux-arm64/brr ./cmd/brr",
+  "GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags production,purego -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.appID={{vars.bundle_id}}\" -o dist/linux-amd64/brr-gui ./cmd/brr-gui",
+  "GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags production,purego -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.appID={{vars.bundle_id}}\" -o dist/linux-arm64/brr-gui ./cmd/brr-gui",
+  "go run ./tools/licensecheck -notices dist/THIRD-PARTY-NOTICES.txt ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... > /dev/null",
+]
+
+[tasks.messages]
+description = "Write gui/locales/en.reference.json again from the messages of the code: each id, its English words and what it is, for whoever translates. The app does not load it. Run it after a text changes"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0", BRR_MESSAGES = "write" }
+run = "go test ./gui/ -count=1 -run TestTheEnglishCatalogueIsCurrent"
+
+[tasks.icons]
+description = "Rebuild every icon file (macOS, Windows, Linux) from the artwork in assets/icon/. Run it after the artwork changes"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
+run = "go run ./tools/icon"
+
+[tasks.package]
+description = "Make the downloads in dist/release/: macOS disk image, zips for the CLI and for Windows, package and archives for Linux, checksums"
+depends = ["build"]
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
+# The built app is tried in the web view first: a download whose window does not load is worse than none.
+# So are the icons: built from the artwork as it is now, and carried by each Windows program.
+run = [
+  "dist/macos-$(go env GOARCH)/brr-gui --check",
+  "go run ./tools/icon -check dist/windows-amd64/brr-gui.exe dist/windows-arm64/brr-gui.exe dist/windows-amd64/brr.exe dist/windows-arm64/brr.exe",
+  "go run ./tools/pack -version \"$(cat VERSION)\" -id {{vars.bundle_id}}",
+]
+
+[tasks."package:untested"]
+description = "The same downloads as package, without trying the built app and its icons first"
+depends = ["build"]
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
+run = "go run ./tools/pack -version \"$(cat VERSION)\" -id {{vars.bundle_id}}"
+
+[tasks."package:local"]
+description = "Quick: the app and the CLI for this machine alone (macOS or Linux), in dist/local/. Nothing is tested and the downloads are left alone"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
+# The same two programs as build makes, for this machine's system and processor only.
+run = [
+  "go build -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION)\" -o dist/{{vars.host}}-$(go env GOARCH)/brr ./cmd/brr",
+  "CGO_ENABLED={{vars.app_cgo}} go build -tags {{vars.app_tags}} -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.appID={{vars.bundle_id}}\" -o dist/{{vars.host}}-$(go env GOARCH)/brr-gui ./cmd/brr-gui",
+  "go run ./tools/licensecheck -notices dist/THIRD-PARTY-NOTICES.txt ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... > /dev/null",
+  "go run ./tools/pack -local -version \"$(cat VERSION)\" -id {{vars.bundle_id}}",
+]
+
+[tasks."test:window"]
+description = "Use the app's hidden window as a person would: real clicks, keys and menus on macOS; pictures in dist/check/. No window opens. On Linux, under xvfb-run"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
+run = "go run ./cmd/brr-gui --check --shots dist/check"
+
+[tasks."test:volumes"]
+description = "Rename on small disk images of other file systems: case-sensitive APFS, HFS+, exFAT, FAT32. macOS only; nothing shows on screen"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
+run = "go test -count=1 -run '^TestVolumes$' ./core/ -volumes"
+
+[tasks."test:linux"]
+description = "Run the tests and the window's check on Ubuntu, in Docker. UBUNTU=24.04 picks another release"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "-modcacherw" }
+run = "sh tools/linux/test.sh"
+
+[tasks."test:windows"]
+description = "Build the tests as Windows programs in dist/windows-tests/, to run on a Windows machine"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
+run = [
+  "GOOS=windows GOARCH=amd64 go test -c -o dist/windows-tests/ ./core/ ./panels/ ./gui/ ./platform/ ./cmd/brr/",
+  "echo 'Copy dist/windows-tests/*.exe to Windows and run each one'",
+]

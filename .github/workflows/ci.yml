@@ -1,0 +1,48 @@
+# On every push to the main branch and on every pull request:
+#
+#   tests:    quick for a push, thorough for a pull request (see test.yml)
+#   snapshot: the downloads built from this commit, kept with the run for
+#             14 days: Actions, the run, Artifacts
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+    with:
+      thorough: ${{ github.event_name == 'pull_request' }}
+
+  snapshot:
+    name: Snapshot
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/cache@v6
+        with:
+          path: .cache
+          key: go-package-${{ hashFiles('go.sum') }}
+      - run: mise run package:untested
+      - name: Name it after the commit
+        id: commit
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "short=${COMMIT::7}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: brr-snapshot-${{ steps.commit.outputs.short }}
+          path: dist/release/
+          if-no-files-found: error
+          retention-days: 14

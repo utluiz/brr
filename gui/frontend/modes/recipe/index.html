@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title translate="no">Bulk renaming goes brr</title>
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/shell.css">
+</head>
+<body>
+
+<!-- Recipe mode: the rules are steps, added one at a time. Every action is
+     one click away in the palette; a step shows its other options only
+     while it is worked on. Under the palette are the saved recipes and the
+     steps the engine suggests for the names. The list, the selection, the
+     tree and the menus are those of /panels.js; the steps are in recipe.js. -->
+
+<header class="pathbar">
+  <button id="folders" aria-pressed="false"
+          data-i18n="recipe.page.folders: Toolbar button that shows or hides the tree of folders beside the list."
+          data-i18n-title="recipe.page.folders.tip: Tooltip of the toolbar button Folders."
+          title="Show or hide the folder tree">Folders</button>
+  <button id="up"
+          data-i18n-title="window.toolbar.up: Tooltip and screen-reader name of the toolbar's ↑ button, which shows the folder one level above the one on show."
+          data-i18n-aria-label="window.toolbar.up: Tooltip and screen-reader name of the toolbar's ↑ button, which shows the folder one level above the one on show."
+          title="Up one level" aria-label="Up one level">↑</button>
+  <input type="text" id="path"
+         data-i18n-aria-label="window.toolbar.path.aria: Screen-reader name of the toolbar's text field that holds the path of the folder on show."
+         data-i18n-title="window.toolbar.path.tip: Tooltip of the toolbar's text field that holds the path of the folder on show."
+         aria-label="Folder" title="The folder whose items are renamed. Type a path and press Enter; network folders work too.">
+  <button id="browse" data-i18n="window.toolbar.browse: Toolbar button that opens the system's dialog to choose the folder to list.">Browse…</button>
+  <label class="check"
+         data-i18n="window.toolbar.only_changes: Checkbox of the folder toolbar: the list shows only the items whose name the rules change."
+         data-i18n-title="recipe.page.only_changes.tip: Tooltip of the toolbar checkbox Show changes only."
+         title="Hide the items that the steps leave unchanged"><input type="checkbox" id="only-changes"> Show changes only</label>
+  <button id="assist"
+          data-i18n="window.toolbar.assist: Button of the folder toolbar: opens a dialog where the user says what the names should become and an AI model writes the rules."
+          data-i18n-title="window.toolbar.assist.tip: Tooltip of the Create with AI… button of the folder toolbar; model means an AI model that runs on the user's computer."
+          title="Say what the names should become; a model on this computer writes the rules, and you see what they do first">Create with AI…</button>
+  <button id="transfer"
+          data-i18n="window.toolbar.transfer: Button of the folder toolbar: opens a dialog that shows the rules as text to copy and takes rules pasted in."
+          data-i18n-title="recipe.page.transfer.tip: Tooltip of the toolbar button Import / Export…, which copies the steps out or takes rules pasted in."
+          title="Copy the steps as a command or a config file, or paste rules in">Import / Export…</button>
+  <select id="mode"></select>
+</header>
+
+<section class="recipe"
+         data-i18n-aria-label="recipe.page.section.aria: Name that screen readers give to the upper part of the page: the palette, the saved recipes and the list of steps."
+         aria-label="Steps">
+  <div class="palette">
+    <div class="chips" id="chips" role="toolbar"
+         data-i18n-aria-label="recipe.page.palette.aria: Name that screen readers give to the palette, the row of buttons that each add a step."
+         aria-label="Add a step"></div>
+    <div class="finder">
+      <input type="text" id="find"
+             data-i18n-placeholder="recipe.page.find.hint: Placeholder of the palette's search field, which lists the actions that match the words typed."
+             data-i18n-aria-label="recipe.page.find.aria: Name that screen readers give to the palette's search field, which finds an action by a word."
+             placeholder="Find an action…" autocomplete="off" spellcheck="false" aria-label="Find an action" aria-controls="found">
+      <div class="found" id="found" role="listbox" hidden></div>
+    </div>
+  </div>
+  <div class="shelves">
+    <div class="shelf" id="saved" role="toolbar"
+         data-i18n-aria-label="recipe.page.saved.aria: Name that screen readers give to the row of saved recipes, under the palette."
+         aria-label="Saved recipes" hidden></div>
+    <div class="shelf" id="ideas" role="toolbar"
+         data-i18n-aria-label="recipe.page.ideas.aria: Name that screen readers give to the row of steps that the app suggests for the names of the folder."
+         aria-label="Suggested steps" hidden></div>
+  </div>
+  <ol class="steps" id="steps"
+      data-i18n-aria-label="recipe.page.steps.aria: Name that screen readers give to the numbered list of steps."
+      aria-label="Steps, in the order they run"></ol>
+  <p class="hint" id="empty" data-i18n="recipe.page.empty: Hint shown where the steps go, while there is none.">Pick an action to add the first step. Steps run from top to bottom, and the list below shows the new names as you go.</p>
+  <p class="hint" id="pick" hidden
+     data-i18n="recipe.page.pick.rest: Rest of the hint shown when no item is selected; the link ‘select them all’ and a full stop follow it."><b
+     data-i18n="recipe.page.pick.start: Bold start of the hint shown under the steps when there are steps and no item is selected.">Nothing is selected yet.</b> Only selected items are renamed: click them in the list, or <button class="link" id="pick-all"
+     data-i18n="recipe.page.pick.all: Link that ends the hint ‘Only selected items are renamed: click them in the list, or …’; it selects every item.">select them all</button>.</p>
+</section>
+
+<main class="browser">
+  <nav class="tree" id="tree"
+       data-i18n-aria-label="window.tree.aria: Screen-reader name of the tree of folders beside the list."
+       aria-label="Folders"></nav>
+  <div class="splitter" id="splitter"></div>
+  <section class="files" id="list" tabindex="0"
+           data-i18n-aria-label="window.list.aria: Screen-reader name of the list of the folder's files and folders, with their new names."
+           aria-label="Items in this folder">
+    <table>
+      <colgroup>
+        <col class="c-name"><col class="c-name"><col class="c-size">
+        <col class="c-date"><col class="c-date"><col class="c-status">
+      </colgroup>
+      <thead>
+        <tr>
+          <th data-sort="name" data-i18n="window.column.name: Heading of the first column of the list of items: the name each item has now.">Name</th>
+          <th data-i18n="window.column.new_name: Heading of the list's second column: the name each item gets from the rules.">New Name</th>
+          <th class="num" data-sort="size" data-i18n="window.column.size: Heading of the list's column that shows the size of each file.">Size</th>
+          <th data-sort="modified" data-i18n="window.column.modified: Heading of the list's column that shows when each item was last changed.">Modified</th>
+          <th data-sort="created" data-i18n="window.column.created: Heading of the list's column that shows when each item was created.">Created</th>
+          <th data-i18n="window.column.status: Heading of the list's last column: whether each item is renamed, or what is wrong with its new name.">Status</th>
+        </tr>
+      </thead>
+      <tbody id="files"></tbody>
+    </table>
+  </section>
+</main>
+
+<footer>
+  <span id="chain"></span>
+  <span id="counts" role="status" aria-live="polite"></span>
+  <div class="actions">
+    <button id="reset-all"
+            data-i18n="recipe.page.reset_all: Footer button that removes every step, so that the names stay as they are."
+            data-i18n-title="recipe.page.reset_all.tip: Tooltip of the footer button Clear Steps."
+            title="Remove every step">Clear Steps</button>
+    <button id="undo" data-i18n="window.undo: Button at the bottom of the window: gives the items back the names they had before the last rename.">Undo Rename</button>
+    <button id="rename" class="primary" data-i18n="window.rename: The main button at the bottom of the window: gives the selected items their new names (verb).">Rename</button>
+  </div>
+</footer>
+
+<script src="/locale.js"></script>
+<script src="/shell.js"></script>
+<script src="/tokens.js"></script>
+<script src="/panels.js"></script>
+<script src="/assist.js"></script>
+<script src="recipe.js"></script>
+<script>panelsUI.start({ editor: recipe });</script>
+</body>
+</html>

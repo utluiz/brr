@@ -1,0 +1,8 @@
+.cache/
+.deps/
+target/
+gen/schemas/
+prototypes/
+dist/
+.claude/
+.DS_Store

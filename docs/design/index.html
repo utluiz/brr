@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>brr design system</title>
+<!-- The design system on one page, drawn with the app's own stylesheets, so
+     it shows what the app shows. Serve the repository's top folder (the
+     "design" entry of .claude/launch.json) and open /docs/design/.
+     The screens at the bottom are the running app (the "brr-gui" entry). -->
+<link rel="stylesheet" href="../../gui/frontend/theme.css">
+<link rel="stylesheet" href="../../gui/frontend/modes/classic/style.css">
+<link rel="stylesheet" href="../../gui/frontend/shell.css">
+<style>
+  /* The sheet itself. Everything inside a .scheme is the app's own styling. */
+  html, body { height: auto; }
+  body.sheet {
+    display: block; overflow: visible; width: 1680px; margin: 0 auto; padding: 40px;
+    background: #e3e6ea; color: #1d1f23; color-scheme: light; cursor: auto;
+  }
+  .sheet .t { margin: 0 0 14px; font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #5a6069; }
+  .sheet .card { background: #fff; border-radius: 16px; padding: 26px 28px; margin-bottom: 24px; }
+  .sheet .top { display: flex; align-items: center; gap: 28px; }
+  .sheet .top img { width: 148px; height: 148px; }
+  .sheet .top h1 { margin: 0 0 6px; font-size: 40px; font-weight: 650; letter-spacing: -.01em; }
+  .sheet .top p { margin: 0; font-size: 17px; color: #5a6069; }
+  .sheet .top .where { margin-top: 10px; font-size: 12px; }
+  .sheet .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+
+  .icons { display: grid; grid-template-columns: 1fr 1fr; border-radius: 12px; overflow: hidden; }
+  .icons > div { display: flex; align-items: flex-end; gap: 22px; padding: 22px 26px; }
+  .icons figure { margin: 0; text-align: center; font-size: 11px; }
+  .icons figcaption { margin-top: 6px; opacity: .7; }
+  .icons .on-light { background: #f2f2f2; color: #1d1f23; }
+  .icons .on-dark { background: #1e1e1e; color: #e8eaed; }
+
+  .brand { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .brand div { height: 132px; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 12px; }
+  .brand b { font-size: 15px; }
+  .brand code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .85; }
+  .brand span { margin-top: 3px; opacity: .8; }
+
+  .scheme { background: var(--bg); color: var(--text); border-radius: 16px; padding: 26px 28px; }
+  .scheme .t { color: var(--text-2); }
+  .scheme .group { margin-bottom: 26px; }
+  .scheme .group:last-child { margin-bottom: 0; }
+  .scheme .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .scheme .note { margin: -6px 0 12px; color: var(--text-2); }
+
+  .tokens { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px 10px; }
+  .token i { display: block; height: 44px; border-radius: 8px; border: 1px solid var(--line); }
+  .token b { display: block; margin-top: 5px; font-weight: 600; }
+  .token code { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-2); }
+
+  .type p { margin: 0 0 4px; }
+  .type .big { font-size: 20px; font-weight: 600; }
+  .panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .kit-files { max-height: none; }
+  .kit-files col.c-date { width: 124px; }
+  .kit-tree { width: 220px; }
+  .together { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
+  .scheme dialog.about { position: static; margin: 0; width: 300px; padding: 20px 20px 16px; }
+  .scheme dialog.about img { width: 112px; height: 112px; margin-bottom: 12px; }
+  .scheme dialog.about h2 { font-size: 16px; }
+  .scheme dialog.about #about-build { margin-bottom: 12px; }
+
+  .screens { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .screen { margin: 0; }
+  .screen figcaption { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: #5a6069; }
+  .screen div { width: 788px; height: 500px; overflow: hidden; border-radius: 12px; box-shadow: 0 0 0 1px #00000026; background: #fff; }
+  .screen iframe { width: 1260px; height: 800px; border: 0; transform: scale(.6254); transform-origin: 0 0; pointer-events: none; }
+</style>
+</head>
+<body class="sheet">
+
+<section class="card top">
+  <img src="../../gui/frontend/logo.svg" alt="">
+  <div>
+    <h1>Bulk renaming goes <b class="brr">brr</b></h1>
+    <p><b class="brr">B</b>ulk <b class="brr">R</b>ename <b class="brr">R</b>epeat · design system</p>
+    <p class="where">Drawn with the app's own stylesheets: <code>gui/frontend/theme.css</code> holds every colour. Words and rules: <code>docs/reference/brand.md</code>.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="t">Icon · assets/icon/icon.svg, and icon-small.svg for 32 px and less</h2>
+  <div class="icons">
+    <div class="on-light" data-icons></div>
+    <div class="on-dark" data-icons></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="t">Brand colours · from the icon</h2>
+  <div class="brand">
+    <div style="background:#1b4135;color:#f4efde"><b>Pine</b><code>#1b4135</code><span>The theme colour. Accent on a light page</span></div>
+    <div style="background:#25564a;color:#f4efde"><b>Pine light</b><code>#25564a</code><span>Hover, raised surfaces</span></div>
+    <div style="background:#132f26;color:#f4efde"><b>Pine dark</b><code>#132f26</code><span>Pressed, borders; text on mint</span></div>
+    <div style="background:#f4efde;color:#1b4135"><b>Cream</b><code>#f4efde</code><span>The b and the files; text on pine</span></div>
+    <div style="background:#c9c3ab;color:#132f26"><b>Cream shade</b><code>#c9c3ab</code><span>The folded corner of a file</span></div>
+    <div style="background:#7cc7ae;color:#132f26"><b>Mint</b><code>#7cc7ae</code><span>Pine's stand-in on a dark page (a proposal)</span></div>
+  </div>
+</section>
+
+<section class="cols">
+  <div class="scheme" style="color-scheme: light" data-scheme="Light"></div>
+  <div class="scheme" style="color-scheme: dark" data-scheme="Dark"></div>
+</section>
+
+<section class="card">
+  <h2 class="t">Screens · the running app, each mode in light and in dark</h2>
+  <div class="screens" id="screens"></div>
+</section>
+
+<template id="kit">
+  <div class="group">
+    <h2 class="t"><span data-name></span> · theme colours</h2>
+    <div class="tokens"></div>
+  </div>
+
+  <div class="group type">
+    <h2 class="t">Text · system font, 12 px on a 4, 8 and 12 px grid</h2>
+    <p class="big">Bulk renaming goes <b class="brr">brr</b></p>
+    <p>Body text, 12 px. <b>Bold for what matters.</b> <span style="color: var(--text-2)">Secondary text for what recedes.</span> <button class="link">A link</button></p>
+    <p style="color: var(--ok)">→ Rename: what will change.</p>
+    <p style="color: var(--danger); font-weight: 600">⚠︎ Conflict: what stops a rename.</p>
+  </div>
+
+  <div class="group">
+    <h2 class="t">Buttons · one filled button for the action that commits</h2>
+    <div class="actions">
+      <button>Reset All</button><button>Undo Rename</button><button disabled>Disabled</button><button class="primary" style="margin-left: 0">Rename</button>
+      <span style="width: 16px"></span>
+      <button class="reset" title="Reset" style="display: inline-block">↺</button>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2 class="t">Fields · the system's own controls, tinted with the accent</h2>
+    <p class="note">In a window at the front, a ticked box is filled with the accent. A picture of this page is taken in the background, where the system draws it plain. A field that reads a regular expression or wildcards says so at its end, and an empty one shows an example of what it takes. The arrow of a list is the one that opens and folds, turned down.</p>
+    <div class="together" style="grid-template-columns: 1fr 1fr; gap: 24px">
+      <div class="fields">
+        <label>Replace</label><input type="text" value="IMG_">
+        <label>With</label><input type="text" value="Photo_">
+        <label>Refused</label><input type="text" class="invalid" value="[a-">
+        <label>Pattern</label><span class="reads" data-reads="regex"><input type="text" value="^IMG_\d+"></span>
+        <label>Mask</label><span class="reads" data-reads="wildcards"><input type="text" value="*.jpg"></span>
+        <label>Offset</label><input type="text" placeholder="+1d">
+        <label class="over">Format</label><span class="combo"><input type="text" value="YYYY-MM-DD"><button type="button"></button></span>
+      </div>
+      <div>
+        <div class="fields four">
+          <label>Start</label><input type="number" value="1" class="is-default">
+          <label>Step</label><input type="number" value="5">
+          <label>Mode</label><select><option>Suffix</option></select>
+          <label>Type</label><select class="is-default"><option>Base 10</option></select>
+        </div>
+        <div class="checks" style="margin-top: 8px">
+          <label><input type="checkbox" checked> Match case</label>
+          <label><input type="checkbox"> First only</label>
+          <label><input type="radio" checked> One</label>
+          <label><input type="radio"> Other</label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2 class="t">Panels · on, changing something, switched off</h2>
+    <div class="panels">
+      <fieldset>
+        <legend><label><input type="checkbox" checked> Replace <span class="order">(3)</span></label></legend>
+        <div class="fields"><label>Replace</label><input type="text"><label>With</label><input type="text"></div>
+        <div class="checks"><label><input type="checkbox"> Match case</label></div>
+      </fieldset>
+      <fieldset class="active">
+        <legend><label><input type="checkbox" checked> Replace <span class="order">(3)</span></label><button class="reset">↺</button></legend>
+        <div class="fields"><label>Replace</label><input type="text" value="IMG_"><label>With</label><input type="text" value="Photo_"></div>
+        <div class="checks"><label><input type="checkbox" checked> Match case</label></div>
+      </fieldset>
+      <fieldset disabled>
+        <legend><label><input type="checkbox"> Replace <span class="order">(3)</span></label></legend>
+        <div class="fields"><label>Replace</label><input type="text"><label>With</label><input type="text"></div>
+        <div class="checks"><label><input type="checkbox"> Match case</label></div>
+      </fieldset>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2 class="t">Tree and list · selection is a tint; only what changes stands out</h2>
+    <p class="note">In a name: <ins>what arrives</ins> · <del>what goes</del> · <mark>what is written another way</mark> · <mark class="moved">what is put in another place</mark>. The last two show where the marks are made by rule.</p>
+    <div class="together">
+      <div class="tree kit-tree">
+        <details open><summary><img class="icon" data-icon="kind=folder">Pictures</summary>
+          <details open><summary class="sel"><img class="icon" data-icon="kind=folder">2026</summary>
+            <div class="leaf"><img class="icon" data-icon="kind=folder">Holidays</div>
+            <div class="leaf"><img class="icon" data-icon="kind=folder">Work</div>
+          </details>
+          <div class="leaf"><img class="icon" data-icon="kind=folder">Screenshots</div>
+        </details>
+      </div>
+      <div class="files kit-files">
+        <table>
+          <colgroup><col class="c-name"><col class="c-name"><col class="c-size"><col class="c-status"></colgroup>
+          <thead><tr><th aria-sort="ascending">Name</th><th>New Name</th><th class="num">Size</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td><div class="cell"><img class="icon" data-icon="ext=txt"><span class="fname"><span class="head">notes</span><span class="tail">.txt</span></span></div></td>
+                <td class="same"><div class="cell"><span class="fname"><span class="head">notes</span><span class="tail">.txt</span></span></div></td><td class="num">9 B</td><td></td></tr>
+            <tr><td><div class="cell"><img class="icon" data-icon="ext=jpg"><span class="fname"><span class="head"><del>IMG</del>_0001</span><span class="tail">.jpg</span></span></div></td>
+                <td class="changed"><div class="cell"><span class="fname"><span class="head"><ins>Photo</ins>_0001</span><span class="tail">.jpg</span></span></div></td><td class="num">2.1 MB</td><td class="st-rename">→ Rename</td></tr>
+            <tr class="sel"><td><div class="cell"><img class="icon" data-icon="ext=jpg"><span class="fname"><span class="head"><del>IMG</del>_0002</span><span class="tail">.jpg</span></span></div></td>
+                <td class="changed"><div class="cell"><span class="fname"><span class="head"><ins>Photo</ins>_0002</span><span class="tail">.jpg</span></span></div></td><td class="num">1.8 MB</td><td class="st-rename">→ Rename</td></tr>
+            <tr class="sel"><td><div class="cell"><img class="icon" data-icon="ext=pdf"><span class="fname"><span class="head">report</span><span class="tail">.pdf</span></span></div></td>
+                <td class="same"><div class="cell"><span class="fname"><span class="head">report</span><span class="tail">.pdf</span></span></div></td><td class="num">340 KB</td><td></td></tr>
+            <tr class="conflict"><td><div class="cell"><img class="icon" data-icon="ext=jpg"><span class="fname"><span class="head"><del>IMG_0003</del></span><span class="tail">.jpg</span></span></div></td>
+                <td class="changed"><div class="cell"><span class="fname"><span class="head"><ins>Photo_0001</ins></span><span class="tail">.jpg</span></span></div></td><td class="num">2.4 MB</td><td class="st-conflict">⚠︎ Name taken</td></tr>
+            <tr><td><div class="cell"><img class="icon" data-icon="ext=jpg"><span class="fname"><span class="head"><mark>IMG</mark>_2026-03-05</span><span class="tail">.<mark>JPG</mark></span></span></div></td>
+                <td class="changed"><div class="cell"><span class="fname"><span class="head"><mark>img</mark>_2026-03-05</span><span class="tail">.<mark>jpg</mark></span></span></div></td><td class="num">1.2 MB</td><td class="st-rename">→ Rename</td></tr>
+            <tr><td><div class="cell"><img class="icon" data-icon="ext=mp3"><span class="fname"><span class="head"><mark class="moved">Artist</mark> - <mark class="moved">Title</mark></span><span class="tail">.mp3</span></span></div></td>
+                <td class="changed"><div class="cell"><span class="fname"><span class="head"><mark class="moved">Title</mark> - <mark class="moved">Artist</mark></span><span class="tail">.mp3</span></span></div></td><td class="num">4.6 MB</td><td class="st-rename">→ Rename</td></tr>
+            <tr class="tried"><td><div class="cell"><img class="icon" data-icon="ext=png"><span class="fname"><span class="head">Scan 12</span><span class="tail">.png</span></span></div></td>
+                <td class="changed"><div class="cell"><span class="fname"><span class="head">Scan<ins>_</ins>12</span><span class="tail">.png</span></span></div></td><td class="num">88 KB</td><td class="st-rename">→ Would rename</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <footer style="margin-top: 10px">
+      <span id="chain"><b>Replace</b><span class="sep">→</span><b>Numbering</b><span class="sep">→</span><b class="bad">Case</b></span>
+      <span id="counts">8 items · 2 selected · 2 to rename · <span class="bad">⚠︎ 1 conflict</span></span>
+    </footer>
+  </div>
+
+  <div class="group">
+    <h2 class="t">About screen</h2>
+    <dialog open class="about">
+      <img src="../../gui/frontend/logo.svg" alt="">
+      <h2>Bulk renaming goes <b class="brr">brr</b></h2>
+      <p><b class="brr">B</b>ulk <b class="brr">R</b>ename <b class="brr">R</b>epeat</p>
+      <p id="about-build">Version 0.1.0 · built December 28, 2026</p>
+      <button>Close</button>
+    </dialog>
+  </div>
+</template>
+
+<script type="module">
+  // The running app, for the icons of files and for the screens. ?app= is the address it printed
+  // when it started, token and all: opening that one first is what lets the rest be answered.
+  const given = new URL(new URLSearchParams(location.search).get("app") || "http://127.0.0.1:5175");
+  const APP = given.origin;
+  await new Promise((done) => {
+    const door = document.body.appendChild(document.createElement("iframe"));
+    door.hidden = true;
+    door.onload = door.onerror = () => { door.remove(); done(); };
+    door.src = given.href;
+  });
+
+  // The icon at the sizes the systems ask for.
+  for (const strip of document.querySelectorAll("[data-icons]")) {
+    for (const size of [256, 128, 64, 48, 32, 24, 16]) {
+      const figure = document.createElement("figure");
+      figure.innerHTML = `<img src="../../assets/icon/generated/linux/hicolor/${size}x${size}/apps/brr.png" width="${size}" height="${size}" alt=""><figcaption>${size}</figcaption>`;
+      strip.append(figure);
+    }
+  }
+
+  // Every colour of theme.css that has a light and a dark value, read from the file itself:
+  // the light page is the first :root, the dark one the block right after it.
+  const theme = (await (await fetch("../../gui/frontend/theme.css")).text()).replace(/\/\*[\s\S]*?\*\//g, "");
+  const split = theme.indexOf("@media (prefers-color-scheme: dark)");
+  const colours = (part) => new Map([...part.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6,8})\s*;/gi)].map(([, name, value]) => [name, value]));
+  const lightPage = colours(theme.slice(0, split)), darkPage = colours(theme.slice(split, theme.indexOf("\n}\n", split)));
+  const tokens = [...lightPage].filter(([name]) => darkPage.has(name)).map(([name, value]) => [null, name, value, darkPage.get(name)]);
+
+  const kit = document.getElementById("kit");
+  for (const scheme of document.querySelectorAll(".scheme")) {
+    const dark = scheme.dataset.scheme === "Dark";
+    scheme.append(kit.content.cloneNode(true));
+    // theme.css takes its colours from the system's scheme. A panel here shows one scheme
+    // whatever the system has, so it is given the colours of that scheme itself.
+    for (const [, name, light, darker] of tokens) scheme.style.setProperty(`--${name}`, dark ? darker : light);
+    scheme.querySelector("[data-name]").textContent = scheme.dataset.scheme;
+    scheme.querySelector(".tokens").append(...tokens.map(([, name, light, darker]) => {
+      const token = document.createElement("div");
+      token.className = "token";
+      token.innerHTML = `<i style="background: var(--${name})"></i><b>--${name}</b><code>${dark ? darker : light}</code>`;
+      return token;
+    }));
+    for (const img of scheme.querySelectorAll("img[data-icon]")) {
+      img.onerror = () => img.remove();
+      img.src = `${APP}/api/icon?${img.dataset.icon}`;
+    }
+  }
+
+  // The app itself, small. ?scheme= tells its pages which scheme to show: see shell.js.
+  const screens = document.getElementById("screens");
+  for (const [id, title] of [["classic", "Classic"], ["recipe", "Recipe"]]) {
+    for (const scheme of ["light", "dark"]) {
+      const figure = document.createElement("figure");
+      figure.className = "screen";
+      figure.innerHTML = `<figcaption>${title} · ${scheme}</figcaption><div style="color-scheme: ${scheme}"><iframe src="${APP}/modes/${id}/?scheme=${scheme}" title="${title}, ${scheme}"></iframe></div>`;
+      screens.append(figure);
+    }
+  }
+</script>
+</body>
+</html>

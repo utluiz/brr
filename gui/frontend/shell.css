@@ -1,0 +1,133 @@
+/* Shared by every mode: the mode switcher, the import/export dialog, the
+   About screen, a field with a list to pick from, and the read-only list
+   of imported rules. They are built from the design system: theme.css,
+   which holds every colour, font and corner, and the look of a field, a
+   button, a popover and a dialog. */
+
+.brr { color: var(--brand); font-weight: 700; }
+
+/* Zoomed in, a small window shows less than the layout needs, which is the
+   window's smallest size (cmd/brr-gui/window.go). The page then keeps that
+   size and scrolls, as in a browser. At the actual size no window is this
+   small, so nothing changes there. */
+@media (max-width: 1059px), (max-height: 639px) { html { overflow: auto; } }
+@media (max-width: 1059px) { body { min-width: 1100px; } }
+@media (max-height: 639px) { body { min-height: 672px; } }
+
+/* In the list and the tree a click picks a row, not its text. Safari and
+   the macOS web view only know the prefixed property. */
+.tree, .files, .splitter { -webkit-user-select: none; user-select: none; }
+.icon { -webkit-user-drag: none; }
+.files tbody tr { scroll-margin-top: 26px; } /* stays clear of the sticky header */
+
+/* A text field with a list to pick from: see choiceList in panels.js.
+   The field takes the whole width of its panel, under its label, so a long
+   entry can be read in it. */
+.combo { display: flex; min-width: 0; }
+.combo input[type="text"] { flex: 1; min-width: 0; }
+.combo button { flex: none; display: grid; place-items: center; width: 22px; padding: 0; margin-left: 2px; }
+.fields > .combo, .fields > label.over { grid-column: 1 / -1; }
+.fields > label.over { text-align: left; margin-bottom: -3px; }
+.choices {
+  position: fixed; z-index: 20; overflow: auto; padding: 4px;
+  display: grid; grid-template-columns: auto auto auto; column-gap: 20px; align-content: start;
+  white-space: nowrap; cursor: default; -webkit-user-select: none; user-select: none;
+}
+.choices[hidden] { display: none; }
+.choices .group { grid-column: 1 / -1; padding: 7px 8px 2px; font-size: var(--size-s); font-weight: 600; opacity: .6; }
+.choices .group:first-child { padding-top: 3px; }
+.choices .choice { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 3px 8px; border-radius: var(--r-1); }
+.choices .value { font-weight: 600; }
+.choices .eg { font-variant-numeric: tabular-nums; }
+.choices .note { opacity: .65; }
+
+/* The list of {tokens} at the cursor of a text field: see /tokens.js. It is
+   a list of choices, with a line that only informs, and under it what the
+   entry the keyboard is on takes besides. */
+.choices.token-list { max-width: calc(100vw - 16px); padding-bottom: 0; }
+.choices.token-list .choice { scroll-margin: 26px 0 50px; } /* clear of its group's title and of the words under the list */
+.choices .info { grid-column: 1 / -1; padding: 3px 8px; }
+.choices .foot {
+  grid-column: 1 / -1; position: sticky; bottom: 0; margin: 4px -4px 0; padding: 5px 12px 6px;
+  background: var(--bg); border-top: 1px solid var(--line); font-size: 11px;
+}
+.choices .foot:empty { height: 4px; margin-top: 0; padding: 0; border: 0; } /* the list's own padding */
+.choices .foot kbd { font: inherit; font-weight: 700; padding: 0 3px; border: 1px solid var(--line); border-radius: 3px; }
+
+.pathbar select#mode { width: auto; flex: none; }
+.pathbar button { white-space: nowrap; }
+
+th[data-sort] { cursor: pointer; }
+th[data-sort]:hover { text-decoration: underline; }
+
+.files tr.problem-warning td:last-child { font-style: italic; }
+
+#imported { border: 1px solid var(--line); border-radius: var(--r-3); padding: 8px 12px; max-height: 30vh; overflow: auto; }
+#imported p { margin: 0 0 6px; }
+#imported ol { margin: 0 0 8px; padding-left: 22px; }
+#imported li { margin: 2px 0; }
+#imported li.off { opacity: .55; text-decoration: line-through; }
+#imported code { margin-left: 8px; opacity: .75; }
+body.imported .rules, body.imported fieldset[data-panel="filters"] { display: none; }
+.bottom .actions { margin-left: auto; }
+
+dialog.transfer {
+  width: min(720px, 90vw); padding: 16px; display: none; flex-direction: column; gap: 8px;
+}
+dialog.transfer[open] { display: flex; }
+dialog.transfer p { margin: 0; }
+dialog.transfer select { width: auto; }
+dialog.transfer textarea {
+  width: 100%; height: 220px; resize: vertical;
+  font: var(--size)/1.4 var(--mono);
+}
+dialog.transfer .line { display: flex; align-items: center; gap: 8px; }
+dialog.transfer .spacer { flex: 1; }
+#transfer-problems { color: var(--danger); min-height: 1.35em; }
+
+/* AI assist, /assist.js: the request and the model, and under them what
+   the model proposed: its rules, and the names as they would become. */
+dialog.assist {
+  width: min(760px, 92vw); max-height: 88vh; padding: 16px; display: none; flex-direction: column; gap: 8px;
+}
+dialog.assist[open] { display: flex; }
+dialog.assist p { margin: 0; }
+dialog.assist select { width: auto; }
+dialog.assist textarea { width: 100%; flex: none; resize: vertical; }
+dialog.assist .line { display: flex; align-items: center; gap: 8px; }
+dialog.assist .line > span { min-width: 0; white-space: normal; } /* a mode keeps the words of its own lines on one line */
+dialog.assist .spacer { flex: 1; }
+#assist-note, #assist-missing, #assist-replaces, #assist-working { color: var(--text-2); }
+#assist-problem { color: var(--danger); min-height: 1.35em; }
+#assist-download-says, #assist-setup-says, #assist-kept-says, #assist-note { flex: 1; } /* a long sentence wraps, and the button beside it stays in sight */
+#assist-kept-says { color: var(--text-2); }
+#assist-progress { flex: none; width: 160px; }
+#assist-service { display: flex; flex-direction: column; gap: 8px; }
+#assist-service input { flex: 1; min-width: 0; }
+#assist-service-says, #assist-key-says { color: var(--text-2); }
+#assist-key-says { flex: 1; }
+dialog.assist .line button { flex: none; white-space: nowrap; }
+#assist-preview { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+#assist-steps { margin: 0; padding-left: 22px; }
+#assist-steps li + li { margin-top: 2px; }
+#assist-steps .idle, #assist-saved { color: var(--text-2); }
+#assist-config summary { width: fit-content; color: var(--text-2); }
+#assist-config textarea { margin: 6px 0; font-family: var(--mono); white-space: pre; resize: none; }
+#assist-saved { flex: 1; overflow-wrap: anywhere; }
+#assist-counts.bad { color: var(--danger); }
+dialog.assist .names { overflow: auto; min-height: 60px; max-height: 36vh; border: 1px solid var(--line); border-radius: var(--r-2); }
+dialog.assist table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+dialog.assist th, dialog.assist td { padding: 3px 8px; text-align: left; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+dialog.assist th { position: sticky; top: 0; background: var(--bg-2); font-weight: 600; }
+dialog.assist tbody tr:nth-child(even) { background: var(--stripe); }
+dialog.assist tr.same td, dialog.assist td .dir { color: var(--text-2); }
+dialog.assist tr.bad td:last-child { color: var(--danger); }
+dialog.assist td.empty { text-align: center; white-space: normal; color: var(--text-2); }
+
+dialog.about {
+  width: min(400px, 90vw); padding: 28px 24px 20px; text-align: center;
+}
+dialog.about img { display: block; width: 256px; height: 256px; max-width: 100%; margin: 0 auto 18px; -webkit-user-drag: none; }
+dialog.about h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
+dialog.about p { margin: 0 0 4px; }
+#about-build { margin-bottom: 18px; opacity: .7; font-variant-numeric: tabular-nums; }

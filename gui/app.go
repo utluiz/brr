@@ -213,10 +213,11 @@ type App struct {
 	Keys ai.Keys
 	// OpenURL, if set, opens a page in the user's browser.
 	OpenURL func(address string) error
-	// Releases, if set, answers in place of GitHub when the latest release
-	// of the app is asked for, with the status and the body of an HTTP
-	// answer. The tests and the window check set it. See update.go.
-	Releases func(ctx context.Context) (status int, body []byte, err error)
+	// Releases, if set, answers in place of GitHub when the page of the
+	// app's latest release is asked for, with the status of the answer and
+	// the address it sends on to. The tests and the window check set it.
+	// See update.go.
+	Releases func(ctx context.Context) (status int, location string, err error)
 
 	mu       sync.Mutex
 	stateDir string

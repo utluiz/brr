@@ -64,12 +64,23 @@ type hands struct {
 	folder string
 	did    chan string // what the entries of the file menus were asked to do
 	asked  int
+	reads  int
 }
 
+// patience is how long a step waits for the page, the disk or a menu to
+// show what it expects. Nothing in a step is looked at once and judged: it
+// is looked at again until it is as expected, or this long has passed. A
+// slow machine only makes a step take longer.
+const patience = 10 * time.Second
+
 // look runs a script in the page, as a step's script runs, once, and
-// returns its [ok, detail].
-func (h *hands) look(script string) (bool, string) {
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
+// returns its [ok, detail]. A page that is loading answers nothing: the
+// script is sent again until it does.
+func (h *hands) look(script string) (bool, string) { return h.lookFor(script, patience) }
+
+// lookFor is look with a limit of its own.
+func (h *hands) lookFor(script string, limit time.Duration) (bool, string) {
+	for deadline := time.Now().Add(limit); time.Now().Before(deadline); {
 		h.asked++
 		name := fmt.Sprintf("native %d", h.asked)
 		h.s.window.ExecJS(`(async () => {
@@ -96,11 +107,41 @@ func (h *hands) look(script string) (bool, string) {
 	return false, "the page never answered"
 }
 
-// see looks until the page agrees, for five seconds.
+// see looks until the page agrees, as long as patience says.
 func (h *hands) see(script string) (ok bool, detail string) {
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+	for deadline := time.Now().Add(patience); ; time.Sleep(100 * time.Millisecond) {
 		if ok, detail = h.look(script); ok || time.Now().After(deadline) {
 			return ok, detail
+		}
+	}
+}
+
+// settle waits for the page to come to rest, as a person waits for the
+// window to show what they did before they do more: no request of the web
+// view is on its way, and the page has had its turn since the last one was
+// answered, so that what an answer started has left too. Whatever is done
+// to the page starts here: a click, a key, an entry of the menu bar, and a
+// look that those follow. A click made while an answer is on its way lands
+// on a list that is about to be drawn again, and an entry chosen while the
+// page is still starting is lost.
+//
+// It fails no step. After a while it lets the step go on, and what the
+// step expects decides.
+func (h *hands) settle() {
+	// One turn of the page: what waited for an answer has run by the time a
+	// task that was queued after it runs.
+	const turn = `await new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); }); return [true, ""];`
+	for deadline := time.Now().Add(patience); time.Now().Before(deadline); {
+		begun, flying := h.c.traffic()
+		if flying > 0 {
+			time.Sleep(10 * time.Millisecond)
+			continue
+		}
+		if ok, _ := h.lookFor(turn, time.Until(deadline)); !ok {
+			return
+		}
+		if again, flying := h.c.traffic(); flying == 0 && again == begun {
+			return
 		}
 	}
 }
@@ -283,6 +324,7 @@ func (h *hands) hold(from, to point) {
 
 // press presses a key, with more modifier keys held, and says who took it.
 func (h *hands) press(key keyPress, flags uint) string {
+	h.settle()
 	who := nativeKey(h.s.window, key.chars, key.code, key.flags|flags)
 	time.Sleep(100 * time.Millisecond)
 	return keyTakers[who]
@@ -370,9 +412,20 @@ func (t *trial) expect(what, script string) {
 	}
 }
 
-// read returns what a script says about the page.
+// read returns what a script says about the page, once the page is at
+// rest. Like expect it waits: a script that fails, as one that names an
+// element the page has not made yet, is tried again. What the script does
+// to the page is done once all the same: asked again, the page gives the
+// answer it gave.
 func (t *trial) read(expression string) string {
-	ok, detail := t.look(`return [true, ` + expression + `];`)
+	t.settle()
+	t.reads++
+	key := fmt.Sprintf("%q", fmt.Sprintf("read %d", t.reads))
+	ok, detail := t.see(`
+		if (window.checkRead?.key === ` + key + `) return [true, window.checkRead.said];
+		const said = ` + expression + `;
+		window.checkRead = { key: ` + key + `, said };
+		return [true, said];`)
 	if !ok {
 		t.fail("the page did not say %s: %s", expression, detail)
 	}
@@ -383,6 +436,7 @@ func (t *trial) read(expression string) string {
 // along is 0 for its left end, 1 for its right end. element is a script
 // for the element, or for a range of text.
 func (t *trial) at(element string, along float64) (at point) {
+	t.settle()
 	ok, detail := t.see(fmt.Sprintf(`
 		const el = %s;
 		if (!el) return [false, "it is not in the page"];
@@ -409,6 +463,16 @@ func (t *trial) field(name string) point {
 	return t.at(`document.querySelector('[data-field="`+name+`"]')`, 0.5)
 }
 
+// unfold opens a folder of the tree, as its arrow would, once the tree
+// holds it: a page that has just loaded puts its tree back one folder at a
+// time, after the list.
+func (t *trial) unfold(path string) {
+	t.expect("the folder "+filepath.Base(path)+" of the tree", fmt.Sprintf(`
+		const d = folders().find((row) => row.dataset.path === %q)?.parentElement;
+		if (d) d.open = true;
+		return [!!d, "the tree does not hold it; it marks " + marked()];`, path))
+}
+
 const footer = `document.querySelector("#counts").textContent`
 
 // selected waits until the items with these names, and no others, are selected.
@@ -427,7 +491,7 @@ func (t *trial) selected(what string, names ...string) {
 // what it holds.
 func (t *trial) menu(what string, at point) string {
 	var seen []shownMenu
-	for deadline := time.Now().Add(3 * time.Second); len(seen) == 0 && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+	for deadline := time.Now().Add(patience); len(seen) == 0 && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		seen = menusSeen()
 	}
 	time.Sleep(100 * time.Millisecond)
@@ -462,7 +526,7 @@ func (t *trial) does(what, want string) {
 		if got != want {
 			t.fail("%s asked to %q, not to %q", what, got, want)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(patience):
 		t.fail("%s did nothing", what)
 	}
 }
@@ -477,6 +541,7 @@ func (t *trial) choose(entry string) {
 
 // inBar chooses an entry of the menu bar.
 func (t *trial) inBar(entry string) {
+	t.settle()
 	if !chooseInMenuBar(entry) {
 		t.fail("the menu bar has no entry %q: %s", entry, menuBar())
 	}
@@ -484,7 +549,7 @@ func (t *trial) inBar(entry string) {
 
 // disk waits for the folder to hold these names.
 func (t *trial) disk(what string, want []string) {
-	for deadline := time.Now().Add(5 * time.Second); listing(t.folder) != strings.Join(want, " "); time.Sleep(100 * time.Millisecond) {
+	for deadline := time.Now().Add(patience); listing(t.folder) != strings.Join(want, " "); time.Sleep(100 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.fail("%s: the folder holds %s", what, listing(t.folder))
 		}
@@ -511,7 +576,7 @@ func (t *trial) picture(name string) {
 	_ = os.Remove(file)
 	_ = os.Remove(file + ".err")
 	snapshot(t.s.window, file)
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+	for deadline := time.Now().Add(patience); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
 		if why, err := os.ReadFile(file + ".err"); err == nil {
 			_ = os.Remove(file + ".err")
 			t.fail("no picture of the window: %s", why)
@@ -778,6 +843,9 @@ func (c *checker) nativeSteps(h *hands) []step {
 			t.click(t.row(2), 0) // out of the text field, where Command+Z undoes typing
 			t.press(keyPress{"z", 6, 0}, command)
 			t.disk("Command+Z", names)
+			// The disk has the old names before the window has the answer: a click
+			// made meanwhile is on a list that is about to be drawn again.
+			t.expect("Command+Z, in the window", `const says = document.querySelector("#chain").textContent; return [says.includes("Rename undone"), "the footer says " + JSON.stringify(says)];`)
 			t.note("Command+Return went to %s", who)
 		}),
 		h.step("a rename takes the edit typed just before it, runs once when asked twice, and never behind a dialog; a slow double click opens a folder of the list", func(t *trial) {
@@ -877,7 +945,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 				}
 				return at
 			}
-			t.read(fmt.Sprintf(`(() => { %s.parentElement.open = true; return ""; })()`, row))
+			t.unfold(other)
 			t.click(t.at(treeRow(other), 0.5), 0)
 			open("a click on the name of an open folder", true)
 			t.click(arrow(), 0)
@@ -960,7 +1028,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 				t.expect(what, fmt.Sprintf(`const d = %s?.parentElement; return [!!d && d.open === %t && marked() === %q, "the folder is " + (d?.open ? "open" : "folded") + "; the tree marks " + marked()];`, row, open, other))
 			}
 			name := func() point { return t.at(treeRow(other), 0.5) }
-			t.read(fmt.Sprintf(`(() => { %s.parentElement.open = true; return ""; })()`, row))
+			t.unfold(other)
 			t.doubleClick(name())
 			is("a double click on the name of an open folder", false)
 			t.doubleClick(name())
@@ -1205,7 +1273,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 			// The web view, the session, the settings for the next run and the page agree on the size.
 			size := func(what string, want float64) {
 				var seen string
-				for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+				for deadline := time.Now().Add(patience); ; time.Sleep(100 * time.Millisecond) {
 					view, kept, next, page := s.window.GetZoom(), s.session.Zoom(), gui.New(stateDir).Zoom(), wide()
 					if math.Abs(view-want) < 0.001 && kept == want && next == want && math.Abs(page-full/want) < 2 {
 						return
@@ -1277,7 +1345,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 			shows := func(entry, theme, want string, isDark bool) {
 				t.inBar(entry)
 				var seen string
-				for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+				for deadline := time.Now().Add(patience); ; time.Sleep(100 * time.Millisecond) {
 					// System Default is marked in Language too: the check follows the system there.
 					marks := 0
 					for _, mark := range entries(menuMarks()) {
@@ -1361,7 +1429,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 			shows := func(entry, way, want string) {
 				t.inBar(entry)
 				var seen string
-				for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+				for deadline := time.Now().Add(patience); ; time.Sleep(100 * time.Millisecond) {
 					marks := 0
 					for _, mark := range entries(menuMarks()) {
 						if mark == entry {
@@ -1409,7 +1477,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 				}
 				file := gui.Words(lang, "menu.file", "File") + " > [" + openFolder(lang)
 				var seen string
-				for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+				for deadline := time.Now().Add(patience); ; time.Sleep(100 * time.Millisecond) {
 					bar, found := menuBar(), 0
 					for _, mark := range entries(menuMarks()) {
 						if mark == marked {

@@ -51,6 +51,8 @@ type result struct {
 type checker struct {
 	mu       sync.Mutex
 	requests []string // what the web view asked for, shown when a step fails
+	begun    int      // how many requests the web view made so far
+	flying   int      // how many of them are not answered yet
 	results  chan result
 	menus    chan gui.MenuRequest // the context menus the page asked for
 	helpers  string               // what every step's script can use
@@ -70,12 +72,35 @@ func (c *checker) wrap(next http.Handler) http.Handler {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		// A request that a dialog of the system keeps waiting is not one the
+		// page is busy with: see traffic.
+		waits := r.URL.Path == "/api/browse" || r.URL.Path == "/api/pick-file"
+		if !waits {
+			c.mu.Lock()
+			c.begun++
+			c.flying++
+			c.mu.Unlock()
+		}
 		seen := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		defer func() {
+			c.mu.Lock()
+			if !waits {
+				c.flying--
+			}
+			c.requests = append(c.requests, fmt.Sprintf("%s %s → %d", r.Method, r.URL.Path, seen.status))
+			c.mu.Unlock()
+		}()
 		next.ServeHTTP(seen, r)
-		c.mu.Lock()
-		c.requests = append(c.requests, fmt.Sprintf("%s %s → %d", r.Method, r.URL.Path, seen.status))
-		c.mu.Unlock()
 	})
+}
+
+// traffic is how many requests the web view made so far, and how many of
+// them are still on their way. A page with none on its way, and none begun
+// since it was last asked, is at rest: see settle.
+func (c *checker) traffic() (begun, flying int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.begun, c.flying
 }
 
 type statusWriter struct {
@@ -385,6 +410,7 @@ func runCheck(pages fs.FS) int {
 	go func() {
 		bad := false
 		for _, st := range steps {
+			h.settle() // a step starts on a page that is done with the one before
 			ok, detail := c.run(s, st, folder)
 			if ok {
 				fmt.Printf("ok    %s%s\n", st.name, detail)
@@ -410,9 +436,10 @@ func runCheck(pages fs.FS) int {
 		fmt.Println("The window's pages work in this system's web view.")
 		os.Exit(0)
 	}()
-	// If the web view cannot start at all, nothing above ever finishes.
-	time.AfterFunc(3*time.Minute, func() {
-		fmt.Println("FAIL  the check did not finish in three minutes")
+	// If the web view cannot start at all, nothing above ever finishes. The
+	// limit is far above what the steps take, on a slow machine too.
+	time.AfterFunc(10*time.Minute, func() {
+		fmt.Println("FAIL  the check did not finish in ten minutes")
 		os.RemoveAll(dir)
 		os.Exit(1)
 	})

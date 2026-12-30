@@ -175,6 +175,7 @@ Sources: [Apple: safely open apps](https://support.apple.com/en-us/102445), [Mic
 - The app's API is tested without a window or a port (`gui/api_test.go`).
 - **The window is tested without showing it:** `brr-gui --check` loads the pages in a hidden web view and uses them on a temporary folder ([`check.go`](../../cmd/brr-gui/check.go)). A browser cannot stand in for this: the web view does not follow redirects, so a redirect leaves the window showing only "Found."
 - **On macOS the check also drives the real window:** mouse and key events are handed to the web view, and the shell's menus are caught before they are drawn and an entry chosen ([`check_native.go`](../../cmd/brr-gui/check_native.go), [`native_darwin.go`](../../cmd/brr-gui/native_darwin.go)). File menu entries get stand-in tools, so Finder and the clipboard are never touched. Windows needs its own `native_windows.go`. On Linux the check adds what the shell tells GTK ([`check_gtk.go`](../../cmd/brr-gui/check_gtk.go)).
+- **The check waits for the page, as a browser driver does.** Before a click, a key, a menu entry or a look, it waits until no request of the page is on its way (`settle`). What a step expects is looked at again until it shows, for up to ten seconds (`patience`); nothing is looked at once and judged. A slow machine makes the check longer, not red. A new step uses `expect`, `read`, `at` and `press`, never a fixed pause as its only wait.
 
 ## Repo layout and tests
 

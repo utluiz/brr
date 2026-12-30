@@ -337,7 +337,7 @@ func (h *hands) assistKeyStep(names []string) step {
 			part("note") + `.textContent + "; it says: " + ` + part("problem") + `.textContent`
 		inside := `const box = ` + dialog + `.getBoundingClientRect(), inside = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= box.left && r.right <= box.right; };`
 		until := func(what string, ok func() bool, state func() string) {
-			for deadline := time.Now().Add(5 * time.Second); !ok(); time.Sleep(50 * time.Millisecond) {
+			for deadline := time.Now().Add(patience); !ok(); time.Sleep(50 * time.Millisecond) {
 				if time.Now().After(deadline) {
 					t.fail("%s: %s", what, state())
 				}

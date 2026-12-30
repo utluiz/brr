@@ -45,7 +45,7 @@ func (h *hands) watchStep() step {
 
 		// Out of sight, the page leaves the disk alone: it asks nothing, and the list stays.
 		onShow(false)
-		time.Sleep(300 * time.Millisecond) // a question that was on its way is answered
+		t.settle() // a question that was on its way is answered
 		questions := asked("GET /api/changed")
 		if err := os.WriteFile(extra, nil, 0o644); err != nil {
 			t.fail("cannot make a file: %v", err)
@@ -85,7 +85,7 @@ func (h *hands) watchStep() step {
 		t.read(`(document.querySelector("#browse").click(), "")`)
 		select {
 		case <-opened:
-		case <-time.After(5 * time.Second):
+		case <-time.After(patience):
 			t.fail("Browse… asked for no dialog")
 		}
 		if err := os.WriteFile(meanwhile, nil, 0o644); err != nil {
@@ -94,11 +94,11 @@ func (h *hands) watchStep() step {
 		reads := asked("POST /api/preview")
 		for range 3 {
 			front()
-			time.Sleep(300 * time.Millisecond) // the page has its answer: the folder changed
+			t.settle() // the page has its answer: the folder changed
 		}
 		closeDialog()
 		shows("a file made while a dialog was open", n+2, "zz_made_meanwhile", "")
-		time.Sleep(300 * time.Millisecond) // a request too many would have left by now
+		t.settle() // a request too many has left, and is answered
 		if read := asked("POST /api/preview") - reads; read != 1 {
 			t.fail("the list was read %d times for one file made while a dialog was open", read)
 		}

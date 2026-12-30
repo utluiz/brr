@@ -2,9 +2,8 @@ package gui
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -12,22 +11,26 @@ import (
 	"brr/core"
 )
 
-// Check for Updates… of the menu asks GitHub for the latest release of the
-// app and says whether it is later than this program. The app asks only
-// then, never by itself, and the request says nothing of the user or of
-// this program: it names the repository alone.
+// Check for Updates… of the menu asks GitHub which release of the app is
+// the latest and says whether it is later than this program. The app asks
+// only then, never by itself, and the request says nothing of the user or
+// of this program: it names the repository alone.
+//
+// What is asked for is the page of the latest release, as a browser would:
+// GitHub answers by sending on to the page of that release, whose address
+// ends in the release's tag. Its API says the same, but answers a network
+// address sixty times an hour, which an office behind one address uses up.
 
 // repository is where the app is released: owner/name on GitHub.
 const repository = "utluiz/brr"
 
-const (
-	// latestRelease answers with the release made last that is neither a
-	// draft nor a pre-release, or with 404 when there is none.
-	latestRelease = "https://api.github.com/repos/" + repository + "/releases/latest"
-	// releasePage is the page of that release, with its downloads: GitHub
-	// sends the browser on from this address to the release itself.
-	releasePage = "https://github.com/" + repository + "/releases/latest"
-)
+// releasePage is the page of the latest release that is neither a draft
+// nor a pre-release, with its downloads. GitHub sends a request for it on
+// to that release's own page, or to the list of releases when there is none.
+const releasePage = "https://github.com/" + repository + "/releases/latest"
+
+// tagPath is what comes before the tag in the address of a release's page.
+const tagPath = "/releases/tag/"
 
 // updateTimeout bounds the question to GitHub.
 const updateTimeout = 15 * time.Second
@@ -51,44 +54,73 @@ func (a *App) checkUpdate(ctx context.Context) (updateReply, int) {
 		ask = askGitHub
 	}
 	out := updateReply{Current: a.About.Version, Opens: a.OpenURL != nil}
-	status, body, err := ask(ctx)
-	var release struct {
-		Tag string `json:"tag_name"`
-	}
+	status, location, err := ask(ctx)
+	tag, found := releaseTag(location)
 	switch {
 	case err != nil:
 		out.Error = say("session.update.unreachable", "GitHub could not be reached. Check the connection to the internet and try again.", "Reason shown in the update dialog when the request to GitHub, the web site that holds the app's releases, did not get through.")
-	case status == http.StatusNotFound:
+	case found:
+	case status == http.StatusOK || status == http.StatusNotFound:
+		// The list of releases, with none to send on to; or a repository
+		// that the public does not see.
 		return out, 0
-	case status != http.StatusOK:
-		out.Error = say("session.update.refused", "GitHub answered with an error ({status}). Try again later.", "Reason shown in the update dialog when GitHub, the web site that holds the app's releases, refuses the request; {status} is the number of the HTTP error, such as 403.", "status", status)
-	case json.Unmarshal(body, &release) != nil || strings.TrimSpace(release.Tag) == "":
+	case status >= 300 && status < 400:
 		out.Error = say("session.update.unreadable", "GitHub's answer could not be read. Try again later.", "Reason shown in the update dialog when GitHub, the web site that holds the app's releases, answers with something that names no release.")
+	default:
+		out.Error = say("session.update.refused", "GitHub answered with an error ({status}). Try again later.", "Reason shown in the update dialog when GitHub, the web site that holds the app's releases, refuses the request; {status} is the number of the HTTP error, such as 403.", "status", status)
 	}
 	if out.Error != "" {
 		return out, http.StatusBadGateway
 	}
 	// A release is tagged with its version after a v: v1.4.0.
-	out.Latest = strings.TrimPrefix(strings.TrimSpace(release.Tag), "v")
+	out.Latest = strings.TrimPrefix(tag, "v")
 	out.Newer = newerThan(out.Latest, out.Current)
 	return out, 0
 }
 
-// askGitHub asks GitHub for the latest release.
-func askGitHub(ctx context.Context) (status int, body []byte, err error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, latestRelease, nil)
+// releaseTag reads the tag of a release from the address of its page:
+// v1.4.0 from https://github.com/owner/name/releases/tag/v1.4.0.
+func releaseTag(address string) (string, bool) {
+	page, err := url.Parse(address)
 	if err != nil {
-		return 0, nil, err
+		return "", false
 	}
-	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("User-Agent", core.ProgramName) // GitHub answers no request without one
-	response, err := http.DefaultClient.Do(request)
+	_, tag, found := strings.Cut(page.Path, tagPath)
+	tag = strings.TrimSpace(tag)
+	return tag, found && tag != ""
+}
+
+// github asks GitHub's web site. It goes where GitHub sends a request on,
+// as for a repository that has another name by now, and stops at the page
+// of a release: that address is the answer, and the page is not fetched.
+var github = &http.Client{CheckRedirect: stopAtRelease}
+
+func stopAtRelease(next *http.Request, via []*http.Request) error {
+	if _, found := releaseTag(next.URL.String()); found || len(via) >= 5 {
+		return http.ErrUseLastResponse
+	}
+	return nil
+}
+
+// askGitHub asks GitHub for the page of the latest release.
+func askGitHub(ctx context.Context) (status int, location string, err error) {
+	return askPage(ctx, github, releasePage)
+}
+
+// askPage asks for a page, and returns the status of the last answer and
+// the address it sends on to, if it does.
+func askPage(ctx context.Context, client *http.Client, address string) (status int, location string, err error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
-		return 0, nil, err
+		return 0, "", err
+	}
+	request.Header.Set("User-Agent", core.ProgramName)
+	response, err := client.Do(request)
+	if err != nil {
+		return 0, "", err
 	}
 	defer response.Body.Close()
-	body, err = io.ReadAll(io.LimitReader(response.Body, maxAnswer))
-	return response.StatusCode, body, err
+	return response.StatusCode, response.Header.Get("Location"), nil
 }
 
 // newerThan reports whether a release is later than this program. A

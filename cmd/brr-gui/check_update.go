@@ -21,23 +21,24 @@ var checkReleases = &releases{}
 type releases struct {
 	mu     sync.Mutex
 	status int
-	body   string
+	onward string // the address the answer sends on to
 	err    error
 	asked  int // how often the latest release was asked for
 }
 
-func (r *releases) answer(context.Context) (status int, body []byte, err error) {
+func (r *releases) answer(context.Context) (status int, location string, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.asked++
-	return r.status, []byte(r.body), r.err
+	return r.status, r.onward, r.err
 }
 
-// says sets what GitHub answers from now on.
-func (r *releases) says(status int, body string, err error) {
+// says sets what GitHub answers from now on: a status and the address it
+// sends on to, or a request that does not get through.
+func (r *releases) says(status int, onward string, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.status, r.body, r.err = status, body, err
+	r.status, r.onward, r.err = status, onward, err
 }
 
 func (r *releases) count() int {
@@ -97,7 +98,7 @@ func (h *hands) updateStep() step {
 		}
 
 		// A later release: the dialog names it, and the button opens its page.
-		checkReleases.says(200, `{"tag_name":"v1.5.0","html_url":"https://example.com/elsewhere"}`, nil)
+		checkReleases.says(302, "https://github.com/utluiz/brr/releases/tag/v1.5.0", nil)
 		t.inBar(entry)
 		shows("a later release", "A newer version is available", "brr 1.5.0 can be downloaded from its release page. This is version 1.4.0.", true, false,
 			` && says.querySelector("b.brr")?.textContent === "`+core.ProgramName+`" && document.activeElement === open`)
@@ -112,7 +113,7 @@ func (h *hands) updateStep() step {
 		closes()
 
 		// No later release: nothing to open.
-		checkReleases.says(200, `{"tag_name":"v1.4.0"}`, nil)
+		checkReleases.says(302, "https://github.com/utluiz/brr/releases/tag/v1.4.0", nil)
 		t.inBar(entry)
 		shows("the release this program is", "brr is up to date", "This is version 1.4.0. No later version has been released.", false, false,
 			` && title.querySelector("b.brr")?.textContent === "`+core.ProgramName+`"`)

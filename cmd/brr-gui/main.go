@@ -257,11 +257,15 @@ func (s *shell) addMenus() {
 		return item
 	}
 	aboutEntry := tr("menu.app.about", "About brr", "Entry of the app's own menu on a Mac, of the Help menu elsewhere; opens the About dialog; brr is the app's name.")
+	// Check for Updates… sits next to About: the page asks the session, which
+	// asks GitHub, and says what it found. See gui/update.go.
+	updatesEntry := tr("menu.app.check_updates", "Check for Updates…", "Entry of the app's own menu on a Mac, of the Help menu elsewhere; asks whether a later version of the app has been released, and opens a dialog that says so.")
 	if runtime.GOOS == "darwin" {
 		// The application menu, as the AppMenu role builds it, except that
 		// About opens our own screen and not the system's panel.
 		own := menu.AddSubmenu(core.ProgramName)
 		own.Add(aboutEntry).OnClick(emit("about"))
+		own.Add(updatesEntry).OnClick(emit("updates"))
 		own.AddSeparator()
 		addRole(own, application.ServicesMenu)
 		own.AddSeparator()
@@ -345,8 +349,11 @@ func (s *shell) addMenus() {
 		windowMenu(menu)
 	}
 	if runtime.GOOS != "darwin" {
-		// Windows and Linux have no application menu: About sits in Help.
-		menu.AddSubmenu(tr("menu.help", "Help", "Title of the Help menu of the menu bar on Windows and Linux; it holds About brr.")).Add(aboutEntry).OnClick(emit("about"))
+		// Windows and Linux have no application menu: About sits in Help,
+		// last, as their programs have it.
+		help := menu.AddSubmenu(tr("menu.help", "Help", "Title of the Help menu of the menu bar on Windows and Linux; it holds Check for Updates… and About brr."))
+		help.Add(updatesEntry).OnClick(emit("updates"))
+		help.Add(aboutEntry).OnClick(emit("about"))
 	}
 	app.Menu.Set(menu)
 	if runtime.GOOS == "linux" {

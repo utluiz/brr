@@ -131,3 +131,13 @@ dialog.about img { display: block; width: 256px; height: 256px; max-width: 100%;
 dialog.about h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
 dialog.about p { margin: 0 0 4px; }
 #about-build { margin-bottom: 18px; opacity: .7; font-variant-numeric: tabular-nums; }
+
+/* Check for Updates…: what was found, and the way to the page of the
+   release. The sentences keep room for two lines, so the dialog stays the
+   size it opened with when the answer arrives. */
+dialog.updates { width: min(440px, 90vw); padding: 20px 20px 16px; }
+dialog.updates h2 { margin: 0 0 6px; }
+dialog.updates p { margin: 0 0 16px; min-height: 2.7em; color: var(--text-2); }
+dialog.updates p.bad { color: var(--danger); }
+dialog.updates .line { display: flex; align-items: center; gap: 8px; }
+dialog.updates .spacer { flex: 1; }

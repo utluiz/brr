@@ -3,7 +3,8 @@
 //
 //	go run ./tools/pack -version 0.1.0 -id br.com.didache.brr
 //
-// The app's icon comes from assets/icon/generated/, which `mise run icons`
+// The version is a number such as 1.2.3, or 1.2.3-rc.1 for a release
+// candidate. The app's icon comes from assets/icon/generated/, which `mise run icons`
 // builds. The Windows programs already carry theirs.
 //
 // It writes:
@@ -54,6 +55,7 @@ import (
 	"strings"
 
 	"brr/gui"
+	versions "brr/tools/version"
 )
 
 const (
@@ -71,7 +73,7 @@ var windows = []struct{ dir, label string }{
 }
 
 func main() {
-	version := flag.String("version", "", "version of the release, such as 0.1.0 (required)")
+	version := flag.String("version", "", "version of the release, such as 0.1.0, or 0.2.0-rc.1 for a release candidate (required)")
 	id := flag.String("id", "", "identifier of the app, such as com.yourname.brr: the macOS bundle and the Linux desktop entry (required)")
 	dist := flag.String("dist", "dist", "folder that holds the build")
 	icon := flag.String("icon", "assets/icon/generated/macos/AppIcon.icns", "icon of the macOS app")
@@ -85,8 +87,8 @@ func main() {
 }
 
 func pack(dist, version, id, icon, icons string, local bool) error {
-	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(version) {
-		return fmt.Errorf("-version must look like 1.2.3, not %q", version)
+	if _, err := versions.Parse(version); err != nil {
+		return fmt.Errorf("-version: %w", err)
 	}
 	if !regexp.MustCompile(`^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$`).MatchString(id) {
 		return fmt.Errorf("-id must look like com.yourname.brr, not %q", id)
@@ -331,6 +333,15 @@ func bundle(app, version, id, macOS, noticesPath, icon string, programs ...strin
 	return os.WriteFile(filepath.Join(app, "Contents/Resources", iconName+".icns"), art, 0o644)
 }
 
+// released is the version without what marks a release candidate: 1.2.3
+// for 1.2.3-rc.1.
+func released(version string) string {
+	if number, err := versions.Parse(version); err == nil {
+		return number.Release()
+	}
+	return version
+}
+
 // infoPlist describes the app to macOS.
 func infoPlist(version, id, macOS string) []byte {
 	// macOS asks before an app reads these places and shows this reason.
@@ -360,8 +371,10 @@ func infoPlist(version, id, macOS string) []byte {
 	b.WriteString("\t</array>\n")
 	text("CFBundleName", appName)
 	text("CFBundlePackageType", "APPL")
+	// People read the first. macOS compares the second, which holds numbers
+	// alone: a release candidate carries the number of its release there.
 	text("CFBundleShortVersionString", version)
-	text("CFBundleVersion", version)
+	text("CFBundleVersion", released(version))
 	text("LSApplicationCategoryType", "public.app-category.utilities")
 	text("LSMinimumSystemVersion", macOS)
 	b.WriteString("\t<key>NSHighResolutionCapable</key>\n\t<true/>\n")

@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	versions "brr/tools/version"
 )
 
 // The downloads for Linux. One pair of programs runs on any distribution
@@ -256,6 +258,15 @@ AppArmor profile: the .deb download installs one.
 The licences of what brr is built with are in THIRD-PARTY-NOTICES.txt.
 `
 
+// debianVersion is the version as Debian orders it: 1.2.3~rc.1 for the
+// release candidate 1.2.3-rc.1, which is then older than 1.2.3.
+func debianVersion(version string) string {
+	if number, err := versions.Parse(version); err == nil {
+		return number.Debian()
+	}
+	return version
+}
+
 // debian writes a .deb: an ar archive of the format's version, the
 // package's description with its scripts, and its files.
 func debian(out, arch, version string, files []item, when time.Time) error {
@@ -278,7 +289,7 @@ Description: %s
  A bulk file renamer: one engine, driven by a window, a command line
  tool or a config file. The package holds the app (brr-gui) and the
  command line tool (brr).
-`, appName, version, arch, appName, (size+1023)/1024, needs, wants, summary)
+`, appName, debianVersion(version), arch, appName, (size+1023)/1024, needs, wants, summary)
 	about, err := tarGz([]item{
 		{"control", []byte(control), 0o644},
 		{"md5sums", []byte(sums.String()), 0o644},

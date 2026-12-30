@@ -147,6 +147,7 @@ func runCheck(pages fs.FS) int {
 	c := &checker{results: make(chan result, 64), menus: make(chan gui.MenuRequest, 16)}
 	s := newShell(session, pages, true, c.wrap)
 	session.Keys, session.OpenURL = nil, assistPages.open // the check keeps no key and opens no browser: check_assist.go
+	session.Releases = checkReleases.answer               // nor does it ask GitHub for the latest release: check_update.go
 	// The menus are built as in the window, but not opened: a menu on the
 	// screen would be in the user's way.
 	session.Menu = func(req gui.MenuRequest) { c.menus <- req }

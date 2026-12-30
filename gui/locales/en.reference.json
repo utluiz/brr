@@ -1859,6 +1859,10 @@
     "defaultMessage": "About brr",
     "description": "Entry of the app's own menu on a Mac, of the Help menu elsewhere; opens the About dialog; brr is the app's name."
   },
+  "menu.app.check_updates": {
+    "defaultMessage": "Check for Updates…",
+    "description": "Entry of the app's own menu on a Mac, of the Help menu elsewhere; asks whether a later version of the app has been released, and opens a dialog that says so."
+  },
   "menu.app.hide": {
     "defaultMessage": "Hide brr",
     "description": "The system's entry of the app's own menu on a Mac; hides the app's window; brr is the app's name, kept as it is."
@@ -2029,7 +2033,7 @@
   },
   "menu.help": {
     "defaultMessage": "Help",
-    "description": "Title of the Help menu of the menu bar on Windows and Linux; it holds About brr."
+    "description": "Title of the Help menu of the menu bar on Windows and Linux; it holds Check for Updates… and About brr."
   },
   "menu.view": {
     "defaultMessage": "View",
@@ -4451,6 +4455,22 @@
     "defaultMessage": "There is nothing to undo",
     "description": "Shown at the foot of the window when Undo Rename is asked and no rename is left to take back."
   },
+  "session.update.page.failed": {
+    "defaultMessage": "The release page could not be opened: {reason}",
+    "description": "Shown in the update dialog when the web page of the latest release cannot be opened in the browser; {reason} is what the system said."
+  },
+  "session.update.refused": {
+    "defaultMessage": "GitHub answered with an error ({status}). Try again later.",
+    "description": "Reason shown in the update dialog when GitHub, the web site that holds the app's releases, refuses the request; {status} is the number of the HTTP error, such as 403."
+  },
+  "session.update.unreachable": {
+    "defaultMessage": "GitHub could not be reached. Check the connection to the internet and try again.",
+    "description": "Reason shown in the update dialog when the request to GitHub, the web site that holds the app's releases, did not get through."
+  },
+  "session.update.unreadable": {
+    "defaultMessage": "GitHub's answer could not be read. Try again later.",
+    "description": "Reason shown in the update dialog when GitHub, the web site that holds the app's releases, answers with something that names no release."
+  },
   "session.zoom.unavailable": {
     "defaultMessage": "This window does not zoom",
     "description": "Answer to Zoom In, Zoom Out or Actual Size where the window's contents cannot be shown larger or smaller."
@@ -4465,7 +4485,7 @@
   },
   "shell.dialog.close": {
     "defaultMessage": "Close",
-    "description": "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog and the AI dialog."
+    "description": "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog."
   },
   "shell.dialog.copy": {
     "defaultMessage": "Copy",
@@ -4510,6 +4530,34 @@
   "shell.transfer.title": {
     "defaultMessage": "Rules as text",
     "description": "Title of the import/export dialog, and the name of its text box for screen readers."
+  },
+  "shell.updates.checking": {
+    "defaultMessage": "Checking for updates…",
+    "description": "Heading of the update dialog, which Check for Updates… of the menu opens, while the app asks GitHub whether a later version has been released."
+  },
+  "shell.updates.failed": {
+    "defaultMessage": "Updates could not be checked",
+    "description": "Heading of the update dialog when GitHub did not say which version is the latest; the reason follows under it."
+  },
+  "shell.updates.latest": {
+    "defaultMessage": "brr is up to date",
+    "description": "Heading of the update dialog when no version later than the one that runs has been released; brr is the app's name."
+  },
+  "shell.updates.latest.says": {
+    "defaultMessage": "This is version {current}. No later version has been released.",
+    "description": "Sentences under the heading of the update dialog when the app is up to date; {current} is the number of the version that runs."
+  },
+  "shell.updates.newer": {
+    "defaultMessage": "A newer version is available",
+    "description": "Heading of the update dialog when a version later than the one that runs has been released."
+  },
+  "shell.updates.newer.says": {
+    "defaultMessage": "brr {latest} can be downloaded from its release page. This is version {current}.",
+    "description": "Sentences under the heading of the update dialog when a later version has been released; brr is the app's name, {latest} the number of the latest version, {current} that of the one that runs."
+  },
+  "shell.updates.open": {
+    "defaultMessage": "Open Release Page",
+    "description": "Button of the update dialog; opens the web page of the latest release in the browser, where the new version is downloaded."
   },
   "theme.dark": {
     "defaultMessage": "Dark",

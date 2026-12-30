@@ -1,15 +1,19 @@
 # By hand, on the main branch: Actions, release, Run workflow, and choose
-# which part of the version number goes up.
+# which part of the version number goes up, or give the number itself.
 #
 #   1. every test, thorough (see test.yml)
-#   2. the number in VERSION goes up, and the downloads are built from it
-#      and tried (mise run package)
+#   2. the number in VERSION is set (mise run version), and the downloads
+#      are built from it and tried (mise run package)
 #   3. the number is committed and tagged, and the downloads are published
 #      as a GitHub release
 #
+# A number such as 1.2.0-rc.1 is a release candidate: GitHub shows it as a
+# pre-release, and it does not become the latest release.
+#
 # The notes of the release: the text of the notes field, the commits made
 # on the main branch since the last release, then what GitHub adds (merged
-# pull requests, contributors, a link to every change).
+# pull requests, contributors, a link to every change). For a release, the
+# last release is the one before its candidates.
 #
 # A failure at any step publishes nothing.
 name: release
@@ -22,6 +26,9 @@ on:
         type: choice
         options: [patch, minor, major, keep]
         default: patch
+      version:
+        description: Or the number itself, such as 1.2.0, or 1.2.0-rc.1 for a release candidate (optional; it takes the place of the choice above)
+        type: string
       notes:
         description: Text for the top of the release notes (optional, Markdown)
         type: string
@@ -69,22 +76,31 @@ jobs:
       - name: The new number
         id: version
         env:
-          BUMP: ${{ inputs.bump }}
+          WANTED: ${{ inputs.version || inputs.bump }}
         run: |
-          IFS=. read -r major minor patch < VERSION
-          case "$BUMP" in
-            major) major=$((major + 1)); minor=0; patch=0 ;;
-            minor) minor=$((minor + 1)); patch=0 ;;
-            patch) patch=$((patch + 1)) ;;
-          esac
-          echo "$major.$minor.$patch" > VERSION
-          echo "number=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
+          mise run version "$WANTED"
+          number=$(cat VERSION)
+          if git rev-parse --quiet --verify "refs/tags/v$number" > /dev/null; then
+            echo "::error::v$number is released already"
+            exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
       - run: mise run package
+        env:
+          BRR_TEST_ATTEMPTS: 3 # the built app is tried in the web view, up to three times: see test.yml
       - name: The notes
+        id: notes
         env:
           NOTES: ${{ inputs.notes }}
+          NUMBER: ${{ steps.version.outputs.number }}
         run: |
-          previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          # A release lists what changed since the release before it, and a
+          # candidate what changed since the last number of either kind.
+          case "$NUMBER" in
+            *-*) previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true) ;;
+            *) previous=$(git describe --tags --abbrev=0 --match 'v*' --exclude 'v*-*' 2>/dev/null || true) ;;
+          esac
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
           {
             if [ -n "$NOTES" ]; then printf '%s\n\n' "$NOTES"; fi
             if [ -n "$previous" ]; then
@@ -105,4 +121,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ steps.version.outputs.number }}
-        run: gh release create "v$NUMBER" dist/release/* --title "brr $NUMBER" --notes "$(cat "$RUNNER_TEMP/notes.md")" --generate-notes --verify-tag
+          PREVIOUS: ${{ steps.notes.outputs.previous }}
+        run: |
+          set -- "v$NUMBER" dist/release/* --title "brr $NUMBER" --notes "$(cat "$RUNNER_TEMP/notes.md")" --generate-notes --verify-tag
+          # GitHub's part of the notes starts where the list of commits does.
+          if [ -n "$PREVIOUS" ]; then set -- "$@" --notes-start-tag "$PREVIOUS"; fi
+          # A candidate is a pre-release: it does not become the latest release.
+          case "$NUMBER" in *-*) set -- "$@" --prerelease ;; esac
+          gh release create "$@"

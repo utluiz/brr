@@ -75,6 +75,7 @@ Everything runs on a Mac through one entry point, `mise run <task>`; mise pins t
 | `build` | CLI and app for macOS, Windows and Linux (Intel and ARM), third-party notices → `dist/` | Built |
 | `vendor` | Writes `vendor/` again from `go.mod` and `go.sum`. Run it after a dependency is added, removed or updated | Built |
 | `icons` | Every icon file for macOS, Windows and Linux from `assets/icon/icon.svg`. Run it after the artwork changes: [Icons](#icons) | Built |
+| `version` | Sets the number in `VERSION` and prints it: `patch`, `minor` or `major` counts up, and a number such as `1.2.0-rc.1`, a release candidate, is taken as it is ([`tools/nextversion`](../../tools/nextversion/main.go)) | Built |
 | `package` | Runs `build`, tries the built app in the web view, checks the icons, then makes the downloads in `dist/release/`: macOS disk image, zips, Linux package and archives, checksums | Built; Windows installer not built |
 | `sign` | macOS signing and notarisation; Windows signing if a certificate exists | Not built |
 | `publish` | Not a task: the [release workflow](../../README.md#on-github) publishes the downloads as a GitHub release | On GitHub |
@@ -117,7 +118,7 @@ CI: GitHub (in use), Bitbucket or a self-hosted runner only needs to call `mise 
 | Zips, `SHA256SUMS` | Written in Go | |
 | Linux `.deb` and `.tar.gz` | Written in Go ([`linux.go`](../../tools/pack/linux.go)) | Neither `dpkg` nor `tar` is needed |
 
-- **The version** is the `VERSION` file, stamped into both programs (`brr version`, `brr-gui --version`). The app is also stamped with the time of the build, an ISO timestamp in UTC such as `2026-12-28T14:03:07Z`, which its About screen shows.
+- **The version** is the `VERSION` file, stamped into both programs (`brr version`, `brr-gui --version`). It is a number such as `1.2.3`, or `1.2.3-rc.1` for a release candidate: the Debian package then carries `1.2.3~rc.1`, which Debian takes for older than `1.2.3`, and the macOS app `1.2.3` where macOS compares numbers. The app is also stamped with the time of the build, an ISO timestamp in UTC such as `2026-12-28T14:03:07Z`, which its About screen shows.
 - **The bundle identifier** is `br.com.didache.brr`, set as `bundle_id` in `mise.toml`. macOS ties saved permissions to it. On Linux it names the desktop entry, by which the desktop gives the window its icon.
 - **Checked on macOS:** checksums, the signature, the disk image's contents, both processor slices (Intel under Rosetta), and the built app in the web view (`--check`, run by `package`). **Not checked:** the folder dialog and what Finder does after a menu entry; anything on Windows.
 
@@ -186,7 +187,7 @@ platform/          OS calls for the file list: icons, file manager, clipboard (c
 cmd/brr-gui/       Wails shell
 ai/                AI assist: prompt, providers, pinned downloads; its tests use a stand-in model
 assets/icon/       the icon's artwork, and generated/ with the files built from it
-tools/             licence check, packaging, icons, the Linux test container
+tools/             licence check, packaging, icons, version numbers, the Linux test container, test retries
 vendor/            the Go dependencies, as `go mod vendor` writes them
 ```
 

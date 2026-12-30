@@ -278,3 +278,27 @@ func TestZipAndChecksums(t *testing.T) {
 		t.Errorf("SHA256SUMS starts %q, want %q", list, want)
 	}
 }
+
+// A release candidate keeps its whole number where people read it, and
+// where a system compares numbers it is older than its release.
+func TestAReleaseCandidateIsPacked(t *testing.T) {
+	plist := string(infoPlist("1.2.3-rc.1", "com.acme.brr", "12.0"))
+	for _, want := range []string{
+		"<key>CFBundleShortVersionString</key>\n\t<string>1.2.3-rc.1</string>",
+		"<key>CFBundleVersion</key>\n\t<string>1.2.3</string>",
+	} {
+		if !strings.Contains(plist, want) {
+			t.Errorf("Info.plist lacks %q:\n%s", want, plist)
+		}
+	}
+	for version, want := range map[string]string{"1.2.3": "1.2.3", "1.2.3-rc.1": "1.2.3~rc.1"} {
+		if got := debianVersion(version); got != want {
+			t.Errorf("the Debian package of %s has version %s, want %s", version, got, want)
+		}
+	}
+	for _, version := range []string{"", "1.2", "1.2.3-", "v1.2.3", "1.2.3 rc1"} {
+		if err := pack(t.TempDir(), version, "com.acme.brr", "", "", true); err == nil || !strings.Contains(err.Error(), "-version") {
+			t.Errorf("version %q: got %v, want it refused", version, err)
+		}
+	}
+}

@@ -79,7 +79,7 @@ The macOS programs need **macOS 13 or later**, the oldest that Go 1.27 runs on. 
 
 Direct download, no app store. Follow the steps below by hand, or run them [on GitHub](#on-github).
 
-1. Set the new number in `VERSION`.
+1. Set the new number in `VERSION`: `mise run version patch` (or `minor`, `major`) counts up, and `mise run version 1.2.0-rc.1` sets that number, a release candidate.
 2. Build everything, try the built app in the web view, and make the downloads:
 
    ```sh
@@ -122,13 +122,14 @@ The workflows in [`.github/workflows/`](.github/workflows/) call the same tasks.
 
 | When | What runs |
 |---|---|
-| Push to the main branch | `check` and `test` on macOS, Windows and Linux. A **snapshot**: the downloads of that commit, kept 14 days (Actions → the run → Artifacts) |
-| Pull request | Every test: also `test:window` and `test:volumes` on macOS 15 (Intel) and 26, the Windows tests on a network share, and on Ubuntu 24.04 and 26.04 the `.deb`, installed, and `test:window`. A snapshot |
+| Push to the main branch, pull request | Every test: `check` and `test` on macOS, Windows and Linux; `test:window` and `test:volumes` on macOS 15 (Intel) and 26; the Windows tests on a network share; on Ubuntu 24.04 and 26.04 the `.deb`, installed, and `test:window`. A **snapshot**: the downloads of that commit, kept 14 days (Actions → the run → Artifacts) |
 | By hand: Actions → **test** → Run workflow | Every test, on the chosen branch |
-| By hand: Actions → **release** → Run workflow | Every test, then the number in `VERSION` goes up (patch, minor or major, as chosen), `package`, a commit and tag `v1.2.3`, and a GitHub release with the downloads |
+| By hand: Actions → **release** → Run workflow | Every test, then the number in `VERSION` goes up (patch, minor or major, as chosen) or is set to the number typed, `package`, a commit and tag `v1.2.3`, and a GitHub release with the downloads |
 
+- **A test command that fails runs again on GitHub,** up to three times in all, and a run that passed only then carries a warning: [`tools/retry`](tools/retry/main.go). On a developer's machine it runs once; `BRR_TEST_ATTEMPTS=3 mise run test` does the same there.
 - **A release publishes nothing if a step fails.** It runs on the main branch only; the "keep" option releases the number in `VERSION` unchanged.
-- **Release notes:** the text of the form's notes field, then the commits made on the main branch since the last release, then GitHub's list of merged pull requests and contributors.
+- **Release candidates:** a number typed in the form's version field takes the place of the choice, and one such as `1.2.0-rc.1` is a candidate, which GitHub shows as a pre-release. From a candidate, "patch" gives its release, `1.2.0`.
+- **Release notes:** the text of the form's notes field, then the commits made on the main branch since the last release, then GitHub's list of merged pull requests and contributors. For a release, the last release is the one before its candidates.
 
 ## More
 

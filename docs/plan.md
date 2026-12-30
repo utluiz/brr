@@ -22,7 +22,7 @@ D-numbers are in [decisions.md](decisions.md). Phase 7 can start any time after 
 
 | Phase | State |
 |---|---|
-| 0 Setup | Done: `mise run dev`, `gui`, `gui:browser`, `test`, `test:window`, `check`, `build`, `package`, `test:windows`, `test:linux`. Open: the first run of the tests on Windows, by the [GitHub workflows](../README.md#on-github) |
+| 0 Setup | Done: `mise run dev`, `gui`, `gui:browser`, `test`, `test:window`, `check`, `build`, `package`, `test:windows`, `test:linux`, `version`. The [GitHub workflows](../README.md#on-github) run the tests on macOS, Windows and Linux |
 | 1 Protocol | Done |
 | 2 Engine | Done and tested on local macOS folders. Open: Windows, real network folders |
 | 3 CLI | Done: `brr`, with `actions` and `schema` |

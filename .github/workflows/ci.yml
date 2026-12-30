@@ -1,6 +1,6 @@
 # On every push to the main branch and on every pull request:
 #
-#   tests:    quick for a push, thorough for a pull request (see test.yml)
+#   tests:    every test, thorough (see test.yml)
 #   snapshot: the downloads built from this commit, kept with the run for
 #             14 days: Actions, the run, Artifacts
 name: ci
@@ -21,7 +21,7 @@ jobs:
   tests:
     uses: ./.github/workflows/test.yml
     with:
-      thorough: ${{ github.event_name == 'pull_request' }}
+      thorough: true
 
   snapshot:
     name: Snapshot

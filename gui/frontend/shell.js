@@ -208,7 +208,7 @@ const shell = (() => {
         <p id="transfer-problems" role="alert"></p>
         <div class="line">
           <span class="spacer"></span>
-          <button id="transfer-close">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog and the AI dialog." })}</button>
+          <button id="transfer-close">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog." })}</button>
           <button id="transfer-import" class="primary">${t({ id: "shell.transfer.import", defaultMessage: "Import", description: "Main button of the import/export dialog; makes the rules in the text box the rules of the window (verb)." })}</button>
         </div>`;
       document.body.append(dialog);
@@ -327,7 +327,7 @@ const shell = (() => {
         <h2 id="about-title"></h2>
         <p id="about-stands-for"></p>
         <p id="about-build"></p>
-        <button id="about-close" class="primary">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog and the AI dialog." })}</button>`;
+        <button id="about-close" class="primary">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog." })}</button>`;
       document.body.append(aboutDialog);
       aboutDialog.querySelector("#about-close").onclick = () => aboutDialog.close();
     }
@@ -341,7 +341,64 @@ const shell = (() => {
       : t({ id: "shell.about.version", defaultMessage: "Version {version}", description: "Line of the About dialog when the moment of the build is not known; {version} is the app's version number." }, info);
     if (!aboutDialog.open) aboutDialog.showModal();
   }
-  onMenu({ about });
+
+  /**
+   * Check for Updates…: says whether a version later than this one has been
+   * released, and opens the page of that release, where it is downloaded.
+   * The session asks GitHub, and only now: see gui/update.go. The entry of
+   * the menu is next to About, in every mode.
+   */
+  let updatesDialog;
+  let updatesAsked = 0; // the answer to an earlier question says nothing any more
+  async function updates() {
+    if (!updatesDialog) {
+      updatesDialog = el("dialog", "updates");
+      updatesDialog.setAttribute("aria-labelledby", "updates-title");
+      updatesDialog.innerHTML = `
+        <div role="status">
+          <h2 id="updates-title"></h2>
+          <p id="updates-says"></p>
+        </div>
+        <div class="line">
+          <span class="spacer"></span>
+          <button id="updates-close">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog." })}</button>
+          <button id="updates-open" class="primary" hidden>${label({ id: "shell.updates.open", defaultMessage: "Open Release Page", description: "Button of the update dialog; opens the web page of the latest release in the browser, where the new version is downloaded." })}</button>
+        </div>`;
+      document.body.append(updatesDialog);
+    }
+    const $ = (id) => updatesDialog.querySelector(`#${id}`);
+    const show = (title, says, more = {}) => {
+      $("updates-title").replaceChildren(branded(title));
+      $("updates-says").replaceChildren(branded(says));
+      $("updates-says").classList.toggle("bad", !!more.bad);
+      $("updates-open").hidden = !more.open;
+    };
+    $("updates-close").onclick = () => updatesDialog.close();
+    $("updates-open").onclick = async () => {
+      const reply = await api("update/open", {}).catch(() => ({ failed: true }));
+      if (reply.failed) show($("updates-title").textContent, reply.error || "", { bad: true, open: true });
+    };
+
+    const asked = ++updatesAsked;
+    show(t({ id: "shell.updates.checking", defaultMessage: "Checking for updates…", description: "Heading of the update dialog, which Check for Updates… of the menu opens, while the app asks GitHub whether a later version has been released." }), "");
+    if (!updatesDialog.open) updatesDialog.showModal();
+    const reply = await api("update").catch(() => ({ failed: true }));
+    if (asked !== updatesAsked || !updatesDialog.open) return;
+    if (reply.failed) {
+      // The page of the release is still worth a look: the reason may be GitHub's limit on questions.
+      show(t({ id: "shell.updates.failed", defaultMessage: "Updates could not be checked", description: "Heading of the update dialog when GitHub did not say which version is the latest; the reason follows under it." }),
+        reply.error || "", { bad: true, open: reply.opens });
+    } else if (reply.newer) {
+      show(t({ id: "shell.updates.newer", defaultMessage: "A newer version is available", description: "Heading of the update dialog when a version later than the one that runs has been released." }),
+        t({ id: "shell.updates.newer.says", defaultMessage: "brr {latest} can be downloaded from its release page. This is version {current}.", description: "Sentences under the heading of the update dialog when a later version has been released; brr is the app's name, {latest} the number of the latest version, {current} that of the one that runs." }, reply),
+        { open: reply.opens });
+      $("updates-open").focus();
+    } else {
+      show(t({ id: "shell.updates.latest", defaultMessage: "brr is up to date", description: "Heading of the update dialog when no version later than the one that runs has been released; brr is the app's name." }),
+        t({ id: "shell.updates.latest.says", defaultMessage: "This is version {current}. No later version has been released.", description: "Sentences under the heading of the update dialog when the app is up to date; {current} is the number of the version that runs." }, reply));
+    }
+  }
+  onMenu({ about, updates });
 
   /**
    * The window shows the pages larger or smaller, as a browser does: ⌘+ and
@@ -361,6 +418,6 @@ const shell = (() => {
 
   return {
     MAC, WIN, el, api, lang, t, plural, label, cased, localize, untranslated,
-    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, branded, zoomKeys,
+    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, branded, zoomKeys,
   };
 })();

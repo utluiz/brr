@@ -79,6 +79,7 @@ The choice is in **bold**. Open decisions are marked *open*.
 | D18 | What stays out | **Scripting, online lookups, wide metadata (video, documents), copy/move, timestamps and attributes.** Hashes, photo dates and audio tags are in (set D). Revisit scripting after v1 | [left out](reference/actions.md#left-out) |
 | D19 | Signing | Not required for direct downloads, but unsigned apps meet OS warnings. **macOS: sign and notarise before a public release** (US$99/yr; uploads each release to Apple, the one unavoidable cloud step). **Windows: ship unsigned at first**; buy a certificate on a USB token only if the warnings cost users | [signing](reference/tooling.md#signing) |
 | D28 | Release details | *Open:* download host, architectures (Intel Macs, Windows on ARM), auto-update from a self-run host | [packaging](reference/tooling.md#packaging) |
+| D36 | How a release starts | **A form, by hand**: Actions → release → Run workflow, with the part of the number that goes up or the number itself (a release candidate is `1.2.0-rc.1`), and notes. Alternative: a job of `ci` that waits for an approval after every push to the main branch; its dialog has a comment and no fields, and every push would wait | [on GitHub](../README.md#on-github) |
 
 ## AI assist (phase 7)
 

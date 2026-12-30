@@ -1500,22 +1500,27 @@ func (c *checker) nativeSteps(h *hands) []step {
 		}),
 		h.step("About brr of the application menu shows the logo, the title with the name set apart, the version and the time of the build in UTC; a click on Close puts it away", func(t *trial) {
 			about := "About " + core.ProgramName
-			if bar := menuBar(); !strings.Contains(bar, core.ProgramName+" > ["+about+" | - | ") {
+			if bar := menuBar(); !strings.Contains(bar, core.ProgramName+" > ["+about+" | ") {
 				t.fail("the application menu does not start with %q: %s", about, bar)
 			}
 			t.inBar(about)
+			// The logo's own width says only that it loaded: for a drawing, one web
+			// view gives the width its file states, 1024, and another the width it
+			// is shown at. Its address says that it is the artwork.
 			t.expect("the entry", `
 				const dialog = document.querySelector("dialog.about"), logo = dialog?.querySelector("img");
 				const text = dialog?.open ? dialog.innerText.replace(/\s+/g, " ").trim() : "nothing opened";
-				return [!!dialog?.open && logo.complete && logo.naturalWidth >= 1024 && logo.getBoundingClientRect().width >= 256
+				return [!!dialog?.open && logo.complete && logo.naturalWidth > 0 && logo.currentSrc.endsWith("/logo.svg") && logo.getBoundingClientRect().width >= 256
 					&& dialog.querySelector("h2").textContent === "`+gui.Tagline+`" && dialog.querySelector("h2 b.brr")?.textContent === "`+core.ProgramName+`"
 					&& /Version \S+ · built \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ( |$)/.test(text) && document.title === "`+gui.Tagline+`",
-					text + "; the logo is " + (logo ? logo.naturalWidth : 0) + " px wide; the page is titled " + JSON.stringify(document.title)];`)
+					text + "; the logo " + (logo?.complete && logo.naturalWidth > 0 ? "loaded" : "did not load") + " from " + JSON.stringify(logo?.currentSrc ?? "")
+						+ " and is shown " + (logo ? logo.getBoundingClientRect().width : 0) + " px wide; the page is titled " + JSON.stringify(document.title)];`)
 			t.note("it says: %s", t.read(`document.querySelector("dialog.about").innerText.replace(/\s+/g, " ").trim()`))
 			t.picture("about.png")
 			t.click(t.at(`document.querySelector("#about-close")`, 0.5), 0)
 			t.expect("a click on Close", `return [!document.querySelector("dialog.about").open, "it is still open"];`)
 		}),
+		h.updateStep(), // check_update.go
 		h.step("a { typed in a field lists the tokens at the cursor: letters narrow the list, Return writes the token, a colon lists the date formats or the ways to keep part of a name, a { in a fallback lists the tokens too, and Escape puts the list away", func(t *trial) {
 			const list = `document.querySelector("#token-list")`
 			const shown = `(` + list + `.hidden ? [] : [...` + list + `.querySelectorAll(".choice")].map((row) => row.firstChild.textContent))`

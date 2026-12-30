@@ -139,6 +139,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 	})
 	a.recipeRoutes(mux)
 	a.assistRoutes(mux)
+	a.updateRoutes(mux)
 	post(mux, "/api/glimpse", a, func(in struct {
 		Chain json.RawMessage `json:"chain"`
 	}) (any, int) {

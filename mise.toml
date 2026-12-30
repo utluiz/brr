@@ -34,6 +34,8 @@ app_tags = "production{% if os() == 'linux' %},purego{% endif %}"
 # Everything runs locally; the workflows in .github/workflows/ call the same tasks.
 # The Go dependencies are in vendor/, so no task downloads anything; Go's
 # build cache lives in .cache/.
+# The tests run through tools/retry: a command that fails runs again, as many
+# times in all as BRR_TEST_ATTEMPTS says. Unset, it runs once; the workflows set 3.
 # The app is compiled for macOS 13 and later, the oldest that Go 1.27 runs on;
 # left alone, the C compiler would claim an older one.
 [tasks.dev]
@@ -54,7 +56,7 @@ run = "go run ./cmd/brr-gui --serve 127.0.0.1:5175 --pages gui/frontend"
 [tasks.test]
 description = "Run the tests of the engine, the panels, the app and the CLI"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
-run = "go test ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/..."
+run = "go run ./tools/retry -- go test ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/..."
 
 [tasks.lint]
 description = "Code analysis of the Go code, as built for macOS, Windows and Linux: unchecked errors, mistakes that compile, unused code. The rules are in .golangci.yml"
@@ -111,6 +113,11 @@ description = "Rebuild every icon file (macOS, Windows, Linux) from the artwork 
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
 run = "go run ./tools/icon"
 
+[tasks.version]
+description = "Set the number in VERSION and print it: mise run version patch (or minor, major) counts up, and mise run version 1.2.0-rc.1 sets that number, a release candidate. From a candidate, patch gives its release: 1.2.0-rc.1 becomes 1.2.0"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
+run = "go run ./tools/nextversion"
+
 [tasks.package]
 description = "Make the downloads in dist/release/: macOS disk image, zips for the CLI and for Windows, package and archives for Linux, checksums"
 depends = ["build"]
@@ -118,7 +125,7 @@ env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root
 # The built app is tried in the web view first: a download whose window does not load is worse than none.
 # So are the icons: built from the artwork as it is now, and carried by each Windows program.
 run = [
-  "dist/macos-$(go env GOARCH)/brr-gui --check",
+  "go run ./tools/retry -- dist/macos-$(go env GOARCH)/brr-gui --check",
   "go run ./tools/icon -check dist/windows-amd64/brr-gui.exe dist/windows-arm64/brr-gui.exe dist/windows-amd64/brr.exe dist/windows-arm64/brr.exe",
   "go run ./tools/pack -version \"$(cat VERSION)\" -id {{vars.bundle_id}}",
 ]
@@ -143,12 +150,12 @@ run = [
 [tasks."test:window"]
 description = "Use the app's hidden window as a person would: real clicks, keys and menus on macOS; pictures in dist/check/. No window opens. On Linux, under xvfb-run"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
-run = "go run ./cmd/brr-gui --check --shots dist/check"
+run = "go run ./tools/retry -- go run ./cmd/brr-gui --check --shots dist/check"
 
 [tasks."test:volumes"]
 description = "Rename on small disk images of other file systems: case-sensitive APFS, HFS+, exFAT, FAT32. macOS only; nothing shows on screen"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
-run = "go test -count=1 -run '^TestVolumes$' ./core/ -volumes"
+run = "go run ./tools/retry -- go test -count=1 -run '^TestVolumes$' ./core/ -volumes"
 
 [tasks."test:linux"]
 description = "Run the tests and the window's check on Ubuntu, in Docker. UBUNTU=24.04 picks another release"

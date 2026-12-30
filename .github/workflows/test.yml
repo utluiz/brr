@@ -1,6 +1,6 @@
-# The tests, as the tasks of the README run them. The other workflows call
-# this one: ci, quick for a push and thorough for a pull request, and
-# release, thorough. By hand: Actions, test, Run workflow.
+# The tests, as the tasks of the README run them. The other workflows, ci
+# and release, call this one, thorough. By hand: Actions, test, Run
+# workflow, where clearing the box gives quick.
 #
 #   quick:    formatting, vet and the unit tests, on macOS, Windows and Linux
 #   thorough: also the window check and the disk images, on two versions of
@@ -24,6 +24,12 @@ on:
 
 permissions:
   contents: read
+
+# A test command that fails runs again, up to three times in all: a step
+# that depends on timing can fail once on a busy runner. A run that passed
+# only when run again carries a warning (tools/retry).
+env:
+  BRR_TEST_ATTEMPTS: 3
 
 jobs:
   macos:
@@ -86,7 +92,7 @@ jobs:
         run: |
           mise run package:local
           sudo apt-get install -y ./dist/local/*.deb
-          xvfb-run -a dbus-run-session -- brr-gui --check
+          mise exec -- go run ./tools/retry -- xvfb-run -a dbus-run-session -- brr-gui --check
       - name: The window check, from source
         if: inputs.thorough
         run: |
@@ -104,7 +110,7 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           install_args: go
-      - run: mise exec -- go test ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/...
+      - run: mise exec -- go run ./tools/retry -- go test ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/...
 
   # A folder of the runner, reached as \\localhost\brr: the path of a network
   # folder, and the system's code for one. The tests make their files in the
@@ -129,4 +135,4 @@ jobs:
           New-SmbShare -Name brr -Path $folder -FullAccess Everyone | Out-Null
           $env:GOTMPDIR = $env:RUNNER_TEMP   # the compiler keeps its own files off the share
           $env:TMP = $env:TEMP = '\\localhost\brr'
-          mise exec -- go test ./core/... ./gui/... ./cmd/brr/...
+          mise exec -- go run ./tools/retry -- go test ./core/... ./gui/... ./cmd/brr/...

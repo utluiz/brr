@@ -112,7 +112,7 @@ const assist = (() => {
       <div class="line">
         <span id="assist-replaces"></span>
         <span class="spacer"></span>
-        <button id="assist-close">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog and the AI dialog." })}</button>
+        <button id="assist-close">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog." })}</button>
         <button id="assist-discard" hidden>${t({ id: "assist.discard", defaultMessage: "Discard", description: "Button of the AI dialog, shown with proposed rules; drops them so that another request can be made." })}</button>
         <button id="assist-take" class="primary" hidden>${t({ id: "assist.take", defaultMessage: "Use These Rules", description: "Main button of the AI dialog once rules are proposed; makes them the rules of the window, in place of those set." })}</button>
       </div>`;

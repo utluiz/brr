@@ -29,6 +29,7 @@ on:
 permissions:
   contents: read
 
+# One release at a time: a second run waits for the first to end.
 concurrency:
   group: release
 

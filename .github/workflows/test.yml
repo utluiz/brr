@@ -1,5 +1,6 @@
 # The tests, as the tasks of the README run them. The other workflows call
-# this one; by hand: Actions, test, Run workflow.
+# this one: ci, quick for a push and thorough for a pull request, and
+# release, thorough. By hand: Actions, test, Run workflow.
 #
 #   quick:    formatting, vet and the unit tests, on macOS, Windows and Linux
 #   thorough: also the window check and the disk images, on two versions of

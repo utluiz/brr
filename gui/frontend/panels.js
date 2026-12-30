@@ -1136,7 +1136,7 @@ const panelsUI = (() => {
       const height = Math.min(full, up ? above : below);
       list.style.maxHeight = `${height}px`;
       list.style.top = `${up ? field.top - height - 2 : field.bottom + 2}px`;
-      list.style.left = `${Math.max(8, Math.min(field.left, innerWidth - list.offsetWidth - 8))}px`;
+      shell.keepInside(list, field.left);
       list.scrollTop = top;
     };
     const open = (field) => {

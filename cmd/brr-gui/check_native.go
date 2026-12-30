@@ -1609,8 +1609,15 @@ func (c *checker) nativeSteps(h *hands) []step {
 					&& `+shown+`.includes("{random.number}") && !`+shown+`.includes("{column}") // {column} has no value without a list file: see the step of Recipe below
 					&& box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && `+list+`.scrollWidth <= `+list+`.clientWidth + 1
 					&& (box.top >= field.bottom || box.bottom <= field.top),
-					`+seen+` + "; the list is at " + [box.left, box.top, box.right, box.bottom].map(Math.round) + " in " + innerWidth + " by " + innerHeight];`)
+					`+seen+` + "; the list is at " + [box.left, box.top, box.right, box.bottom].map(Math.round) + " in " + innerWidth + " by " + innerHeight +
+						", and holds " + `+list+`.scrollWidth + " in " + `+list+`.clientWidth];`)
 			t.picture("tokens.png")
+			// A list can be wider when it is drawn than when the page placed it: where the system draws scroll
+			// bars beside the text, one that scrolls gains a bar, and a web view may count it late. It stays in the window.
+			t.read(`(` + list + `.style.paddingRight = "60px", "")`)
+			t.expect("the list made wider after it was placed", `const box = `+list+`.getBoundingClientRect();
+				return [box.width > 300 && box.left >= 8 && box.right <= innerWidth - 7, "the list is at " + [box.left, box.right].map(Math.round) + " in a window " + innerWidth + " wide"];`)
+			t.read(`(` + list + `.style.paddingRight = "", "")`)
 			typed("cou")
 			t.expect("typing cou", `return [`+shown+`.join(" ") === "{counter} {count}" && `+list+`.querySelector(".choice.at")?.firstChild.textContent === "{counter}"
 				&& `+list+`.querySelector(".foot").textContent.includes("number of digits"), `+seen+` + "; under the list: " + `+list+`.querySelector(".foot").textContent];`)

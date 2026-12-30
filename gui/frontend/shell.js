@@ -29,6 +29,21 @@ const shell = (() => {
     return e;
   };
 
+  /**
+   * Puts a list that floats over the page at a place from the left, and
+   * keeps it inside the window, 8 pixels from an edge: it moves left by what
+   * would be out of sight. The script works that out from the list's width
+   * as it reads it now, and the web view once more as it draws the list. A
+   * list can be wider when it is drawn: where the system draws scroll bars
+   * beside the text, a list that scrolls gains one, and a web view may count
+   * it only after the script has read.
+   */
+  function keepInside(list, left) {
+    left = Math.max(8, Math.min(left, innerWidth - list.offsetWidth - 8));
+    list.style.left = `${left}px`;
+    list.style.transform = `translateX(max(${8 - left}px, min(0px, calc(100vw - ${left + 8}px - 100%))))`;
+  }
+
   /** Calls the engine. Resolves to the reply; a refusal carries .error or .problems. */
   async function api(path, body, more = {}) {
     const response = await fetch(`/api/${path}`, body === undefined ? {} : {
@@ -417,7 +432,7 @@ const shell = (() => {
   }
 
   return {
-    MAC, WIN, el, api, lang, t, plural, label, cased, localize, untranslated,
+    MAC, WIN, el, keepInside, api, lang, t, plural, label, cased, localize, untranslated,
     restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, branded, zoomKeys,
   };
 })();

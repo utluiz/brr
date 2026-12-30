@@ -16,7 +16,7 @@
 //       that run before the one the field is in
 
 const tokenHelp = (() => {
-  const { MAC, el, t } = shell;
+  const { MAC, el, keepInside, t } = shell;
   const NAME = /^[a-z0-9_.]*$/i;
   const HINT = t({ id: "tokens.field.hint", defaultMessage: "{ for tokens", description: "Hint in an empty text field that reads tokens, while the cursor is in it: typing { opens the list of tokens." }); // shown in an empty field while the cursor is in it
   // Words of a description that say nothing about a token. A catalogue gives its language's own.
@@ -225,7 +225,7 @@ const tokenHelp = (() => {
     box.style.maxHeight = `${height}px`;
     box.style.top = `${up ? r.top - height - 2 : r.bottom + 2}px`;
     const x = xOf(field, place.start < 0 ? place.from : place.start);
-    box.style.left = `${Math.max(8, Math.min(x - 9, innerWidth - box.offsetWidth - 8))}px`;
+    keepInside(box, x - 9);
   }
 
   function close() {

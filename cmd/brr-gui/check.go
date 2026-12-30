@@ -40,6 +40,10 @@ type step struct {
 	// disk, if set, is how the folder must look afterwards.
 	disk []string
 	wait time.Duration
+	// apart says that the check goes on when this step fails: it uses the
+	// window as it finds it, where a step that scripts the page builds on
+	// the script before it.
+	apart bool
 }
 
 type result struct {
@@ -144,6 +148,9 @@ const unnamed = () => [...document.querySelectorAll("input, select, textarea")]
 
 func runCheck(pages fs.FS) int {
 	fmt.Printf("brr %s: trying the pages in the system's web view. No window opens.\n", version)
+	if engine := webEngine(); engine != "" {
+		fmt.Println("      " + engine)
+	}
 	dir, err := os.MkdirTemp("", "brr-check-")
 	if err != nil {
 		fmt.Println("FAIL  cannot make a temporary folder:", err)
@@ -408,29 +415,42 @@ func runCheck(pages fs.FS) int {
 	// Run: on macOS, quitting the application ends the process by itself,
 	// with status 0 whatever the steps found.
 	go func() {
-		bad := false
-		for _, st := range steps {
+		// A failure says all it can, since it may happen on a machine that nobody sits at: what the
+		// web view asked for, how the page stands, a picture. And the check goes on after a step of
+		// real clicks and keys fails, up to three of them, so that one run says all that is wrong
+		// there and not only the first of it.
+		failed, tried := 0, 0
+		for n, st := range steps {
 			h.settle() // a step starts on a page that is done with the one before
 			ok, detail := c.run(s, st, folder)
+			tried++
 			if ok {
 				fmt.Printf("ok    %s%s\n", st.name, detail)
 				continue
 			}
-			fmt.Printf("FAIL  %s%s\n", st.name, detail)
+			said := []string{fmt.Sprintf("FAIL  %s%s", st.name, detail)}
+			if failed > 0 {
+				said = append(said, "      This step ran after another failed, which may be why.")
+			}
 			c.mu.Lock()
-			fmt.Println("      The web view asked for:")
+			said = append(said, "      The web view asked for:")
 			for _, line := range c.requests[max(0, len(c.requests)-25):] {
-				fmt.Println("        " + line)
+				said = append(said, "        "+line)
 			}
 			if len(c.requests) == 0 {
-				fmt.Println("        nothing")
+				said = append(said, "        nothing")
 			}
 			c.mu.Unlock()
-			bad = true
-			break // the later steps build on this one
+			h.evidence(n+1, said)
+			failed++
+			if !st.apart || failed == 3 {
+				break // the later steps build on this one, or enough is wrong
+			}
+			h.tidy()
 		}
 		os.RemoveAll(dir)
-		if bad {
+		if failed > 0 {
+			fmt.Printf("      %d of the %d steps tried failed; %d were not tried.\n", failed, tried, len(steps)-tried)
 			os.Exit(1)
 		}
 		fmt.Println("The window's pages work in this system's web view.")

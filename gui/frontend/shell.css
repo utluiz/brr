@@ -47,8 +47,11 @@
 .choices.token-list { max-width: calc(100vw - 16px); padding-bottom: 0; }
 .choices.token-list .choice { scroll-margin: 26px 0 50px; } /* clear of its group's title and of the words under the list */
 .choices .info { grid-column: 1 / -1; padding: 3px 8px; }
+/* It stays inside the list's padding, as the entries do. The WebKit of
+   macOS 15 and earlier adds a box that reaches into the padding of what
+   scrolls to its width, and the list then scrolls sideways. */
 .choices .foot {
-  grid-column: 1 / -1; position: sticky; bottom: 0; margin: 4px -4px 0; padding: 5px 12px 6px;
+  grid-column: 1 / -1; position: sticky; bottom: 0; margin: 4px 0 0; padding: 5px 8px 6px;
   background: var(--bg); border-top: 1px solid var(--line); font-size: 11px;
 }
 .choices .foot:empty { height: 4px; margin-top: 0; padding: 0; border: 0; } /* the list's own padding */

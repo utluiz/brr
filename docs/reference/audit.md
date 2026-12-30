@@ -104,7 +104,7 @@ Tests in [`gui/`](../../gui/).
 | The folder changes while a dialog is open | The list is read once, when the dialog closes | Window check |
 | The tree | A click opens a folder and only the arrow folds it. Hidden folders are listed while the Filters panel shows hidden items. A backslash is a character of a folder name. The folder shown is the one marked | `TestTheTreeShowsHiddenFoldersOnlyWhenAsked`, window check |
 | The token list | Also opens inside a fallback | Window check |
-| A list that opens over the page (tokens, date formats) | Stays inside the window, also where it is wider once drawn: a scroll bar that takes room of its own | Window check |
+| A list that opens over the page (tokens, date formats) | Stays inside the window, also where it is wider once drawn: a scroll bar that takes room of its own. Nothing in it reaches into its padding, which the WebKit of macOS 15 and earlier turns into a sideways scroll | Window check |
 | The pages on macOS 13 | Plain colours; nothing newer than its web view | `TestThePagesNeedNoNewerWebViewThanMacOS13` |
 | `--serve`, the development server | Answers only local names, and only a browser that opened the address itself: a cookie per run. `/api/menu` needs a folder that exists | `TestServeNeedsTheToken`, `TestMenuOfAFolderThatIsNotThere`, `TestTheDevelopmentServerAnswersOnlyToLocalNames` (`cmd/brr-gui/`) |
 | Rename, Reset, Clear and Import ask for no confirmation; sorting the list writes `order_by`; "Show changes only" also hides unselected rows | By design | |

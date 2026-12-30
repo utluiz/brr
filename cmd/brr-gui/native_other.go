@@ -20,3 +20,4 @@ func menuKeys() map[string]string                                    { return ni
 func chooseInMenuBar(string) bool                                    { return false }
 func windowState(*application.WebviewWindow) int                     { return 0 }
 func snapshot(*application.WebviewWindow, string)                    {}
+func webEngine() string                                              { return "" }

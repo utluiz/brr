@@ -144,6 +144,7 @@ func (h *hands) settle() {
 			return
 		}
 	}
+	fmt.Printf("      (the page was still asking for things after %s; the check went on)\n", patience)
 }
 
 func (h *hands) mouse(kind int, at point, flags uint, clicks int) {
@@ -373,7 +374,7 @@ func (t *trial) fail(format string, args ...any) {
 // step makes a step of the check out of what a person would do.
 func (h *hands) step(name string, do func(t *trial)) step {
 	t := &trial{hands: h}
-	return step{name: name, wait: time.Nanosecond, // do waits by itself
+	return step{name: name, apart: true, wait: time.Nanosecond, // do waits by itself
 		do: func() {
 			defer func() {
 				if r := recover(); r != nil && r != (stopped{}) {
@@ -554,6 +555,89 @@ func (t *trial) disk(what string, want []string) {
 			t.fail("%s: the folder holds %s", what, listing(t.folder))
 		}
 	}
+}
+
+// pageState is a script that says how the page stands, a fact a line: the
+// window, where the keyboard is, and each thing that floats over the page
+// with its place, what it holds and what reaches out of it.
+const pageState = `
+	const place = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round).join(","); };
+	const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + [...e.classList].map((c) => "." + c).join("") + (e.dataset.field ? " (" + e.dataset.field + ")" : "");
+	const probe = document.body.appendChild(document.createElement("div"));
+	probe.style.cssText = "position: fixed; top: -200px; width: 100px; height: 100px; overflow: scroll";
+	const bar = probe.offsetWidth - probe.clientWidth;
+	probe.remove();
+	const says = [location.pathname + " in a window " + innerWidth + " by " + innerHeight + ", " + devicePixelRatio + " pixels a point; a scroll bar takes " + bar + " px"];
+	const focus = document.activeElement;
+	says.push("the keyboard is in " + (!focus || focus === document.body ? "nothing" : name(focus) + ("value" in focus ? ", which holds " + JSON.stringify(String(focus.value).slice(0, 80)) : "")));
+	const over = [...document.querySelectorAll("body *")].filter((e) => e.getClientRects().length && (getComputedStyle(e).position === "fixed" || e.matches("dialog[open]")));
+	for (const e of over) {
+		const b = e.getBoundingClientRect(), style = getComputedStyle(e);
+		let line = "over the page: " + name(e) + " at " + place(e) + ", holding " + e.scrollWidth + " by " + e.scrollHeight + " in " + e.clientWidth + " by " + e.clientHeight;
+		if (b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) line += "; it reaches out of the window";
+		if (e.scrollWidth > e.clientWidth + 1) {
+			const edge = b.left + e.clientLeft + e.clientWidth - parseFloat(style.paddingRight);
+			const out = [...e.querySelectorAll("*")].map((c) => [name(c), Math.round((c.getBoundingClientRect().right - edge) * 10) / 10])
+				.filter((c) => c[1] > 0.5).sort((x, y) => y[1] - x[1]).slice(0, 3);
+			line += "; it scrolls sideways" + (out.length ? ": " + out.map((c) => c[0] + " reaches " + c[1] + " px into its padding of " + style.paddingRight).join(", ") : "");
+		}
+		says.push(line);
+	}
+	if (!over.length) says.push("nothing floats over the page");
+	const page = document.scrollingElement;
+	if (page.scrollWidth > page.clientWidth + 1 || page.scrollHeight > page.clientHeight + 1)
+		says.push("the page scrolls: it holds " + page.scrollWidth + " by " + page.scrollHeight + " in " + page.clientWidth + " by " + page.clientHeight);
+	says.push("the footer says: " + (document.querySelector("footer")?.textContent.replace(/\s+/g, " ").trim().slice(0, 240) ?? "no footer"));
+	return [true, says.join("\n")];`
+
+// evidence prints what a failed step said and how it left the page, and
+// keeps it where --shots says: the words in a file, and a picture of the
+// window as it stands. n is the step's number.
+func (h *hands) evidence(n int, said []string) {
+	_, state := h.lookFor(pageState, 3*time.Second)
+	said = append(said, "      The page, as the step left it:")
+	for _, line := range strings.Split(state, "\n") {
+		said = append(said, "        "+line)
+	}
+	fmt.Println(strings.Join(said, "\n"))
+	if *shots == "" {
+		return
+	}
+	dir, err := filepath.Abs(*shots)
+	if err == nil {
+		err = os.MkdirAll(dir, 0o755)
+	}
+	if err != nil {
+		return
+	}
+	name := fmt.Sprintf("failed-step-%02d", n)
+	kept := []string{name + ".txt"}
+	if engine := webEngine(); engine != "" {
+		said = append([]string{engine}, said...)
+	}
+	_ = os.WriteFile(filepath.Join(dir, name+".txt"), []byte(strings.Join(said, "\n")+"\n"), 0o644)
+	if nativeInput {
+		file := filepath.Join(dir, name+".png")
+		_ = os.Remove(file)
+		_ = os.Remove(file + ".err")
+		snapshot(h.s.window, file)
+		for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+			if _, err := os.Stat(file); err == nil {
+				kept = append(kept, name+".png")
+				break
+			}
+		}
+	}
+	fmt.Printf("      Kept in %s: %s\n", *shots, strings.Join(kept, ", "))
+}
+
+// tidy does what a step does as it ends, for one that failed halfway: what
+// is open is put away and the rules are reset, so that the step after it
+// meets the window it expects.
+func (h *hands) tidy() {
+	h.press(keyEscape, 0)
+	h.settle()
+	chooseInMenuBar("Reset All Rules")
 }
 
 // picture saves what the hidden window shows, for a person or an agent to

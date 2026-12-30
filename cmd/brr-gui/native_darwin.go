@@ -19,6 +19,14 @@ static WKWebView *webViewOf(void *window) {
 	return [(__bridge NSWindow *)window valueForKey:@"webView"];
 }
 
+// engine names the web view's engine and the system. The caller frees it.
+static char *engine(void) {
+	NSBundle *kit = [NSBundle bundleForClass:[WKWebView class]];
+	NSString *said = [NSString stringWithFormat:@"WebKit %@ of %@, macOS %@", [kit objectForInfoDictionaryKey:@"CFBundleVersion"],
+		kit.bundlePath, [NSProcessInfo processInfo].operatingSystemVersionString];
+	return strdup(said.UTF8String);
+}
+
 // ---- menus that are built and used, but never drawn ----
 
 static NSMutableArray<NSString *> *seenMenus;
@@ -316,6 +324,14 @@ func windowState(w *application.WebviewWindow) int {
 	var bits C.int
 	application.InvokeSync(func() { bits = C.state(w.NativeWindow()) })
 	return int(bits)
+}
+
+// webEngine names the web view's engine and the system it runs on: what a
+// step that fails on one machine only is read against.
+func webEngine() string {
+	said := C.engine()
+	defer C.free(unsafe.Pointer(said))
+	return C.GoString(said)
 }
 
 // snapshot asks for a picture of the web view. The file, or file.err with

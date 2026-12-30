@@ -127,6 +127,7 @@ The workflows in [`.github/workflows/`](.github/workflows/) call the same tasks.
 | By hand: Actions → **release** → Run workflow | Every test, then the number in `VERSION` goes up (patch, minor or major, as chosen) or is set to the number typed, `package`, a commit and tag `v1.2.3`, and a GitHub release with the downloads |
 
 - **A test command that fails runs again on GitHub,** up to three times in all, and a run that passed only then carries a warning: [`tools/retry`](tools/retry/main.go). On a developer's machine it runs once; `BRR_TEST_ATTEMPTS=3 mise run test` does the same there.
+- **A window check that fails leaves its evidence:** Actions → the run → Artifacts → `window-check-<system>` holds the pictures of the steps and, for a step that failed, a picture of the window and the state of the page ([dev loop](docs/reference/tooling.md#dev-loop)).
 - **A release publishes nothing if a step fails.** It runs on the main branch only; the "keep" option releases the number in `VERSION` unchanged.
 - **Release candidates:** a number typed in the form's version field takes the place of the choice, and one such as `1.2.0-rc.1` is a candidate, which GitHub shows as a pre-release. From a candidate, "patch" gives its release, `1.2.0`.
 - **Release notes:** the text of the form's notes field, then the commits made on the main branch since the last release, then GitHub's list of merged pull requests and contributors. For a release, the last release is the one before its candidates.

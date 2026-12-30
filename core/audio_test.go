@@ -350,12 +350,14 @@ func TestAudioTokenOptions(t *testing.T) {
 	for _, token := range Tokens() {
 		if strings.HasPrefix(token.Name, "audio.") {
 			listed++
-			if token.Help == "" || token.Option == "" || token.reads != "audio" {
+			// What a song says in its tags, and how it plays.
+			if token.Help == "" || len(token.reads) != 1 || token.reads[0] != "audio" && token.reads[0] != "sound" ||
+				token.Option == "" && token.Name != "audio.bitrate" {
 				t.Errorf("%+v", token)
 			}
 		}
 	}
-	if listed != 9 || Tokens()[0].Name != "name" {
+	if listed != 12 || Tokens()[0].Name != "name" {
 		t.Errorf("%d audio tokens; the list starts with %s", listed, Tokens()[0].Name)
 	}
 }
@@ -491,7 +493,7 @@ func TestFLACTags(t *testing.T) {
 func TestAudioTokensInEveryFormat(t *testing.T) {
 	dir := t.TempDir()
 	for from, to := range map[string]string{"ffmpeg-aac.m4a": "a.m4a", "ffmpeg-faststart.m4a": "b.M4B", "ffmpeg.flac": "c.flac", "lame-utf16.mp3": "d.MP3",
-		"ffmpeg-cover.flac": "e.ogg"} {
+		"ffmpeg-cover.flac": "e.ape"} {
 		data, err := os.ReadFile(filepath.Join("testdata", "audio", from))
 		if err != nil {
 			t.Fatal(err)
@@ -506,8 +508,8 @@ func TestAudioTokensInEveryFormat(t *testing.T) {
 	for _, item := range plan.Items {
 		got = append(got, item.To)
 	}
-	// A kind of file that is not read, here .ogg, has no tags.
-	want := "03 AC_DC - Für Elise _ Live.m4a | 07 YOASOBI - 夜に駆ける.M4B | 03 AC_DC - Für Elise _ Live.flac | 02 Beyoncé - Déjà Vu.MP3 |  Unknown - Untitled.ogg"
+	// A kind of file that is not read, here .ape, has no tags.
+	want := "03 AC_DC - Für Elise _ Live.m4a | 07 YOASOBI - 夜に駆ける.M4B | 03 AC_DC - Für Elise _ Live.flac | 02 Beyoncé - Déjà Vu.MP3 |  Unknown - Untitled.ape"
 	if strings.Join(got, " | ") != want {
 		t.Errorf("\n got %s\nwant %s", strings.Join(got, " | "), want)
 	}

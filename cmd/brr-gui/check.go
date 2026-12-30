@@ -57,6 +57,7 @@ type checker struct {
 	requests []string // what the web view asked for, shown when a step fails
 	begun    int      // how many requests the web view made so far
 	flying   int      // how many of them are not answered yet
+	gate     *held    // the answer a step keeps back
 	results  chan result
 	menus    chan gui.MenuRequest // the context menus the page asked for
 	helpers  string               // what every step's script can use
@@ -85,6 +86,10 @@ func (c *checker) wrap(next http.Handler) http.Handler {
 			c.flying++
 			c.mu.Unlock()
 		}
+		if gate := c.gated(r.URL.Path); gate != nil {
+			close(gate.sent)
+			<-gate.release
+		}
 		seen := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		defer func() {
 			c.mu.Lock()
@@ -96,6 +101,36 @@ func (c *checker) wrap(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(seen, r)
 	})
+}
+
+// held is an answer that a step keeps back: see hold.
+type held struct {
+	path          string
+	sent, release chan struct{}
+}
+
+// hold keeps back the answer to the next request for a path, as a folder
+// that is slow to read does, so that a step can use the window while the
+// answer is on its way. sent closes when the request is there, and release
+// lets its answer through.
+func (c *checker) hold(path string) (sent <-chan struct{}, release func()) {
+	gate := &held{path: path, sent: make(chan struct{}), release: make(chan struct{})}
+	c.mu.Lock()
+	c.gate = gate
+	c.mu.Unlock()
+	return gate.sent, sync.OnceFunc(func() { close(gate.release) })
+}
+
+// gated returns what keeps the answer to this request back, once.
+func (c *checker) gated(path string) *held {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	gate := c.gate
+	if gate == nil || gate.path != path {
+		return nil
+	}
+	c.gate = nil
+	return gate
 }
 
 // traffic is how many requests the web view made so far, and how many of
@@ -406,6 +441,7 @@ func runCheck(pages fs.FS) int {
 
 	h := &hands{c: c, s: s, folder: folder, did: make(chan string, 16)}
 	steps = append(steps, h.watchStep())       // the folder changes on disk: check_watch.go
+	steps = append(steps, h.contentsStep())    // a photo's date and camera in its name: check_contents.go
 	steps = append(steps, c.nativeSteps(h)...) // real clicks, keys and menus: check_native.go
 	if runtime.GOOS == "linux" {
 		steps = append(steps, linuxSteps(s)...) // what GTK is told: check_gtk.go

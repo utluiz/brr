@@ -16,7 +16,7 @@ import (
 var flacFields = map[string]tagField{
 	"TITLE": tagTitle, "ARTIST": tagArtist, "ALBUM": tagAlbum, "ALBUMARTIST": tagAlbumArtist, "ALBUM ARTIST": tagAlbumArtist,
 	"ALBUM_ARTIST": tagAlbumArtist, "COMPOSER": tagComposer, "GENRE": tagGenre, "DATE": tagYear, "YEAR": tagYear,
-	"TRACKNUMBER": tagTrack, "DISCNUMBER": tagDisc,
+	"TRACKNUMBER": tagTrack, "DISCNUMBER": tagDisc, "BPM": tagBPM, "TEMPO": tagBPM,
 }
 
 // readFLACTags reads the tags of a FLAC file that starts at from. A block

@@ -1,0 +1,88 @@
+%PDF-1.1 
+%‚„œ”
+1 0 obj
+<< 
+/Type /Catalog 
+/Pages 3 0 R 
+>>
+endobj
+2 0 obj
+<< 
+/CreationDate (D:20190517140305)
+/ModDate (D:20190517140305)
+/Producer (libtiff / tiff2pdf - 20260627)
+/Author (Ada Lovelace)
+/Title (Am\303\251lie)
+>> 
+endobj
+3 0 obj
+<< 
+/Type /Pages 
+/Kids [ 4 0 R ] 
+/Count 1 
+>> 
+endobj
+4 0 obj
+<<
+/Type /Page 
+/Parent 3 0 R 
+/MediaBox [0.0000 0.0000 0.2400 0.2400] 
+/Contents 5 0 R 
+/Resources << 
+/XObject <<
+/Im1 7 0 R >>
+/ProcSet [ /ImageB ]
+>>
+>>
+endobj
+5 0 obj
+<< 
+/Length 6 0 R 
+ >>
+stream
+q  0.2400 0.0000 0.0000 0.2400 0.0000 0.0000 cm /Im1 Do Q
+
+endstream
+endobj
+6 0 obj
+58
+endobj
+7 0 obj
+<< 
+/Length 8 0 R 
+/Type /XObject 
+/Subtype /Image 
+/Name /Im1
+/Width 1
+/Height 1
+/BitsPerComponent 8
+/ColorSpace /DeviceGray 
+ >>
+stream
+Ä
+endstream
+endobj
+8 0 obj
+1
+endobj
+xref
+0 9 
+0000000000 65535 f 
+0000000016 00000 n 
+0000000068 00000 n 
+0000000240 00000 n 
+0000000304 00000 n 
+0000000476 00000 n 
+0000000590 00000 n 
+0000000608 00000 n 
+0000000773 00000 n 
+trailer
+<<
+/Size 9
+/Root 1 0 R 
+/Info 2 0 R 
+/ID[<000041A710D63AF160B7ACD93AB50C2A><000041A710D63AF160B7ACD93AB50C2A>]
+>>
+startxref
+790
+%%EOF

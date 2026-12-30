@@ -14,7 +14,7 @@ import (
 // mp4Fields names the items that are read. © is the byte 0xA9.
 var mp4Fields = map[string]tagField{
 	"\xa9nam": tagTitle, "\xa9ART": tagArtist, "\xa9alb": tagAlbum, "aART": tagAlbumArtist, "\xa9wrt": tagComposer,
-	"\xa9gen": tagGenre, "gnre": tagGenre, "\xa9day": tagYear, "trkn": tagTrack, "disk": tagDisc,
+	"\xa9gen": tagGenre, "gnre": tagGenre, "\xa9day": tagYear, "trkn": tagTrack, "disk": tagDisc, "tmpo": tagBPM,
 }
 
 // mp4Boxes visits the boxes between from and to, until visit says to
@@ -113,6 +113,10 @@ func readMP4Tags(file *pieces) AudioTags {
 		case "disk":
 			if tags.Disc == 0 {
 				tags.Disc, tags.Discs = number(2), number(4)
+			}
+		case "tmpo": // the beats a minute, as a number of two bytes
+			if tags.BPM == 0 {
+				tags.BPM = number(0)
 			}
 		default:
 			text := string(value)

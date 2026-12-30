@@ -39,8 +39,10 @@ type pieces struct {
 }
 
 // at returns n bytes from off, or nil when the file does not have them.
+// A damaged file may give any place, also one so far off that adding to it
+// would wrap around.
 func (p *pieces) at(off int64, n int) []byte {
-	if off < 0 || n < 0 || off+int64(n) > p.size {
+	if off < 0 || n < 0 || int64(n) > p.size-off {
 		return nil
 	}
 	if off < p.off || off+int64(n) > p.off+int64(len(p.buf)) {
@@ -85,6 +87,7 @@ const (
 	tagDisc
 	tagYear
 	tagReleased
+	tagBPM
 )
 
 // id3Fields names the frames that are read: four letters in versions 2.3
@@ -100,6 +103,7 @@ var id3Fields = map[string]tagField{
 	"TPOS": tagDisc, "TPA": tagDisc,
 	"TDRC": tagYear, "TYER": tagYear, "TYE": tagYear,
 	"TDRL": tagReleased,
+	"TBPM": tagBPM, "TBP": tagBPM,
 }
 
 // readID3v2 reads the tag at the start of the file, if there is one.
@@ -400,6 +404,12 @@ func (t *AudioTags) set(field tagField, values []string) {
 	case tagYear:
 		for _, value := range values {
 			fill(&t.Year, yearOf(value))
+		}
+	case tagBPM:
+		for _, value := range values {
+			if t.BPM == 0 {
+				t.BPM = soundBeats(value)
+			}
 		}
 	}
 }

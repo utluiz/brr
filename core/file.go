@@ -21,8 +21,9 @@ type FileEntry struct {
 	// Created and Accessed are zero where the system does not record them.
 	Created  time.Time
 	Accessed time.Time
-	// Audio holds the tags of a music file, once Chain.Prepare read them.
-	Audio *AudioTags
+	// Contents holds what was read from inside the file, once Chain.Prepare
+	// read it: the tags of a song, the date of a photo.
+	Contents
 }
 
 // Path is the item's full path.

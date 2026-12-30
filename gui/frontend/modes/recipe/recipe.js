@@ -399,6 +399,7 @@ const recipe = (() => {
     "source.created": t({ id: "recipe.option.source.created", defaultMessage: "created", description: "Option completing “Add the date …” in the Add a date step: the date the file was created." }),
     "source.accessed": t({ id: "recipe.option.source.accessed", defaultMessage: "last opened", description: "Option completing “Add the date …” in the Add a date step: the date the file was last opened." }),
     "source.now": t({ id: "recipe.option.source.now", defaultMessage: "of today", description: "Option completing “Add the date …” in the Add a date step: today's date." }),
+    "source.taken": t({ id: "recipe.option.source.taken", defaultMessage: "the photo or video was taken", description: "Option completing “Add the date …” in the Add a date step: the date a photo or a video was taken, read from inside the file." }),
     "to.lower": t({ id: "recipe.option.to.lower", defaultMessage: "lower case", description: "Option of the Case step's list, written in small letters as an example of itself: the name is written in lower case." }),
     "to.upper": t({ id: "recipe.option.to.upper", defaultMessage: "UPPER CASE", description: "Option of the Case step's list, written in capitals as an example of itself: the name is written in capital letters." }),
     "to.title": t({ id: "recipe.option.to.title", defaultMessage: "Title Case", description: "Option of the Case rule, written as an example of itself: every word starts with a capital." }),

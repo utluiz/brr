@@ -55,11 +55,11 @@ How to run each task: [README](../README.md).
 | A | The 9 required, with more options (occurrence, whole words, anchors) and tokens in their text fields | — | Phase 1 |
 | B | 17 text-only: case, strip, clean, crop, move, swap, rearrange, truncate, pad, renumber, replace list, extension, sanitise, accents, Unicode form, URL decode, reformat date | — | Phase 5; can start after phase 1 |
 | C | 7 using file context: numbering, random, add date, add folder name, template, names from a list, old → new pairs | Scan (phase 2) | Phase 5 |
-| D | File contents: hashes, photo dates, audio tags, type detection | A reader per format | Phase 6. **MP3, M4A and FLAC tags are built** |
+| D | File contents: hashes, type detection, and what photos, songs, videos, documents and fonts say about themselves | A reader per format | Phase 6. **The readers of photos, songs, videos, documents and fonts are built** |
 
 Tokens (`{date}`, `{counter}`) work in every text field. The syntax and `{name}`, `{ext}`, `{counter}` ship in phase 1; the other tokens arrive with their sets.
 
-**Left out as too large:** scripting, online lookups, wide metadata, and anything that is not a rename. [Why](reference/actions.md#left-out)
+**Left out as too large:** scripting, online lookups, email and program metadata, and anything that is not a rename. [Why](reference/actions.md#left-out)
 
 ## Framework
 

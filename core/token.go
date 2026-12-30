@@ -30,8 +30,9 @@ type TokenInfo struct {
 	After string
 
 	// reads names what the token needs from inside the file, such as
-	// "audio" for its tags. Chain.Prepare reads it before a preview.
-	reads string
+	// "audio" for a song's tags: one or more of contentKinds. Chain.Prepare
+	// reads it before a preview.
+	reads []string
 	check func(option string) error
 	eval  func(ctx *FileCtx, option string) (string, error)
 }
@@ -584,9 +585,9 @@ func checkDateFormat(option string) error {
 // date format; without one the date is written as YYYY-MM-DD.
 func dateToken(source string) func(ctx *FileCtx, option string) (string, error) {
 	return func(ctx *FileCtx, option string) (string, error) {
-		t, err := ctx.date(source)
-		if err != nil {
-			return "", nil //nolint:nilerr // an empty value, so that {created|unknown} works
+		t, err := ctx.when(source)
+		if err != nil || t.IsZero() {
+			return "", err // no date is an empty value, so that {created|unknown} works
 		}
 		if option == "" {
 			option = "YYYY-MM-DD"
@@ -640,6 +641,9 @@ func init() {
 	RegisterToken(date("created", "The date the file was created"), checkDateFormat, dateToken("created"))
 	RegisterToken(date("accessed", "The date the file was last opened"), checkDateFormat, dateToken("accessed"))
 	RegisterToken(date("now", "The current date"), checkDateFormat, dateToken("now"))
+	taken := date("taken", "The date a photo or a video was taken, from inside the file")
+	taken.reads = takenReads
+	RegisterToken(taken, checkDateFormat, dateToken("taken"))
 	RegisterToken(TokenInfo{Name: "parent", Group: groupFile, Help: "The name of the folder the file is in", Option: "number of folders up, such as 2"},
 		checkNumber(Message{"reason.token.count.folders", "the number of folders up must be between 1 and 20", "Why the option of the token for a folder's name, such as {parent:2}, cannot be used: it says how many folders above the file."}),
 		func(ctx *FileCtx, option string) (string, error) {
@@ -682,4 +686,5 @@ func init() {
 			return ctx.row[n-1], nil
 		})
 	registerAudioTokens()
+	registerContentTokens()
 }

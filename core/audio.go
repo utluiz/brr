@@ -1,13 +1,10 @@
 package core
 
 import (
-	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"unicode"
 )
 
@@ -18,22 +15,26 @@ type AudioTags struct {
 	Year                                               string // four digits
 	Track, Tracks                                      int    // the song's number on the album, and how many the album has
 	Disc, Discs                                        int
+	BPM                                                int // beats a minute
 
 	err error // why the file could not be read
 }
 
 func (t *AudioTags) empty() bool {
 	return t.Title == "" && t.Artist == "" && t.Album == "" && t.AlbumArtist == "" && t.Composer == "" &&
-		t.Genre == "" && t.Year == "" && t.Track == 0 && t.Disc == 0
+		t.Genre == "" && t.Year == "" && t.Track == 0 && t.Disc == 0 && t.BPM == 0
 }
 
 // hasAudioTags reports whether a file of this name is one whose tags can
-// be read: MP3, M4A or FLAC. Each format needs a reader of its own. An
-// M4A goes by other names too: M4B for an audiobook, M4R for a ringtone,
-// M4P for a song sold with a lock on it, and MP4, the format's own name.
+// be read: MP3, M4A, FLAC, Ogg, WAV, AIFF or WMA. Each format needs a
+// reader of its own. An M4A goes by other names too: M4B for an
+// audiobook, M4R for a ringtone, M4P for a song sold with a lock on it,
+// and MP4, the format's own name. An Ogg file is named OGG or OGA, or
+// OPUS after the way its sound is written, and an AIFF file AIF, AIFF or
+// AIFC.
 func hasAudioTags(name string) bool {
 	switch strings.ToLower(filepath.Ext(name)) {
-	case ".mp3", ".flac", ".m4a", ".m4b", ".m4r", ".m4p", ".mp4":
+	case ".mp3", ".flac", ".m4a", ".m4b", ".m4r", ".m4p", ".mp4", ".ogg", ".oga", ".opus", ".wav", ".aif", ".aiff", ".aifc", ".wma":
 		return true
 	}
 	return false
@@ -42,19 +43,8 @@ func hasAudioTags(name string) bool {
 // readAudioTags reads the tags of a music file. A file without tags gives
 // empty tags; the tags of a file that cannot be read carry the reason.
 func readAudioTags(path string) *AudioTags {
-	info, err := os.Stat(path)
-	if err != nil {
-		return &AudioTags{err: err}
-	}
-	if !info.Mode().IsRegular() {
-		return &AudioTags{} // a pipe would never open, and a folder or a device has no tags
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return &AudioTags{err: err}
-	}
-	defer f.Close()
-	file := &pieces{src: f, size: info.Size()}
+	file, done := openPieces(path)
+	defer done()
 	tags := readTags(file, strings.EqualFold(filepath.Ext(path), ".flac"))
 	tags.err = file.err
 	return &tags
@@ -73,6 +63,14 @@ func readTags(file *pieces, flac bool) AudioTags {
 		return readMP4Tags(file)
 	case string(head[:4]) == "fLaC":
 		return readFLACTags(file, 0)
+	case string(head[:4]) == "OggS":
+		return oggTags(file)
+	case wavStarts(head):
+		return wavTags(file)
+	case aiffStarts(head):
+		return aiffTags(file)
+	case string(head) == asfHeader[:len(head)]:
+		return asfTags(file)
 	case flac && string(head[:3]) == "ID3":
 		if size, ok := synchsafe(head[6:10]); ok {
 			if head[3] == 4 && head[5]&0x10 != 0 {
@@ -84,80 +82,6 @@ func readTags(file *pieces, flac bool) AudioTags {
 		}
 	}
 	return readMP3Tags(file)
-}
-
-// Prepare reads from the files what the chain's tokens ask for and
-// Preview, which reads nothing, cannot get: today, the tags of music
-// files. A chain without such a token makes it do nothing.
-//
-// Only the selected files are read, each one once, a few at a time. A
-// file that cannot be read is not a problem here: it is one of that file,
-// in the preview. ctx stops it, on a slow network folder.
-func (c *Chain) Prepare(ctx context.Context, in *Input) {
-	if !c.reads["audio"] {
-		return
-	}
-	var todo []int
-	for i := range in.Files {
-		entry := &in.Files[i]
-		if entry.Audio == nil && !entry.IsDir && hasAudioTags(entry.Name) && (in.Selected == nil || in.Selected[i]) {
-			todo = append(todo, i)
-		}
-	}
-	next := make(chan int)
-	var readers sync.WaitGroup
-	for range min(8, len(todo)) {
-		readers.Go(func() {
-			for i := range next {
-				if ctx.Err() == nil {
-					in.Files[i].Audio = readAudioTags(in.Files[i].Path())
-				}
-			}
-		})
-	}
-	for _, i := range todo {
-		next <- i
-	}
-	close(next)
-	readers.Wait()
-}
-
-// tokenReads lists what the tokens of a protocol's steps read from the
-// files themselves: see TokenInfo.reads.
-func tokenReads(p *Protocol) map[string]bool {
-	reads := map[string]bool{}
-	note := func(text string) {
-		if !strings.Contains(text, "{") {
-			return
-		}
-		t, _ := parseTemplate("", text, false)
-		for _, part := range t.parts {
-			if part.kind == partToken && part.token.reads != "" {
-				reads[part.token.reads] = true
-			}
-		}
-	}
-	for _, step := range p.Actions {
-		if !step.Enabled || step.Action == nil {
-			continue
-		}
-		info, ok := Lookup(step.Action.Type())
-		if !ok {
-			continue
-		}
-		for i := range info.Fields {
-			switch f := &info.Fields[i]; f.Kind {
-			case KindString:
-				note(f.Get(step.Action))
-			case KindPairs:
-				for _, pair := range f.Pairs(step.Action) {
-					note(pair.From)
-					note(pair.To)
-				}
-			}
-		}
-	}
-	return reads
 }
 
 // audio returns the tags of the file. A file of another kind has none.
@@ -215,7 +139,7 @@ func bareEnds(text string) string {
 // registerAudioTokens adds the tokens that read a music file's tags.
 func registerAudioTokens() {
 	text := func(name, help string, get func(*AudioTags) string) {
-		RegisterToken(TokenInfo{Name: "audio." + name, Group: groupSong, Help: help, Option: sliceOption, Examples: sliceExamples, reads: "audio"},
+		RegisterToken(TokenInfo{Name: "audio." + name, Group: groupSong, Help: help, Option: sliceOption, Examples: sliceExamples, reads: []string{"audio"}},
 			checkTextSlice,
 			func(ctx *FileCtx, option string) (string, error) {
 				tags, err := ctx.audio()
@@ -229,7 +153,7 @@ func registerAudioTokens() {
 			})
 	}
 	number := func(name, help string, get func(*AudioTags) int) {
-		RegisterToken(TokenInfo{Name: "audio." + name, Group: groupSong, Help: help, Option: "number of digits, such as 2", reads: "audio"},
+		RegisterToken(TokenInfo{Name: "audio." + name, Group: groupSong, Help: help, Option: "number of digits, such as 2", reads: []string{"audio"}},
 			checkDigits,
 			func(ctx *FileCtx, option string) (string, error) {
 				tags, err := ctx.audio()
@@ -240,7 +164,7 @@ func registerAudioTokens() {
 				return fmt.Sprintf("%0*d", width, get(tags)), nil
 			})
 	}
-	text("title", "The title of a song, from the tags of an MP3, M4A or FLAC file", func(t *AudioTags) string { return t.Title })
+	text("title", "The title of a song, from the tags of an MP3, M4A, FLAC, Ogg, WAV, AIFF or WMA file", func(t *AudioTags) string { return t.Title })
 	text("artist", "The artist of a song, from its tags", func(t *AudioTags) string { return t.Artist })
 	text("album", "The album a song is on, from its tags", func(t *AudioTags) string { return t.Album })
 	text("album_artist", "The artist of the whole album, from a song's tags", func(t *AudioTags) string { return t.AlbumArtist })

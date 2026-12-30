@@ -111,7 +111,7 @@ func TestTagValuesFitAName(t *testing.T) {
 	// From the tag to the name, under the rules of Windows.
 	tags := read(tag(4, 0, frame(4, "TIT2", 0, utf8Text("\u200f.What's Going On?: \"Live\" <1/2>*")), frame(4, "TPE1", 0, utf8Text("\u200bAC\\DC.")),
 		frame(4, "TALB", 0, utf8Text("...")), frame(4, "TCON", 0, utf8Text("Hello. World"))))
-	in := Input{Files: []FileEntry{{Dir: "/d", Name: "a.mp3", Audio: &tags}}, Rules: NameRules{Windows: true}}
+	in := Input{Files: []FileEntry{{Dir: "/d", Name: "a.mp3", Contents: Contents{Audio: &tags}}}, Rules: NameRules{Windows: true}}
 	for text, want := range map[string]string{
 		"{audio.title}": "What's Going On__ _Live_ _1_2__.mp3",
 		// A value of nothing but dots is no value.

@@ -19,7 +19,7 @@ ai/claude/         Claude, through Anthropic's Go client
 
 1. **The chain is the single source of truth.** GUI state, CLI flags and config files are three notations for the same data model: see [Interoperability](#interoperability).
 2. **Preview is pure.** Computing and validating new names does no I/O, so the GUI can run it on every keystroke.
-3. **I/O only at the edges:** `Scan` reads the disk; `Prepare` reads what tokens need from inside the selected files (song tags); `Apply` writes the disk, through a journal.
+3. **I/O only at the edges:** `Scan` reads the disk; `Prepare` reads what tokens need from inside the selected files (song tags, photo data, document titles); `Apply` writes the disk, through a journal.
 4. **A new action is one file plus one registration line.** Decoding, schema and CLI flags are driven by that registry.
 5. **The engine is the only validator.** It returns every problem at once, each tied to the element of the model that caused it: see [Validation and errors](#validation-and-errors).
 
@@ -158,7 +158,7 @@ func Schema() []byte                                  // JSON Schema of the prot
 | Stage | Input → output | Pure |
 |---|---|---|
 | scan | folders, filters → file snapshot | no |
-| prepare | selected files → their tags, only when a token asks | no |
+| prepare | selected files → what they hold inside (tags, photo data), only when a token asks | no |
 | transform | name + chain → new name | yes |
 | validate | snapshot + new names → issues per file | yes |
 | order | valid changes → ordered steps, with temporary names for swaps | yes |

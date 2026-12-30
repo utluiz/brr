@@ -20,7 +20,7 @@
     "description": "What the value separator of the rule add_date is, as a hint beside its field; other rules with the same value say the same."
   },
   "action.add_date.source.help": {
-    "defaultMessage": "Which date",
+    "defaultMessage": "Which date; the one a photo or a video was taken on is read from inside the file",
     "description": "What the value source of the rule add_date is, as a hint beside its field; other rules with the same value say the same."
   },
   "action.add_date.timezone.help": {
@@ -1166,6 +1166,10 @@
   "classic.date.type.now": {
     "defaultMessage": "Today",
     "description": "Option of the Type dropdown in the Auto Date panel: today's date is the one added."
+  },
+  "classic.date.type.taken": {
+    "defaultMessage": "Taken",
+    "description": "Option of the Type dropdown in the Auto Date panel: the date a photo or a video was taken, read from inside the file, is the one added."
   },
   "classic.date.type.tip": {
     "defaultMessage": "Which date to use",
@@ -2623,6 +2627,14 @@
     "defaultMessage": "only one {program} command can be read: put {sign} in quotes if it is part of a value",
     "description": "Why a pasted command cannot be read: it holds a sign that ends a command, such as ; or |; {program} is the app's name, {sign} that sign between quotes."
   },
+  "reason.contents.unread": {
+    "defaultMessage": "the file was not read",
+    "description": "Why a rule that uses what a file holds inside (the date a photo was taken, the title of a document and so on) fails on a file: the file has not been read."
+  },
+  "reason.contents.unreadable": {
+    "defaultMessage": "the file cannot be read: {error}",
+    "description": "Why a rule that uses what a file holds inside (the date a photo was taken, the title of a document and so on) fails on a file; {error} is what the system said."
+  },
   "reason.date.none.accessed": {
     "defaultMessage": "the file has no accessed date",
     "description": "Why a rule that uses a date fails on a file: the system gives no date of last access for it."
@@ -2634,6 +2646,10 @@
   "reason.date.none.modified": {
     "defaultMessage": "the file has no modified date",
     "description": "Why a rule that uses a date fails on a file: the system gives no date of last change for it."
+  },
+  "reason.date.none.taken": {
+    "defaultMessage": "the file does not say when it was taken",
+    "description": "Why a rule that uses the date a photo or a video was taken fails on a file: the file is neither, or holds no such date."
   },
   "reason.date_format.bracket": {
     "defaultMessage": "the [ in the date format has no closing ]",
@@ -2810,6 +2826,10 @@
   "reason.token.no_list_line": {
     "defaultMessage": "the file has no line of a list file: a step that takes names from one must run on it first",
     "description": "Why the token for a column of a list file has no value on a file: no earlier rule gave the file a line of such a list."
+  },
+  "reason.token.play_time": {
+    "defaultMessage": "the option must be s, for the number of seconds",
+    "description": "Why the option of a token that writes how long a song or a video plays, such as {video.duration:s}, cannot be used; s is written as it is."
   },
   "reason.token.slice": {
     "defaultMessage": "the part to keep must be a number of characters, such as 5 or -3, or a slice, such as 2:5",
@@ -3646,6 +3666,10 @@
   "recipe.option.source.now": {
     "defaultMessage": "of today",
     "description": "Option completing “Add the date …” in the Add a date step: today's date."
+  },
+  "recipe.option.source.taken": {
+    "defaultMessage": "the photo or video was taken",
+    "description": "Option completing “Add the date …” in the Add a date step: the date a photo or a video was taken, read from inside the file."
   },
   "recipe.option.target.extension": {
     "defaultMessage": "the extension",
@@ -4587,6 +4611,14 @@
     "defaultMessage": "The artist of a song, from its tags",
     "description": "What the token {audio.artist} stands for, in the list that completes tokens in a text field."
   },
+  "token.audio.bitrate.help": {
+    "defaultMessage": "The kilobits a second of a song's sound, such as 320",
+    "description": "What the token {audio.bitrate} stands for, in the list that completes tokens in a text field."
+  },
+  "token.audio.bpm.help": {
+    "defaultMessage": "The beats a minute of a song, from its tags",
+    "description": "What the token {audio.bpm} stands for, in the list that completes tokens in a text field."
+  },
   "token.audio.composer.help": {
     "defaultMessage": "The composer of a song, from its tags",
     "description": "What the token {audio.composer} stands for, in the list that completes tokens in a text field."
@@ -4595,12 +4627,24 @@
     "defaultMessage": "The number of the disc a song is on, from its tags",
     "description": "What the token {audio.disc} stands for, in the list that completes tokens in a text field."
   },
+  "token.audio.duration.example.s": {
+    "defaultMessage": "In seconds: 205 for 3m25s",
+    "description": "What {audio.duration:s} gives, beside that way of writing the token in the list that completes tokens."
+  },
+  "token.audio.duration.help": {
+    "defaultMessage": "How long a song plays, such as 3m25s",
+    "description": "What the token {audio.duration} stands for, in the list that completes tokens in a text field."
+  },
+  "token.audio.duration.option": {
+    "defaultMessage": "s for the number of seconds",
+    "description": "What may follow the colon in {audio.duration:…}, in the list that completes tokens; other tokens with the same option say the same."
+  },
   "token.audio.genre.help": {
     "defaultMessage": "The genre of a song, from its tags",
     "description": "What the token {audio.genre} stands for, in the list that completes tokens in a text field."
   },
   "token.audio.title.help": {
-    "defaultMessage": "The title of a song, from the tags of an MP3, M4A or FLAC file",
+    "defaultMessage": "The title of a song, from the tags of an MP3, M4A, FLAC, Ogg, WAV, AIFF or WMA file",
     "description": "What the token {audio.title} stands for, in the list that completes tokens in a text field."
   },
   "token.audio.track.help": {
@@ -4647,9 +4691,61 @@
     "defaultMessage": "date format, such as YYYYMMDD",
     "description": "What may follow the colon in {date:…}, in the list that completes tokens; other tokens with the same option say the same."
   },
+  "token.document.author.help": {
+    "defaultMessage": "The author of a document or a book, from inside the file",
+    "description": "What the token {document.author} stands for, in the list that completes tokens in a text field."
+  },
+  "token.document.created.help": {
+    "defaultMessage": "The date a document says it was written, or a book published",
+    "description": "What the token {document.created} stands for, in the list that completes tokens in a text field."
+  },
+  "token.document.isbn.help": {
+    "defaultMessage": "The ISBN of a book",
+    "description": "What the token {document.isbn} stands for, in the list that completes tokens in a text field."
+  },
+  "token.document.pages.help": {
+    "defaultMessage": "The number of pages of a document, or of slides of a presentation",
+    "description": "What the token {document.pages} stands for, in the list that completes tokens in a text field."
+  },
+  "token.document.series.help": {
+    "defaultMessage": "The series a book belongs to",
+    "description": "What the token {document.series} stands for, in the list that completes tokens in a text field."
+  },
+  "token.document.series_number.help": {
+    "defaultMessage": "The place of a book in its series, such as 3",
+    "description": "What the token {document.series_number} stands for, in the list that completes tokens in a text field."
+  },
+  "token.document.title.help": {
+    "defaultMessage": "The title of a document or a book, from inside a PDF, Word, Excel, PowerPoint, OpenDocument or EPUB file",
+    "description": "What the token {document.title} stands for, in the list that completes tokens in a text field."
+  },
   "token.ext.help": {
     "defaultMessage": "The original extension, without the dot",
     "description": "What the token {ext} stands for, in the list that completes tokens in a text field."
+  },
+  "token.font.family.help": {
+    "defaultMessage": "The family of a font, such as Fira Sans",
+    "description": "What the token {font.family} stands for, in the list that completes tokens in a text field."
+  },
+  "token.font.name.help": {
+    "defaultMessage": "The full name of a font, such as Fira Sans Bold Italic",
+    "description": "What the token {font.name} stands for, in the list that completes tokens in a text field."
+  },
+  "token.font.style.help": {
+    "defaultMessage": "The style of a font, such as Bold Italic",
+    "description": "What the token {font.style} stands for, in the list that completes tokens in a text field."
+  },
+  "token.font.version.help": {
+    "defaultMessage": "The version of a font, such as 1.002",
+    "description": "What the token {font.version} stands for, in the list that completes tokens in a text field."
+  },
+  "token.image.height.help": {
+    "defaultMessage": "The height of a picture, in pixels",
+    "description": "What the token {image.height} stands for, in the list that completes tokens in a text field."
+  },
+  "token.image.width.help": {
+    "defaultMessage": "The width of a picture, in pixels",
+    "description": "What the token {image.width} stands for, in the list that completes tokens in a text field."
   },
   "token.name.example.2_colon": {
     "defaultMessage": "All but the first 2",
@@ -4691,6 +4787,58 @@
     "defaultMessage": "number of folders up, such as 2",
     "description": "What may follow the colon in {parent:…}, in the list that completes tokens; other tokens with the same option say the same."
   },
+  "token.photo.aperture.help": {
+    "defaultMessage": "The aperture a photo was taken at, such as 2.8",
+    "description": "What the token {photo.aperture} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.author.help": {
+    "defaultMessage": "The photographer, as the camera or a photo program wrote the name in a photo",
+    "description": "What the token {photo.author} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.camera.help": {
+    "defaultMessage": "The camera a photo was taken with, such as iPhone 15 Pro",
+    "description": "What the token {photo.camera} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.focal.help": {
+    "defaultMessage": "The focal length a photo was taken at, in millimetres, such as 50",
+    "description": "What the token {photo.focal} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.iso.help": {
+    "defaultMessage": "The ISO speed a photo was taken at, such as 400",
+    "description": "What the token {photo.iso} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.keywords.help": {
+    "defaultMessage": "The keywords given to a photo, with commas between them",
+    "description": "What the token {photo.keywords} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.latitude.help": {
+    "defaultMessage": "The latitude of the place a photo was taken at, in degrees, such as -23.55052",
+    "description": "What the token {photo.latitude} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.lens.help": {
+    "defaultMessage": "The lens a photo was taken with",
+    "description": "What the token {photo.lens} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.longitude.help": {
+    "defaultMessage": "The longitude of the place a photo was taken at, in degrees, such as -46.63331",
+    "description": "What the token {photo.longitude} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.make.help": {
+    "defaultMessage": "The maker of the camera a photo was taken with, such as Canon",
+    "description": "What the token {photo.make} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.rating.help": {
+    "defaultMessage": "The stars given to a photo, from 1 to 5",
+    "description": "What the token {photo.rating} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.shutter.help": {
+    "defaultMessage": "The exposure time of a photo: 1-250 for 1/250 of a second",
+    "description": "What the token {photo.shutter} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.title.help": {
+    "defaultMessage": "The title given to a photo in a photo program",
+    "description": "What the token {photo.title} stands for, in the list that completes tokens in a text field."
+  },
   "token.random.number.help": {
     "defaultMessage": "A random number of 6 digits, different for every file",
     "description": "What the token {random.number} stands for, in the list that completes tokens in a text field."
@@ -4711,6 +4859,34 @@
     "defaultMessage": "The size of the file, in bytes",
     "description": "What the token {size} stands for, in the list that completes tokens in a text field."
   },
+  "token.taken.help": {
+    "defaultMessage": "The date a photo or a video was taken, from inside the file",
+    "description": "What the token {taken} stands for, in the list that completes tokens in a text field."
+  },
+  "token.video.camera.help": {
+    "defaultMessage": "The camera or the phone a video was recorded with",
+    "description": "What the token {video.camera} stands for, in the list that completes tokens in a text field."
+  },
+  "token.video.codec.help": {
+    "defaultMessage": "The way a video's picture is compressed, such as h264",
+    "description": "What the token {video.codec} stands for, in the list that completes tokens in a text field."
+  },
+  "token.video.duration.help": {
+    "defaultMessage": "How long a video plays, such as 3m25s",
+    "description": "What the token {video.duration} stands for, in the list that completes tokens in a text field."
+  },
+  "token.video.fps.help": {
+    "defaultMessage": "The pictures a second a video shows, such as 29.97",
+    "description": "What the token {video.fps} stands for, in the list that completes tokens in a text field."
+  },
+  "token.video.height.help": {
+    "defaultMessage": "The height of a video's picture, in pixels, such as 1080",
+    "description": "What the token {video.height} stands for, in the list that completes tokens in a text field."
+  },
+  "token.video.width.help": {
+    "defaultMessage": "The width of a video's picture, in pixels",
+    "description": "What the token {video.width} stands for, in the list that completes tokens in a text field."
+  },
   "token_group.counting": {
     "defaultMessage": "Counting",
     "description": "Heading over a group of tokens in the list that completes tokens in a text field."
@@ -4719,12 +4895,24 @@
     "defaultMessage": "Dates",
     "description": "Heading over a group of tokens in the list that completes tokens in a text field."
   },
+  "token_group.documents_and_books": {
+    "defaultMessage": "Documents and books",
+    "description": "Heading over a group of tokens in the list that completes tokens in a text field."
+  },
   "token_group.file": {
     "defaultMessage": "File",
     "description": "Heading over a group of tokens in the list that completes tokens in a text field."
   },
+  "token_group.fonts": {
+    "defaultMessage": "Fonts",
+    "description": "Heading over a group of tokens in the list that completes tokens in a text field."
+  },
   "token_group.list_file": {
     "defaultMessage": "List file",
+    "description": "Heading over a group of tokens in the list that completes tokens in a text field."
+  },
+  "token_group.photos_and_pictures": {
+    "defaultMessage": "Photos and pictures",
     "description": "Heading over a group of tokens in the list that completes tokens in a text field."
   },
   "token_group.random": {
@@ -4733,6 +4921,10 @@
   },
   "token_group.song_tags": {
     "defaultMessage": "Song tags",
+    "description": "Heading over a group of tokens in the list that completes tokens in a text field."
+  },
+  "token_group.videos": {
+    "defaultMessage": "Videos",
     "description": "Heading over a group of tokens in the list that completes tokens in a text field."
   },
   "tokens.fallback.info": {

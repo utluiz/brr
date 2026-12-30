@@ -84,6 +84,23 @@ Tests in [`core/`](../../core/) and [`gui/`](../../gui/).
 | Tags between scans | Kept by path, size and date; they follow a rename and an undo | `TestSongTagsAreKeptBetweenScans` (`gui/`) |
 | The pointer on a token | Reads the selected songs only | `TestGlimpseReadsTheSelectedSongsOnly` (`gui/`) |
 
+## File contents
+
+Photos, sound, videos, documents and fonts. Tests in [`core/`](../../core/); the files in [`core/testdata/`](../../core/testdata/) are written by other programs and compared with what those programs read back.
+
+| Case | Behaviour | Test |
+|---|---|---|
+| A chain with no token of what a file holds, a step that is switched off, a file of another kind | No file is opened | `TestTokensOfWhatIsInsideAFile` |
+| A file without the value | The token is empty; `add_date` with `source: taken` says that the file does not say when it was taken | `TestTokensOfWhatIsInsideAFile` |
+| A large file | Only the parts that hold the values are read: a few reads, never the pictures or the sound | `TestVideoPicturesAreNotRead`, `TestALargePDFIsNotReadWhole`, `TestSoundAndTagsTakeFewReads` |
+| A cut or damaged file, sizes and counts that lie, a file of zeros | No value that no file can mean, no endless reading; every count has a cap | `TestDamagedPictures`, `TestVideoDamaged`, `TestDamagedDocuments`, `TestDamagedFonts`, `TestDamagedSoundAndTags`, `TestPDFsMadeToMislead`, `TestDocumentZipFilesMadeToMislead` |
+| A photo or a video turned on its side | Width and height are those of the picture as it is shown | `TestPicturesWrittenByOtherPrograms`, `TestVideosWrittenByOtherPrograms` |
+| The date a photo was taken | The digits the camera wrote, whatever the time zone of the computer. A date that the file gives in UTC, as a video's, is turned into this computer's time | `TestDatesInsideFiles`, `TestVideoDates` |
+| A title in XMP, IPTC and EXIF at once | XMP, then IPTC, then the fields Windows writes | `TestTheWordsOfAPhotoByPlace` |
+| A raw photo with a small preview picture | The size is that of the photo, not of the preview | `TestTheSizeOfARawPhoto` |
+| A PDF that is locked with a password | Nothing is decrypted: its pages are counted, and title and author are read only from a metadata packet that was left unlocked | `TestDocumentsWrittenByOtherPrograms` |
+| A cover picture in the tags of an Ogg file | Stepped over, not read | `TestAPictureInOggTagsIsNotRead` |
+
 ## App
 
 Tests in [`gui/`](../../gui/).
@@ -102,6 +119,7 @@ Tests in [`gui/`](../../gui/).
 | The folder on show is deleted, or is back | The list says so once, and shows the folder again when it is back | `TestAFolderThatIsGoneOrBackIsAChange` |
 | The folder is read for changes while the app renames in it | They take turns: Windows does not rename a folder that is open. A rename by the app is no change of the folder | `TestTheFolderIsNotReadWhileTheAppRenames`, `TestAReadingDuringTheAppsOwnRenameIsNotAChange` |
 | The folder changes while a dialog is open | The list is read once, when the dialog closes | Window check |
+| Rename asked right after an edit | Takes the edit: one that still waits to be sent, and one that was sent and is not answered yet, as in a folder that is slow to read | Window check |
 | The tree | A click opens a folder and only the arrow folds it. Hidden folders are listed while the Filters panel shows hidden items. A backslash is a character of a folder name. The folder shown is the one marked | `TestTheTreeShowsHiddenFoldersOnlyWhenAsked`, window check |
 | The token list | Also opens inside a fallback | Window check |
 | A list that opens over the page (tokens, date formats) | Stays inside the window, also where it is wider once drawn: a scroll bar that takes room of its own. Nothing in it reaches into its padding, which the WebKit of macOS 15 and earlier turns into a sideways scroll | Window check |
@@ -120,6 +138,7 @@ Tests in [`gui/`](../../gui/).
 - **Cherokee letters** on Mac OS Extended and FAT: `ꭰ` next to `Ꭰ` is refused as a conflict, though those disks hold both.
 - A regex `\p{M}` does not strip accents from a name stored as `e` + accent: `transliterate` does.
 - **Audio tags:** text marked as Latin-1 that is really UTF-8 reads as `CafÃ©`; a genre written as a bare number in FLAC or M4A is read as a genre name.
+- **File contents:** a video in fragments (`moof`) gives no length; a camera that writes local time where the format asks for UTC gives a date taken that is off by this computer's offset; a RAF photo gives no size; raw photos and fonts are checked against real files by hand, and their tests are built by hand.
 - **Schema and engine** differ in the places listed as `leftApart` in [`schema_test.go`](../../core/schema_test.go).
 - **Windows, not verified:** PowerShell's curly quotes and empty arguments in a pasted command; drives that are not connected; the bounds of the window's size.
 - **Linux, not verified:** Wayland and KDE desktops; the package's AppArmor profile; the folder dialog; the desktop's keyring. [Limits](tooling.md#linux)

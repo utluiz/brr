@@ -285,12 +285,19 @@ const panelsUI = (() => {
 
   let working = false; // a rename or an undo is on its way: a second one waits its turn out
 
-  /** Sends an edit that is still waiting for its moment, so the engine has the rules on show. */
+  /**
+   * Sends an edit that is still waiting for its moment, and waits for the
+   * answers that are on their way: the engine has the rules on show, and the
+   * page the names they give. An edit that has left stays without an answer
+   * for as long as the folder takes to read.
+   */
   async function settle() {
-    if (!timer) return;
-    clearTimeout(timer);
-    timer = null;
-    await push();
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+      push();
+    }
+    await queue.catch(() => {});
   }
 
   async function rename() {

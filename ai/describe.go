@@ -151,6 +151,8 @@ func token(name, option string) string {
 		return "the date the file was last opened" + as
 	case "now":
 		return "today's date" + as
+	case "taken":
+		return "the date the photo or video was taken" + as
 	case "parent":
 		return "the name of the folder the file is in"
 	case "size":
@@ -307,7 +309,8 @@ func (s *saying) sentence() string {
 		return "Add " + what + " " + s.added() + ", different for each file."
 	case "add_date":
 		when := map[string]string{"modified": "the date the file was last changed", "created": "the date the file was made",
-			"accessed": "the date the file was last opened", "now": "today's date"}[s.text("source")]
+			"accessed": "the date the file was last opened", "now": "today's date",
+			"taken": "the date the photo or video was taken"}[s.text("source")]
 		return "Add " + when + ", written as " + s.text("format") + ", " + s.added() + "."
 	case "add_folder_name":
 		what := "the name of the folder the file is in"

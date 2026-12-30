@@ -117,34 +117,44 @@ func (h *hands) see(script string) (ok bool, detail string) {
 }
 
 // settle waits for the page to come to rest, as a person waits for the
-// window to show what they did before they do more: no request of the web
-// view is on its way, and the page has had its turn since the last one was
+// window to show what they did before they do more: the page that answers
+// is the one the app is on, and it has loaded; no request of the web view
+// is on its way; and the page has had its turn since the last one was
 // answered, so that what an answer started has left too. Whatever is done
 // to the page starts here: a click, a key, an entry of the menu bar, and a
 // look that those follow. A click made while an answer is on its way lands
 // on a list that is about to be drawn again, and an entry chosen while the
-// page is still starting is lost.
+// page is still starting is lost. So is one chosen while another page is
+// on its way: the page that is leaving still answers, with nothing on its
+// way, and what it asks for then is dropped with it.
 //
 // It fails no step. After a while it lets the step go on, and what the
 // step expects decides.
 func (h *hands) settle() {
 	// One turn of the page: what waited for an answer has run by the time a
-	// task that was queued after it runs.
-	const turn = `await new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); }); return [true, ""];`
+	// task that was queued after it runs. The page says which page it is.
+	const turn = `await new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); }); return [true, location.pathname + " " + document.readyState];`
+	busy := "the page was still asking for things"
 	for deadline := time.Now().Add(patience); time.Now().Before(deadline); {
 		begun, flying := h.c.traffic()
 		if flying > 0 {
 			time.Sleep(10 * time.Millisecond)
 			continue
 		}
-		if ok, _ := h.lookFor(turn, time.Until(deadline)); !ok {
+		ok, page := h.lookFor(turn, time.Until(deadline))
+		if !ok {
 			return
+		}
+		if on := gui.ModeURL(h.s.session.Mode()); page != on+" complete" {
+			busy = fmt.Sprintf("the page was %s while the app was on %s", page, on)
+			time.Sleep(10 * time.Millisecond)
+			continue
 		}
 		if again, flying := h.c.traffic(); flying == 0 && again == begun {
 			return
 		}
 	}
-	fmt.Printf("      (the page was still asking for things after %s; the check went on)\n", patience)
+	fmt.Printf("      (%s after %s; the check went on)\n", busy, patience)
 }
 
 func (h *hands) mouse(kind int, at point, flags uint, clicks int) {
@@ -540,11 +550,20 @@ func (t *trial) choose(entry string) {
 	chooseNext(entry)
 }
 
-// inBar chooses an entry of the menu bar.
+// inBar chooses an entry of the menu bar. The app takes an entry a moment
+// after the menu lets go of it. For the entry of a mode inBar waits until
+// the app is in that mode: from then on settle waits for the mode's page.
 func (t *trial) inBar(entry string) {
 	t.settle()
 	if !chooseInMenuBar(entry) {
 		t.fail("the menu bar has no entry %q: %s", entry, menuBar())
+	}
+	for _, mode := range gui.Modes {
+		for deadline := time.Now().Add(patience); mode.Title == entry && t.s.session.Mode() != mode.ID; time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.fail("View, %s: the app stayed in %s", entry, t.s.session.Mode())
+			}
+		}
 	}
 }
 
@@ -932,7 +951,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 			t.expect("Command+Z, in the window", `const says = document.querySelector("#chain").textContent; return [says.includes("Rename undone"), "the footer says " + JSON.stringify(says)];`)
 			t.note("Command+Return went to %s", who)
 		}),
-		h.step("a rename takes the edit typed just before it, runs once when asked twice, and never behind a dialog; a slow double click opens a folder of the list", func(t *trial) {
+		h.step("a rename takes the edit typed just before it, also one that has left and is not answered yet, runs once when asked twice, and never behind a dialog; a slow double click opens a folder of the list", func(t *trial) {
 			button := func(id string) {
 				t.expect("the button "+id, `return [!document.querySelector("#`+id+`").disabled, "it is disabled"];`)
 			}
@@ -956,6 +975,28 @@ func (c *checker) nativeSteps(h *hands) []step {
 			again := []string{typed + first, typed + second, third}
 			sort.Strings(again)
 			t.disk("Command+Return right after a letter", again)
+			undone("Undo Rename")
+
+			// The edit may have left when Rename is asked, its answer not back yet, as
+			// in a folder that is slow to read: the rename waits for the names it gives.
+			button("rename")
+			sent, release := t.c.hold("/api/panels")
+			defer release()
+			nativeKey(t.s.window, "y", 0, 0)
+			select {
+			case <-sent:
+			case <-time.After(patience):
+				t.fail("the edit of a letter never left")
+			}
+			nativeKey(t.s.window, keyReturn.chars, keyReturn.code, command)
+			t.look(`return [true, ""];`) // the page has had the key by the time it answers
+			release()
+			if typed = t.read(`prefix().value`); !strings.Contains(typed, "y") {
+				t.fail("a second letter typed in the field left it as %q", typed)
+			}
+			again = []string{typed + first, typed + second, third}
+			sort.Strings(again)
+			t.disk("Command+Return after an edit that had left", again)
 			undone("Undo Rename")
 
 			// Asked twice before the first answer is back, it renames once and says so.
@@ -1982,6 +2023,9 @@ func (c *checker) nativeSteps(h *hands) []step {
 			t.click(t.at(`document.querySelectorAll('#steps .step [data-name="text"]')[0]`, 0.9), 0)
 			typed("{")
 			t.expect("typing { with the list step off", `return [`+shown+`.length >= 12 && !`+shown+`.includes("{column}"), `+seen+`];`)
+			// The list of every token reaches down over the buttons under the steps: Escape puts it away.
+			t.press(keyEscape, 0)
+			t.expect("Escape with the list of tokens open", `return [`+list+`.hidden, `+seen+`];`)
 
 			t.click(t.at(`document.getElementById("reset-all")`, 0.5), 0)
 			t.expect("a click on Clear Steps", `return [`+steps+` === "" && !files().includes("alpha"), `+seen+`];`)

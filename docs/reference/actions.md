@@ -100,7 +100,7 @@ Needs the file's place in the list, its dates, its folder or a lookup file.
 - An empty line in a list keeps that file's name. A list must be UTF-8. It is read when the chain is checked and again when its file changes.
 - `names_from_list` drops the spaces around each line. More lines than files is a warning.
 - A TSV line is split at its tabs only, with no quoting. CSV reads quoted fields.
-- Not built: `numbering` continuing from the highest number already in the folder; `replace_list` from a file; `add_date` with `source: taken` (set D).
+- Not built: `numbering` continuing from the highest number already in the folder; `replace_list` from a file.
 
 ## Set D: file contents
 
@@ -109,8 +109,11 @@ No new action types: these add tokens and options to the sets above. Each needs 
 | Adds | Used as |
 |---|---|
 | Hashes: CRC32, MD5, SHA-1, SHA-256 | `{hash:md5}` |
-| Photo data (EXIF): date taken, camera, dimensions | `{photo.camera}`; `add_date` with `source: taken` |
-| Audio tags: artist, album, title, track, year | `{audio.artist}`. **Built for MP3, M4A and FLAC**: see [tokens](#tokens) |
+| Photo data: date taken, camera, exposure, place, title, keywords; picture size | `{photo.camera}`, `{image.width}`, `{taken}`; `add_date` with `source: taken`. **Built**: see [tokens](#tokens) |
+| Audio tags and sound: artist, album, title, track, year, tempo, length | `{audio.artist}`, `{audio.duration}`. **Built for MP3, M4A, FLAC, Ogg, WAV, AIFF and WMA** |
+| Video data: date recorded, length, picture size, frame rate, codec, camera | `{video.duration}`, `{taken}`. **Built for MP4, QuickTime and Matroska** |
+| Document data: title, author, date, pages; series and ISBN of a book | `{document.title}`. **Built for PDF, Office, OpenDocument and EPUB** |
+| Font names: family, style, version | `{font.family}`. **Built for TrueType, OpenType and WOFF** |
 | File type detected from contents | `extension` with `from_content` |
 | Other scripts to Latin letters | `transliterate` with `mode: ascii` |
 | Repair of wrongly decoded names (`Ã©` → `é`) | `decode` with `charset` |
@@ -124,8 +127,16 @@ No new action types: these add tokens and options to the sets above. Each needs 
 - An unknown token is a validation error on that field, never silently kept.
 - Tokens: `{name}`, `{ext}` (the original name), `{counter:3}`, `{count}`, `{date:YYYYMMDD}` (modified), `{created}`, `{accessed}`, `{now}`, `{parent:2}`, `{size}`, `{random.string:6}` (letters and digits), `{random.number:4}` (digits), plus set D. No two files of a run get the same random value; too few characters for the files is an error.
 - `{column:2}` is a column of the file's line in a list file. It works only after a `names_from_list` step; anywhere else it is an error on the field, and the GUI does not offer it.
-- Song tags, from MP3 (ID3 versions 1, 2.2, 2.3 and 2.4; version 1 fills what version 2 left empty), M4A (also `.m4b`, `.m4r`, `.m4p`, `.mp4`) and FLAC files: `{audio.title}`, `{audio.artist}`, `{audio.album}`, `{audio.album_artist}`, `{audio.track:2}`, `{audio.disc}`, `{audio.year}`, `{audio.genre}`, `{audio.composer}`. A missing tag is empty. In a tag, what a name cannot hold (`/ \ : * ? " < > |`, control characters) becomes `_`, zero-width spaces and direction marks are dropped, and dots and spaces are taken off its ends. Readers: [`core/id3.go`](../../core/id3.go), [`mp4.go`](../../core/mp4.go), [`flac.go`](../../core/flac.go).
-- Part of a text value (`{name}`, `{ext}`, the song tags): `{name:5}` the first 5 characters, `{name:-3}` the last 3, or Python's slice: `{name:2:}` all but the first 2, `{name::-3}` all but the last 3, `{name:2:5}` the 3rd to the 5th. Fallback for an empty value: `{created|unknown}`. It may hold tokens: `{audio.title|{name}}`.
+- Song tags, from MP3 (ID3 versions 1, 2.2, 2.3 and 2.4; version 1 fills what version 2 left empty), M4A (also `.m4b`, `.m4r`, `.m4p`, `.mp4`), FLAC, Ogg Vorbis and Opus, WAV, AIFF and WMA files: `{audio.title}`, `{audio.artist}`, `{audio.album}`, `{audio.album_artist}`, `{audio.track:2}`, `{audio.disc}`, `{audio.year}`, `{audio.genre}`, `{audio.composer}`, `{audio.bpm}`. A missing tag is empty. In a tag, what a name cannot hold (`/ \ : * ? " < > |`, control characters) becomes `_`, zero-width spaces and direction marks are dropped, and dots and spaces are taken off its ends. Readers: [`core/id3.go`](../../core/id3.go), [`mp4.go`](../../core/mp4.go), [`flac.go`](../../core/flac.go), [`ogg.go`](../../core/ogg.go), [`riff.go`](../../core/riff.go), [`asf.go`](../../core/asf.go).
+- The sound of the same files: `{audio.duration}` (`3m25s`; `{audio.duration:s}` gives the seconds) and `{audio.bitrate}` (kilobits a second). Reader: [`sound.go`](../../core/sound.go).
+- Photos (JPEG, TIFF, PNG, WebP, HEIC, AVIF, and the raw files DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF, SRW): `{photo.camera}`, `{photo.make}`, `{photo.lens}`, `{photo.iso}`, `{photo.aperture}`, `{photo.shutter}` (`1-250` for 1/250 of a second), `{photo.focal}`, `{photo.latitude}`, `{photo.longitude}`, `{photo.title}`, `{photo.author}`, `{photo.keywords}`, `{photo.rating}`. They come from EXIF, XMP and IPTC. `{image.width}` and `{image.height}` are the size of a picture as it is shown, also of a GIF, BMP or PSD file. Readers: [`image.go`](../../core/image.go), [`exif.go`](../../core/exif.go), [`xmp.go`](../../core/xmp.go).
+- Videos (MP4, QuickTime, 3GP, Matroska, WebM): `{video.duration}`, `{video.width}`, `{video.height}`, `{video.fps}`, `{video.codec}`, `{video.camera}`. Reader: [`video.go`](../../core/video.go).
+- `{taken:YYYYMMDD}` is the date a photo or a video was taken. It has the digits the camera wrote: no time zone moves it. `add_date` with `source: taken` writes the same date.
+- Documents (PDF; Word, Excel and PowerPoint; OpenDocument; EPUB): `{document.title}`, `{document.author}`, `{document.created:YYYY}`, `{document.pages}`, and of a book `{document.series}`, `{document.series_number}`, `{document.isbn}`. Readers: [`document.go`](../../core/document.go), [`pdf.go`](../../core/pdf.go).
+- Fonts (TrueType, OpenType, their collections, WOFF): `{font.family}`, `{font.style}`, `{font.name}`, `{font.version}`. Reader: [`font.go`](../../core/font.go).
+- **A file is opened only when a token of the chain asks for what it holds**, and only the parts that hold it are read, never the whole file. A file of another kind gives an empty value; one that cannot be read is an error on that file.
+- Not read: WOFF2 fonts, the older Office files (`.doc`, `.xls`, `.ppt`), AVI videos, the texts of a PDF that is locked with a password, the length of a video that is stored in fragments, the picture size of a RAF file.
+- Part of a text value (`{name}`, `{ext}`, the texts read from inside a file): `{name:5}` the first 5 characters, `{name:-3}` the last 3, or Python's slice: `{name:2:}` all but the first 2, `{name::-3}` all but the last 3, `{name:2:5}` the 3rd to the 5th. Fallback for an empty value: `{created|unknown}`. It may hold tokens: `{audio.title|{name}}`.
 - "Text field" means text that goes into the name or is searched for in it. Settings such as `alphabet`, `skip`, `format` and file paths do not read tokens.
 - A token's value is always literal text, even where wildcards are on.
 - `numbering`, `add_date`, `add_folder_name` and `random` stay as the route that needs no syntax. They and the tokens read the same value sources, so each is implemented once.
@@ -146,7 +157,7 @@ No new action types: these add tokens and options to the sets above. Each needs 
 |---|---|
 | Scripting (JavaScript, Pascal, Groovy) | Needs an embedded interpreter and a sandbox, and a script cannot be shown in panels. `regex`, `rearrange` and `template` cover most uses |
 | Online lookups (film and TV databases, GPS → address) | Cloud services |
-| Wide metadata (video, PDF and documents, fonts, email, executables) | One parser per format. Possible later through an ExifTool the user installs |
+| Email and program metadata (sender and subject, version of an executable) | One parser per format |
 | Language-aware title case | Needs a language tagger |
 | Copy, move, links, folders made from `/` in the name | Not renames (decision D9) |
 | Timestamps, attributes, permissions | Not renames |

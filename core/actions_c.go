@@ -490,7 +490,7 @@ func randomUUID(r *rand.Rand) string {
 // AddDate adds one of the file's dates.
 type AddDate struct {
 	Format    string   `ren:"format,primary" default:"YYYY-MM-DD" help:"Date format, from YYYY YY MMMM MMM MM M DD D hh mm ss; other letters go between [ and ]"`
-	Source    string   `ren:"source" enum:"modified,created,accessed,now" default:"modified" help:"Which date"`
+	Source    string   `ren:"source" enum:"modified,created,accessed,now,taken" default:"modified" help:"Which date; the one a photo or a video was taken on is read from inside the file"`
 	At        Position `ren:"at" help:"Where: start, end, or a number of characters in"`
 	Separator string   `ren:"separator,tokens" default:"_" help:"Text between the date and the name"`
 	Offset    string   `ren:"offset" help:"Move the date by an amount of time before it is written: +1d is a day later, -2h two hours earlier, +1y 6mo a year and six months later; the units are y, mo, w, d, h, m and s"`
@@ -498,6 +498,14 @@ type AddDate struct {
 }
 
 func (a *AddDate) Type() string { return "add_date" }
+
+// reads says that the date a photo or a video was taken is inside it.
+func (a *AddDate) reads() []string {
+	if a.Source == "taken" {
+		return takenReads
+	}
+	return nil
+}
 
 func (a *AddDate) Compile() (Transform, []Problem) {
 	sep, ps := parseSeparator(a.Separator)
@@ -533,10 +541,15 @@ func (a *AddDate) Compile() (Transform, []Problem) {
 	}, nil
 }
 
-// date returns one of the file's dates, in local time.
-func (ctx *FileCtx) date(source string) (time.Time, error) {
+// when returns one of the file's dates: in local time for a date the
+// system keeps, and with the digits of the clock that wrote it for the
+// date a photo or a video was taken (see clockTime). It is the zero time
+// for a date the file does not have.
+func (ctx *FileCtx) when(source string) (time.Time, error) {
 	var t time.Time
 	switch source {
+	case "taken":
+		return ctx.taken()
 	case "now":
 		t = ctx.run.now
 	case "created":
@@ -544,18 +557,30 @@ func (ctx *FileCtx) date(source string) (time.Time, error) {
 	case "accessed":
 		t = ctx.Entry.Accessed
 	default:
-		source, t = "modified", ctx.Entry.ModTime
+		t = ctx.Entry.ModTime
 	}
 	if t.IsZero() {
-		switch source {
-		case "created":
-			return t, because(Message{"reason.date.none.created", "the file has no created date", "Why a rule that uses a date fails on a file: the system gives no date of creation for it."})
-		case "accessed":
-			return t, because(Message{"reason.date.none.accessed", "the file has no accessed date", "Why a rule that uses a date fails on a file: the system gives no date of last access for it."})
-		}
-		return t, because(Message{"reason.date.none.modified", "the file has no modified date", "Why a rule that uses a date fails on a file: the system gives no date of last change for it."})
+		return t, nil
 	}
 	return t.Local(), nil
+}
+
+// date returns one of the file's dates, as when does. A file without
+// that date is an error.
+func (ctx *FileCtx) date(source string) (time.Time, error) {
+	t, err := ctx.when(source)
+	if err != nil || !t.IsZero() {
+		return t, err
+	}
+	switch source {
+	case "taken":
+		return t, because(Message{"reason.date.none.taken", "the file does not say when it was taken", "Why a rule that uses the date a photo or a video was taken fails on a file: the file is neither, or holds no such date."})
+	case "created":
+		return t, because(Message{"reason.date.none.created", "the file has no created date", "Why a rule that uses a date fails on a file: the system gives no date of creation for it."})
+	case "accessed":
+		return t, because(Message{"reason.date.none.accessed", "the file has no accessed date", "Why a rule that uses a date fails on a file: the system gives no date of last access for it."})
+	}
+	return t, because(Message{"reason.date.none.modified", "the file has no modified date", "Why a rule that uses a date fails on a file: the system gives no date of last change for it."})
 }
 
 // AddFolderName adds the names of the folders the file is in.

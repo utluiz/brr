@@ -15,7 +15,7 @@ const matchTimeout = 2 * time.Second
 // compileRegex prepares a pattern. It is read in NFC, the form the names
 // are compared in: see Chain.rename.
 func compileRegex(pattern string, ignoreCase bool) (*regexp2.Regexp, error) {
-	opts := regexp2.RegexOptions(regexp2.None)
+	opts := regexp2.None
 	if ignoreCase {
 		opts |= regexp2.IgnoreCase
 	}
@@ -112,7 +112,7 @@ func (f *finder) source(ctx *FileCtx) (string, error) {
 		if p.kind != partLiteral {
 			// A token and its fallback give one value.
 			end := f.text.after(i)
-			value, err := (&Template{parts: parts[i:end]}).expand(ctx, nil)
+			value, err := (&Template{parts: parts[i:end]}).expand(ctx)
 			if err != nil {
 				return "", err
 			}

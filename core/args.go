@@ -148,7 +148,7 @@ func ParseArgs(args []string, readConfig ConfigReader) (*Invocation, []Problem) 
 			if f := currentInfo.Field(name); f != nil && f.Kind != KindPairs {
 				path := currentPath + pointer(name)
 				inv.Origins[path] = Origin{Arg: flagAt + 1}
-				text := ""
+				var text string
 				if f.Kind == KindBool {
 					b, ok := boolean()
 					if !ok {

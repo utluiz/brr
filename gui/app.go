@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -490,7 +491,7 @@ func (a *App) open(folder string, typed bool) (problem string) {
 	case os.IsNotExist(err):
 		return say("session.folder.missing", "There is no folder {path}", "Answer when the folder asked for, by a typed path or a right click in the folder tree, is not on disk; {path} is the folder's full path.", "path", folder)
 	case err != nil:
-		if failed, ok := err.(*os.PathError); ok {
+		if failed := (*os.PathError)(nil); errors.As(err, &failed) {
 			err = failed.Err
 		}
 		return say("session.folder.unreadable", "Cannot open {path}: {reason}",

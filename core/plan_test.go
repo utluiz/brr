@@ -444,7 +444,7 @@ func TestRenameNoReplace(t *testing.T) {
 func TestScan(t *testing.T) {
 	dir := t.TempDir()
 	touch(t, dir, "a.JPG", "b.png", ".hidden", "c.jpg")
-	os.Mkdir(filepath.Join(dir, "sub"), 0o755)
+	must(t, os.Mkdir(filepath.Join(dir, "sub"), 0o755))
 	touch(t, filepath.Join(dir, "sub"), "d.jpg")
 	names := func(opts ScanOptions) string {
 		in, ps := Scan(context.Background(), opts)

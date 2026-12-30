@@ -132,7 +132,7 @@ func TestATableKeepsItsEmptyLines(t *testing.T) {
 	}
 	dir := t.TempDir()
 	list := filepath.Join(dir, "names.csv")
-	os.WriteFile(list, []byte("one\n\nthree\n"), 0o644)
+	must(t, os.WriteFile(list, []byte("one\n\nthree\n"), 0o644))
 	if got := chainOut(`- {type: names_from_list, file: "`+list+`"}`, "a.txt", "b.txt", "c.txt"); got != "one.txt | b.txt | three.txt" {
 		t.Errorf("got %q, want one.txt | b.txt | three.txt", got)
 	}

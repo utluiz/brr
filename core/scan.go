@@ -318,7 +318,7 @@ func matchesAny(masks []*regexp.Regexp, name string) bool {
 
 // cause strips the path that os errors repeat.
 func cause(err error) error {
-	switch e := err.(type) {
+	switch e := err.(type) { //nolint:errorlint // the error itself: one wrapped in another keeps its words
 	case *os.PathError:
 		return e.Err
 	case *os.LinkError:

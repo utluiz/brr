@@ -82,7 +82,7 @@ func TestLinuxDownloads(t *testing.T) {
 		filepath.Join(icons, "scalable", "apps", "brr.svg"):   "svg",
 		filepath.Join(dist, "release", "brr-1.0.0-macos.dmg"): "a download",
 	} {
-		os.MkdirAll(filepath.Dir(path), 0o755)
+		must(t, os.MkdirAll(filepath.Dir(path), 0o755))
 		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}

@@ -347,7 +347,7 @@ func volumeAccents(t *testing.T, disk *volumeDisk) {
 		// The system's own rename, by the name the folder lists, on a copy:
 		// what the engine can hope for.
 		copied := disk.folder(t)
-		os.WriteFile(filepath.Join(copied, given), nil, 0o644)
+		must(t, os.WriteFile(filepath.Join(copied, given), nil, 0o644))
 		plain := os.Rename(filepath.Join(copied, listed), filepath.Join(copied, "moved"))
 		t.Logf("given %+q, the volume lists %+q; the other form finds the file: %v; the system renames it by the listed name: %v",
 			given, listed, err == nil, plain == nil)

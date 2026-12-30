@@ -42,10 +42,11 @@ const (
 // gBoolean is GLib's number for the type of a yes or no.
 const gBoolean = 5 << 2
 
-// gValue is GLib's box for a value of any type.
+// gValue is GLib's box for a value of any type: its type, then its data.
+// Only GLib reads and writes them; here they give the box its size.
 type gValue struct {
-	kind uintptr
-	data [2]uint64
+	_ uintptr
+	_ [2]uint64
 }
 
 // gtkSettings are the functions of GLib and GTK that read and write a

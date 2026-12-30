@@ -212,7 +212,7 @@ func (l *DateLayout) Find(text string) (t time.Time, start, end int, ok bool) {
 			loc[i] += from
 		}
 		start, end = loc[0], loc[1]
-		if date, real := l.read(text, loc); real && !l.inNumber(text, start, end) {
+		if date, found := l.read(text, loc); found && !l.inNumber(text, start, end) {
 			return date, start, end, true
 		}
 		// Look again one character on, not after what was refused: a real

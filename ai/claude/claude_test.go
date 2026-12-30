@@ -141,7 +141,9 @@ func TestWhatClaudeRefusesIsLeftOut(t *testing.T) {
 		refused(400, "invalid_request_error", "output_config.effort is not supported by this model"),
 		refused(400, "invalid_request_error", "Schema is too complex for compilation."),
 		said(prefixed, "end_turn"))
-	p.Choose("claude-haiku-4-5", "")
+	if err := p.Choose("claude-haiku-4-5", ""); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := ai.Suggest(context.Background(), p, request); err != nil {
 		t.Fatal(err)
 	}

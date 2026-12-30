@@ -4,6 +4,7 @@ package platform
 
 import (
 	"bytes"
+	"errors"
 	"image/png"
 	"os"
 	"os/exec"
@@ -74,7 +75,7 @@ func TestNothingToDo(t *testing.T) {
 			t.Errorf("%s of nothing reports no error", name)
 		}
 	}
-	if err := CopyFiles([]string{"/x"}, true); err != ErrUnsupported {
+	if err := CopyFiles([]string{"/x"}, true); !errors.Is(err, ErrUnsupported) {
 		t.Errorf("cut: %v", err)
 	}
 }

@@ -296,7 +296,7 @@ func read(raw string) (*core.Protocol, []core.Problem) {
 		if step.Action == nil {
 			continue // the engine says so below
 		}
-		if _, offered := offer(step.Action.Type()); !offered {
+		if !onMenu(step.Action.Type()) {
 			problems = append(problems, wrong("ai.not_offered", fmt.Sprintf("/actions/%d/type", i),
 				"There is no action type %q", step.Action.Type()))
 		}

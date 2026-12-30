@@ -50,12 +50,12 @@ func checkName(dir, name string, rules NameRules) []Problem {
 		}
 		ps = append(ps, p)
 	}
-	switch {
-	case name == "":
+	switch name {
+	case "":
 		add(false, "name.empty",
 			Message{"problem.name.empty.whole", "The new name is empty", "Shown on a file whose rules leave nothing of its name, extension included."})
 		return ps
-	case name == "." || name == "..":
+	case ".", "..":
 		add(false, "name.invalid",
 			Message{"problem.name.invalid", "{name} is not a name a file can have", "Shown on a file whose new name would be . or ..; {name} is that name, in quotes."},
 			"name", strconv.Quote(name))

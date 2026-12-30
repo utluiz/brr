@@ -184,7 +184,7 @@ func TestARenameTheSystemRefusesIsRolledBack(t *testing.T) {
 		if err := os.Chmod(protected, 0o555); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { os.Chmod(protected, 0o755) })
+		t.Cleanup(func() { _ = os.Chmod(protected, 0o755) })
 
 		renamed := 0
 		report := Apply(context.Background(), &plan, ApplyOptions{JournalDir: t.TempDir(), Progress: func(done, total int) { renamed = done }})
@@ -388,7 +388,7 @@ func TestEveryActionRenamesRealFiles(t *testing.T) {
 			plant(t, dir, names...)
 			plant(t, dir, "Old Photos (copy)/inner")
 			list := filepath.Join(t.TempDir(), "names.txt")
-			os.WriteFile(list, []byte("one\ntwo\nthree\nfour\nfive\nsix\n"), 0o644)
+			must(t, os.WriteFile(list, []byte("one\ntwo\nthree\nfour\nfive\nsix\n"), 0o644))
 			before := tree(t, dir)
 
 			in, ps := Scan(context.Background(), ScanOptions{In: []string{dir}})
@@ -427,7 +427,7 @@ func TestEveryActionRenamesRealFiles(t *testing.T) {
 				path := filepath.Join(dir, e.Name())
 				if e.IsDir() {
 					path = filepath.Join(path, "inner")
-					from = from + "/inner"
+					from += "/inner"
 				}
 				if data, _ := os.ReadFile(path); string(data) != from {
 					t.Errorf("%+q holds %q, want the file that was %q", e.Name(), data, from)

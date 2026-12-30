@@ -81,7 +81,7 @@ func TestTheMenuIsTheEngines(t *testing.T) {
 	}
 	// Left off on purpose: these read a file that the chain names.
 	for _, typ := range []string{"names_from_list", "rename_pairs"} {
-		if _, ok := offer(typ); ok {
+		if onMenu(typ) {
 			t.Errorf("%s is on the menu", typ)
 		}
 	}
@@ -647,7 +647,7 @@ func TestAnActionThatFindsNothingGoesBackOnce(t *testing.T) {
 	}
 
 	for typ := range seekers {
-		if _, ok := offer(typ); !ok {
+		if !onMenu(typ) {
 			t.Errorf("%s looks for a text, and is not on the menu", typ)
 		}
 	}

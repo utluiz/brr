@@ -37,8 +37,9 @@ func WithToken(token string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if right(r.URL.Query().Get("token")) || typed(r) {
 			// HttpOnly: no script reads it. SameSite=Strict: it goes with no
-			// request that another site makes, not even a link to here.
-			http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+			// request that another site makes, not even a link to here. Not
+			// Secure: the pages are served over plain HTTP, to this computer.
+			http.SetCookie(w, &http.Cookie{Name: tokenCookie, Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode}) //nolint:gosec // no Secure, as said above
 			moveOn(w, "/")
 			return
 		}

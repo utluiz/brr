@@ -233,14 +233,9 @@ var menu = []offered{
 		more: `Every part of the name that matches "pattern" is replaced with "with"; an empty "with" deletes it.`},
 }
 
-// offer finds an action type on the menu.
-func offer(typ string) (offered, bool) {
-	for _, o := range menu {
-		if o.typ == typ {
-			return o, true
-		}
-	}
-	return offered{}, false
+// onMenu reports whether an action type is on the menu.
+func onMenu(typ string) bool {
+	return slices.ContainsFunc(menu, func(o offered) bool { return o.typ == typ })
 }
 
 // everything is for the accuracy test, which measures a model that is told

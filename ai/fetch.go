@@ -124,7 +124,7 @@ func untar(archive, into string) error {
 	var total int64
 	for entries := tar.NewReader(zipped); ; {
 		header, err := entries.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return nil
 		}
 		if err != nil {
@@ -185,14 +185,18 @@ func unzip(archive, into string) error {
 		if !entry.Mode().IsRegular() {
 			continue
 		}
-		if total += int64(entry.UncompressedSize64); total > maxUnpacked {
+		// Compared before it is counted: a size past what int64 holds would
+		// count as a negative one, and let the rest of the archive through.
+		size := entry.UncompressedSize64
+		if size > maxUnpacked || total+int64(size) > maxUnpacked {
 			return errors.New("the archive is larger than the helper can be")
 		}
+		total += int64(size)
 		from, err := entry.Open()
 		if err != nil {
 			return err
 		}
-		err = write(path, from, int64(entry.UncompressedSize64), 0o755)
+		err = write(path, from, int64(size), 0o755)
 		from.Close()
 		if err != nil {
 			return err

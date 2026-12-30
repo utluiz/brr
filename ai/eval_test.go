@@ -133,7 +133,8 @@ func TestAccuracy(t *testing.T) {
 		}
 		took := time.Since(asked)
 		slowest = max(slowest, took)
-		result, shown := "invalid", ""
+		result := "invalid"
+		var shown string
 		if err != nil {
 			shown = err.Error()
 		} else {

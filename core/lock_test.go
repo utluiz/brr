@@ -38,7 +38,7 @@ func holdTheLock() {
 		return
 	}
 	fmt.Println("held")
-	bufio.NewReader(os.Stdin).ReadString('\n')
+	_, _ = bufio.NewReader(os.Stdin).ReadString('\n') // the end of the input lets go as well
 	release()
 }
 
@@ -61,8 +61,8 @@ func otherProgram(t *testing.T) *exec.Cmd {
 	}
 	t.Cleanup(func() {
 		input.Close()
-		cmd.Process.Kill()
-		cmd.Wait()
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
 	})
 	if line, _ := bufio.NewReader(output).ReadString('\n'); line != "held\n" {
 		t.Fatalf("the other program says %q", line)
@@ -110,8 +110,8 @@ func TestARunInAnotherProgramHoldsTheLock(t *testing.T) {
 	}
 
 	// The other program dies without giving the lock back itself.
-	other.Process.Kill()
-	other.Wait()
+	_ = other.Process.Kill()
+	_ = other.Wait()
 	if report := Apply(context.Background(), &plan, ApplyOptions{JournalDir: history}); !report.OK() || listing(t, dir) != "yxa=a yxb=b" {
 		t.Errorf("after the other program died: %+v, %s", report, listing(t, dir))
 	}

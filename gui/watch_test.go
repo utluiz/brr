@@ -37,7 +37,7 @@ func TestTheFolderIsToldToHaveChangedOnDisk(t *testing.T) {
 	ask("nothing happened", Changed{})
 
 	// A file is made.
-	os.WriteFile(filepath.Join(dir, "c.txt"), nil, 0o644)
+	must(t, os.WriteFile(filepath.Join(dir, "c.txt"), nil, 0o644))
 	ask("a file was made", Changed{Changed: true})
 	ask("the list was not read again", Changed{Changed: true})
 	if read(); preview.Total != 4 {
@@ -46,18 +46,18 @@ func TestTheFolderIsToldToHaveChangedOnDisk(t *testing.T) {
 	ask("the list shows the new file", Changed{})
 
 	// A file is edited: its size and its date say so.
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("longer than before"), 0o644)
+	must(t, os.WriteFile(filepath.Join(dir, "a.txt"), []byte("longer than before"), 0o644))
 	ask("a file was edited", Changed{Changed: true})
 	read()
 
 	// Its date alone says so too.
 	later := time.Now().Add(time.Hour)
-	os.Chtimes(filepath.Join(dir, "b.txt"), later, later)
+	must(t, os.Chtimes(filepath.Join(dir, "b.txt"), later, later))
 	ask("a file has another date", Changed{Changed: true})
 	read()
 
 	// A folder gets another name: the tree is out of date as well.
-	os.Rename(filepath.Join(dir, "album"), filepath.Join(dir, "records"))
+	must(t, os.Rename(filepath.Join(dir, "album"), filepath.Join(dir, "records")))
 	ask("a folder was renamed", Changed{Changed: true, Folders: true})
 	read()
 
@@ -80,7 +80,7 @@ func TestOnlyWhatTheListShowsIsAChange(t *testing.T) {
 	var preview Preview
 	call(t, server, "/api/panels", panelsRequest{State: state}, &preview)
 	var got Changed
-	os.Mkdir(filepath.Join(dir, "folder"), 0o755)
+	must(t, os.Mkdir(filepath.Join(dir, "folder"), 0o755))
 	if call(t, server, "/api/changed", nil, &got); got != (Changed{}) {
 		t.Fatalf("a folder was made that the list leaves out: %+v", got)
 	}
@@ -232,7 +232,7 @@ func asking(server http.Handler) (stop func() string) {
 func TestTheFolderIsNotReadWhileTheAppRenames(t *testing.T) {
 	app, server, dir, _ := session(t, "album/", "album/art/", "notes.txt")
 	for _, name := range []string{"album/01.mp3", "album/art/cover.jpg"} {
-		os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(name), 0o644)
+		must(t, os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(name), 0o644))
 	}
 	before := below(t, dir)
 	state := panels.Default()

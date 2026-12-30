@@ -62,7 +62,7 @@ func (a *Extension) Compile() (Transform, []Problem) {
 				stem, ext = inner, again
 			}
 		}
-		text, err := t.expand(ctx, nil)
+		text, err := t.expand(ctx)
 		text = strings.TrimPrefix(text, ".")
 		switch {
 		case err != nil || text == "":

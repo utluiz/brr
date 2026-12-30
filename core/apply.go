@@ -252,8 +252,9 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 		report.Problems = append(report.Problems, problem("rename.cancelled", "",
 			Message{"problem.rename.cancelled.run", "Cancelled; the names already changed were put back", "Shown after a rename that is cancelled part-way: the files renamed so far get their old names again."}))
 	}
-	// Put back what was done, newest first.
-	j.keep()
+	// Put back what was done, newest first. A journal that cannot be written
+	// by now stops none of it: the names count for more than their record.
+	_ = j.keep()
 	clean := true
 	for i := done - 1; i >= 0; i-- {
 		back := Op{Dir: ops[i].Dir, From: ops[i].To, To: ops[i].From, Item: ops[i].Item, SameFile: ops[i].SameFile}
@@ -266,7 +267,7 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 			continue
 		}
 		j.write(journalLine{Back: &i})
-		j.keep()
+		_ = j.keep()
 	}
 	report.RolledBack = clean
 	j.write(journalLine{RolledBack: clean})
@@ -419,7 +420,7 @@ func Undo(ctx context.Context, journalPath string, opts ApplyOptions) ApplyRepor
 	note := func(line journalLine) {
 		if j != nil {
 			j.write(line)
-			j.keep()
+			_ = j.keep() // as in Apply: the undo goes on without its record
 		}
 	}
 	if j != nil {

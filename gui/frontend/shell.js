@@ -172,8 +172,6 @@ const shell = (() => {
       return option;
     }));
     select.value = state.mode;
-    select.title = t({ id: "shell.mode.tip", defaultMessage: "How the rules are shown. Switching keeps them.", description: "Tooltip of the dropdown at the top of the window that switches the mode; “them” is the rules." });
-    select.setAttribute("aria-label", t({ id: "shell.mode.aria", defaultMessage: "Mode", description: "Name, for screen readers, of the dropdown at the top of the window that switches the mode: how the rules are shown." }));
     select.addEventListener("change", () => go(select.value));
     document.addEventListener("keydown", (e) => {
       if (!(MAC ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;

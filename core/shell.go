@@ -233,10 +233,10 @@ var ansiEscapes = map[byte]byte{
 	'\\': '\\', '\'': '\'', '"': '"', '?': '?',
 }
 
-// digits reads up to max digits of the base from the start of text. It
-// returns their value and how many there were.
-func digits(text string, base, max int) (value rune, n int) {
-	for n < len(text) && n < max {
+// digits reads at most limit digits of the base from the start of text.
+// It returns their value and how many there were.
+func digits(text string, base, limit int) (value rune, n int) {
+	for n < len(text) && n < limit {
 		digit, err := strconv.ParseUint(text[n:n+1], base, 8)
 		if err != nil {
 			break

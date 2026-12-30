@@ -17,18 +17,18 @@ const (
 // zoomStep returns the size after a change: the next larger one, the next
 // smaller one, or the actual size.
 func zoomStep(now float64, change string) float64 {
-	const close = 0.001 // a size read back from a web view is not exact
+	const slack = 0.001 // a size read back from a web view is not exact
 	switch change {
 	case ZoomIn:
 		for _, level := range zoomLevels {
-			if level > now+close {
+			if level > now+slack {
 				return level
 			}
 		}
 		return zoomLevels[len(zoomLevels)-1]
 	case ZoomOut:
 		for i := len(zoomLevels) - 1; i >= 0; i-- {
-			if zoomLevels[i] < now-close {
+			if zoomLevels[i] < now-slack {
 				return zoomLevels[i]
 			}
 		}

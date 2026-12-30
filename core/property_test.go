@@ -10,6 +10,9 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 // The property test: random renames of random names in a real folder.
@@ -65,7 +68,7 @@ func variant(r *rand.Rand, name string) string {
 	case 4:
 		return normForm(name, false)
 	}
-	return strings.Title(name)
+	return cases.Title(language.Und, cases.NoLower).String(name)
 }
 
 func normForm(s string, nfd bool) string {
@@ -131,7 +134,7 @@ func makeFiles(t testing.TB, r *rand.Rand, dir string, nasty bool) []made {
 		alone := noCompanion(dir, name)
 		if r.Intn(6) == 0 {
 			if os.Mkdir(path, 0o755) == nil {
-				os.WriteFile(filepath.Join(path, "inner"), []byte(id), 0o644)
+				must(t, os.WriteFile(filepath.Join(path, "inner"), []byte(id), 0o644))
 				alone()
 			}
 			continue
@@ -140,7 +143,8 @@ func makeFiles(t testing.TB, r *rand.Rand, dir string, nasty bool) []made {
 		if err != nil {
 			continue // a name this volume refuses: the run goes on without it
 		}
-		f.WriteString(id)
+		_, err = f.WriteString(id)
+		must(t, err)
 		f.Close()
 		alone()
 	}
@@ -173,10 +177,10 @@ func oracle(t testing.TB, base string, files []made, target map[string]string) (
 		path := filepath.Join(dir, m.name)
 		alone := noCompanion(dir, m.name)
 		if m.isDir {
-			os.Mkdir(path, 0o755)
-			os.WriteFile(filepath.Join(path, "inner"), []byte(strings.TrimPrefix(m.id, "D")), 0o644)
+			must(t, os.Mkdir(path, 0o755))
+			must(t, os.WriteFile(filepath.Join(path, "inner"), []byte(strings.TrimPrefix(m.id, "D")), 0o644))
 		} else {
-			os.WriteFile(path, []byte(m.id), 0o644)
+			must(t, os.WriteFile(path, []byte(m.id), 0o644))
 		}
 		alone()
 	}
@@ -264,13 +268,13 @@ func applyUndoProperty(t *testing.T, base string, runs int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(probe, "\u13a0"), nil, 0o644)
+	must(t, os.WriteFile(filepath.Join(probe, "\u13a0"), nil, 0o644))
 	_, err = os.Lstat(filepath.Join(probe, "\uab70"))
 	cherokeeApart := err != nil
 	// The file systems of Linux, and NTFS, hold é written as one code
 	// point and as two under two names. The engine takes them for one name
 	// on every system (see nameKeys), which is stricter than such a volume.
-	os.WriteFile(filepath.Join(probe, "e\u0301"), nil, 0o644)
+	must(t, os.WriteFile(filepath.Join(probe, "e\u0301"), nil, 0o644))
 	_, err = os.Lstat(filepath.Join(probe, "\u00e9"))
 	formsApart := err != nil
 	os.RemoveAll(probe)

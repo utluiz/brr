@@ -15,7 +15,7 @@ import (
 func below(t *testing.T, dir string) string {
 	t.Helper()
 	var out []string
-	filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	must(t, filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || path == dir {
 			return err
 		}
@@ -26,7 +26,7 @@ func below(t *testing.T, dir string) string {
 		}
 		out = append(out, rel)
 		return nil
-	})
+	}))
 	return strings.Join(out, " ")
 }
 
@@ -45,7 +45,7 @@ type renamed struct {
 func TestSubfoldersAreRenamedWithWhatIsInThemAndUndone(t *testing.T) {
 	_, server, dir, _ := session(t, "album/", "album/art/", "notes.txt")
 	for _, name := range []string{"album/01.mp3", "album/art/cover.jpg"} {
-		os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(name), 0o644)
+		must(t, os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(name), 0o644))
 	}
 	before := below(t, dir)
 
@@ -98,8 +98,8 @@ func TestARenameTheSystemRefusesLeavesTheFolderAsItWas(t *testing.T) {
 		t.Fatalf("the preview: %d changes: %s; %+v", preview.Changes, names(preview), preview.Problems)
 	}
 	shut := filepath.Join(dir, "shut")
-	os.Chmod(shut, 0o555)
-	t.Cleanup(func() { os.Chmod(shut, 0o755) })
+	must(t, os.Chmod(shut, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(shut, 0o755) })
 	before := below(t, dir)
 
 	var done renamed
@@ -123,7 +123,7 @@ func TestARenameTheSystemRefusesLeavesTheFolderAsItWas(t *testing.T) {
 func TestAListLongerThanTheItemsIsAWarningOfThePreview(t *testing.T) {
 	_, server, _, _ := session(t, "a.txt", "b.txt")
 	list := filepath.Join(t.TempDir(), "names.txt")
-	os.WriteFile(list, []byte("one\ntwo\nthree\nfour\n"), 0o644)
+	must(t, os.WriteFile(list, []byte("one\ntwo\nthree\nfour\n"), 0o644))
 	var state State
 	if status := call(t, server, "/api/import", map[string]string{"text": "actions:\n  - type: names_from_list\n    file: " + list + "\n"}, &state); status != 200 {
 		t.Fatalf("import: status %d", status)

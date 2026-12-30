@@ -97,8 +97,8 @@ func TestUndoAgainAfterAFailedUndo(t *testing.T) {
 // The mark that a run was undone must survive a last line cut by a crash.
 func TestUndoTwiceAfterACrashCutALine(t *testing.T) {
 	dir, history := t.TempDir(), t.TempDir()
-	os.WriteFile(filepath.Join(dir, "ab"), []byte("was ba"), 0o644)
-	os.WriteFile(filepath.Join(dir, "ba"), []byte("was ab"), 0o644)
+	must(t, os.WriteFile(filepath.Join(dir, "ab"), []byte("was ba"), 0o644))
+	must(t, os.WriteFile(filepath.Join(dir, "ba"), []byte("was ab"), 0o644))
 	journal := filepath.Join(history, "20260101-000000.000-1.jsonl")
 	lines := fmt.Sprintf(`{"brr_journal":1,"ops":3}
 {"op":{"dir":%[1]q,"from":"ab","to":".brr-1.tmp","item":0}}
@@ -129,7 +129,7 @@ func TestUndoLeavesAFailedStepAlone(t *testing.T) {
 	touch(t, dir, "a", "b")
 	plan := scanAndPreview(t, dir, `  - {type: add_prefix, text: x}`)
 	os.Remove(filepath.Join(dir, "b")) // after the preview, b goes and someone else's xb appears
-	os.WriteFile(filepath.Join(dir, "xb"), []byte("not ours"), 0o644)
+	must(t, os.WriteFile(filepath.Join(dir, "xb"), []byte("not ours"), 0o644))
 	hook := func(from, to string) error {
 		if filepath.Base(from) == "xa" { // the rollback cannot put a back
 			return denied(from, to)
@@ -159,7 +159,7 @@ func TestUndoRefusesADamagedJournal(t *testing.T) {
 {"done":2}
 {"finished":true}
 `, dir)
-	os.WriteFile(journal, []byte(lines), 0o600)
+	must(t, os.WriteFile(journal, []byte(lines), 0o600))
 	report := Undo(context.Background(), journal, ApplyOptions{})
 	if report.OK() || listing(t, dir) != "xa=xa xb=xb xc=xc" {
 		t.Errorf("a journal with a step missing was used: %+v, %s", report, listing(t, dir))

@@ -90,7 +90,7 @@ func parseYAML(data []byte) (root *node, line, col int, p *Problem) {
 	var doc yaml.Node
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	err := dec.Decode(&doc)
-	if err == io.EOF {
+	if errors.Is(err, io.EOF) {
 		err = nil // an empty file; reported below
 	}
 	if err == nil && doc.Kind == yaml.DocumentNode {
@@ -99,7 +99,7 @@ func parseYAML(data []byte) (root *node, line, col int, p *Problem) {
 			prob := problem("config.syntax", "",
 				Message{"problem.config.syntax.yaml_documents", "The file holds more than one YAML document; only one chain can be read", "Rules read from YAML that holds several documents, parted by ---; chain: the whole list of rules."})
 			return nil, second.Line, 0, &prob
-		} else if more != io.EOF {
+		} else if !errors.Is(more, io.EOF) {
 			err = more
 		}
 	}
@@ -383,7 +383,7 @@ func parseJSON(data []byte) (root *node, line, col int, p *Problem) {
 		}
 		line, col := position(offset)
 		var msg any = err
-		if err == io.EOF || errors.Is(err, io.ErrUnexpectedEOF) {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 			msg = because(Message{"reason.json.ends_early", "the file ends too early", "Why rules in JSON cannot be read, after a colon: the text stops before the rules are complete."})
 		}
 		prob := problem("config.syntax", "",

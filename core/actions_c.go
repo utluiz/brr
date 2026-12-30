@@ -259,7 +259,7 @@ func (a *Numbering) Compile() (Transform, []Problem) {
 		if a.Uppercase && a.Format != "custom" {
 			number = strings.ToUpper(number)
 		}
-		between, err := sep.expand(ctx, nil)
+		between, err := sep.expand(ctx)
 		if err != nil {
 			return text, err
 		}
@@ -396,7 +396,7 @@ func (a *Random) Compile() (Transform, []Problem) {
 				return text, err
 			}
 		}
-		between, err := sep.expand(ctx, nil)
+		between, err := sep.expand(ctx)
 		if err != nil {
 			return text, err
 		}
@@ -417,7 +417,7 @@ func (ctx *FileCtx) rng(seed int) *rand.Rand {
 	if ctx.rngs == nil {
 		ctx.rngs = map[int]*rand.Rand{}
 	}
-	r := rand.New(rand.NewPCG(a, h.Sum64()))
+	r := rand.New(rand.NewPCG(a, h.Sum64())) //nolint:gosec // no secret: a file draws the same values again, on purpose
 	ctx.rngs[ctx.step] = r
 	return r
 }
@@ -525,7 +525,7 @@ func (a *AddDate) Compile() (Transform, []Problem) {
 			t = t.UTC()
 		}
 		t = shift.Apply(t)
-		between, err := sep.expand(ctx, nil)
+		between, err := sep.expand(ctx)
 		if err != nil {
 			return text, err
 		}
@@ -573,7 +573,7 @@ func (a *AddFolderName) Compile() (Transform, []Problem) {
 		return nil, ps
 	}
 	return func(text string, ctx *FileCtx) (string, error) {
-		between, err := sep.expand(ctx, nil)
+		between, err := sep.expand(ctx)
 		if err != nil {
 			return text, err
 		}

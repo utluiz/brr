@@ -19,6 +19,14 @@ import (
 	"brr/panels"
 )
 
+// must stops the test when a step of its setup fails.
+func must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // session starts an app on a folder of its own with a few files in it,
 // all of them selected.
 func session(t *testing.T, names ...string) (app *App, server http.Handler, dir, stateDir string) {
@@ -478,8 +486,8 @@ func TestOnlySelectedFilesAreRenamed(t *testing.T) {
 	}
 	// Another folder starts with nothing selected.
 	sub := filepath.Join(dir, "sub")
-	os.Mkdir(sub, 0o755)
-	os.WriteFile(filepath.Join(sub, "x.txt"), nil, 0o644)
+	must(t, os.Mkdir(sub, 0o755))
+	must(t, os.WriteFile(filepath.Join(sub, "x.txt"), nil, 0o644))
 	call(t, server, "/api/open", map[string]string{"path": sub}, &p)
 	if p.Selected != 0 || p.Total != 1 {
 		t.Errorf("new folder: %d selected of %d", p.Selected, p.Total)
@@ -577,8 +585,8 @@ func TestMenuRequests(t *testing.T) {
 func TestSettingsLastBetweenRuns(t *testing.T) {
 	app, server, dir, stateDir := session(t, "a.txt", "b.txt")
 	sub := filepath.Join(dir, "sub")
-	os.Mkdir(sub, 0o755)
-	os.WriteFile(filepath.Join(sub, "c.txt"), nil, 0o644)
+	must(t, os.Mkdir(sub, 0o755))
+	must(t, os.WriteFile(filepath.Join(sub, "c.txt"), nil, 0o644))
 
 	state := panels.Default()
 	state.Add.Prefix = "new_"
@@ -686,7 +694,7 @@ func TestRulesLastBetweenRuns(t *testing.T) {
 		"other":  `[1, 2]`,
 	} {
 		stateDir := t.TempDir()
-		os.WriteFile(filepath.Join(stateDir, "rules.json"), []byte(content), 0o644)
+		must(t, os.WriteFile(filepath.Join(stateDir, "rules.json"), []byte(content), 0o644))
 		if got := steps(New(stateDir)); len(got) != 0 {
 			t.Errorf("%s: the run starts with %+v", name, got)
 		}
@@ -718,7 +726,7 @@ func TestSettingsThatCannotBeTrusted(t *testing.T) {
 		"partial": `{"mode": "recipe"}`,
 	} {
 		stateDir := t.TempDir()
-		os.WriteFile(filepath.Join(stateDir, "settings.json"), []byte(content), 0o644)
+		must(t, os.WriteFile(filepath.Join(stateDir, "settings.json"), []byte(content), 0o644))
 		app := New(stateDir)
 		var s State
 		if status := call(t, app.Handler(Frontend()), "/api/state", nil, &s); status != http.StatusOK {

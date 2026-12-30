@@ -41,7 +41,8 @@ mise run test                          # engine, panels, app API, CLI, packaging
 mise run test -- -run TestNumbering    # only the tests that match
 mise run test:window                   # the hidden app window, used as a person would: clicks, keys, menus; pictures in dist/check/
 mise run test:volumes                  # renames on disk images of APFS, HFS+, exFAT and FAT32 (macOS only, about a minute)
-mise run check                         # formatting, vet for macOS, Windows and Linux, no-GPL licence rule
+mise run check                         # formatting, vet and code analysis for macOS, Windows and Linux, no-GPL licence rule
+mise run lint                          # the code analysis alone: golangci-lint, with the rules of .golangci.yml
 mise run test:linux                    # the tests and the window check on Ubuntu, in Docker
 mise run test:windows                  # builds the tests as .exe files in dist/windows-tests/
 ```

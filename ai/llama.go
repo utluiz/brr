@@ -269,14 +269,14 @@ func written(template string, turns []Message) string {
 }
 
 // Size writes a number of bytes as a person reads it: 18 MB, 1.1 GB.
-func Size(bytes int64) string {
+func Size(n int64) string {
 	switch {
-	case bytes >= 950_000_000:
-		return strconv.FormatFloat(float64(bytes)/1e9, 'f', 1, 64) + " GB"
-	case bytes >= 1_000_000:
-		return strconv.FormatFloat(float64(bytes)/1e6, 'f', 0, 64) + " MB"
+	case n >= 950_000_000:
+		return strconv.FormatFloat(float64(n)/1e9, 'f', 1, 64) + " GB"
+	case n >= 1_000_000:
+		return strconv.FormatFloat(float64(n)/1e6, 'f', 0, 64) + " MB"
 	}
-	return strconv.FormatInt(max(bytes/1000, 1), 10) + " KB"
+	return strconv.FormatInt(max(n/1000, 1), 10) + " KB"
 }
 
 // Dir is the folder the local models are kept in: "ai" in the state

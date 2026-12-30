@@ -13,7 +13,7 @@ import (
 func under(t *testing.T, dir string) string {
 	t.Helper()
 	var out []string
-	filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	must(t, filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || path == dir {
 			return err
 		}
@@ -24,7 +24,7 @@ func under(t *testing.T, dir string) string {
 		}
 		out = append(out, rel)
 		return nil
-	})
+	}))
 	return strings.Join(out, " ")
 }
 
@@ -99,8 +99,8 @@ func TestACommandThatTheSystemRefusesChangesNothing(t *testing.T) {
 	dir := folder(t)
 	plant(t, dir, "open/a.txt", "open/b.txt", "shut/c.txt")
 	shut := filepath.Join(dir, "shut")
-	os.Chmod(shut, 0o555)
-	t.Cleanup(func() { os.Chmod(shut, 0o755) })
+	must(t, os.Chmod(shut, 0o555))
+	t.Cleanup(func() { _ = os.Chmod(shut, 0o755) })
 	before := under(t, dir)
 
 	code, out, errOut := cli(t, dir, "", "--add-prefix", "x_", "--apply", "--", "open/a.txt", "open/b.txt", "shut/c.txt")
@@ -117,7 +117,7 @@ func TestACommandThatTheSystemRefusesChangesNothing(t *testing.T) {
 func TestAListLongerThanTheFilesIsSaid(t *testing.T) {
 	dir := folder(t, "a.txt", "b.txt")
 	list := filepath.Join(t.TempDir(), "names.txt")
-	os.WriteFile(list, []byte("one\ntwo\nthree\nfour\n"), 0o644)
+	must(t, os.WriteFile(list, []byte("one\ntwo\nthree\nfour\n"), 0o644))
 	code, out, errOut := cli(t, dir, "", "--names-from-list", list, "--in", ".")
 	if code != exitOK || !strings.Contains(out, "a.txt → one.txt") || !strings.Contains(out+errOut, "2 of the 4 lines in the list will not be used") {
 		t.Errorf("exit %d\n%s%s", code, out, errOut)

@@ -83,10 +83,10 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 			return fail(say("session.folder.no_dialog", "No folder dialog here; type the path instead", "Shown at the foot of the window when Browse… is asked where the system has no folder dialog to offer; the path is typed instead.")), http.StatusNotImplemented
 		}
 		a.mu.Unlock() // the dialog may stay open for a long time
-		path, ok := a.Browse()
+		folder, ok := a.Browse()
 		a.mu.Lock()
 		if ok {
-			a.open(path, false)
+			a.open(folder, false)
 		}
 		return a.preview(ok, false), 0
 	})
@@ -105,12 +105,12 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 			}
 		}
 		a.mu.Unlock() // the dialog may stay open for a long time
-		path, ok := a.PickFile(dir)
+		file, ok := a.PickFile(dir)
 		a.mu.Lock()
 		if !ok {
-			path = ""
+			file = ""
 		}
-		return map[string]string{"path": path}, 0
+		return map[string]string{"path": file}, 0
 	})
 	post(mux, "/api/panels", a, func(in struct {
 		State       *panels.State `json:"state"`
@@ -295,9 +295,9 @@ func (a *App) export() map[string]string {
 
 // isFolder reports whether a path that a page sent is a full path to a
 // folder that is there.
-func isFolder(path string) bool {
-	info, err := os.Stat(path)
-	return filepath.IsAbs(path) && err == nil && info.IsDir()
+func isFolder(name string) bool {
+	info, err := os.Stat(name)
+	return filepath.IsAbs(name) && err == nil && info.IsDir()
 }
 
 // plainPaths keeps the mux from redirecting: it would send an address
@@ -402,8 +402,8 @@ func (a *App) locked(fn func(r *http.Request) (any, int)) http.HandlerFunc {
 }
 
 // post registers a handler that reads its input from a JSON body.
-func post[In any](mux *http.ServeMux, path string, a *App, fn func(In) (any, int)) {
-	mux.HandleFunc("POST "+path, a.locked(func(r *http.Request) (any, int) {
+func post[In any](mux *http.ServeMux, route string, a *App, fn func(In) (any, int)) {
+	mux.HandleFunc("POST "+route, a.locked(func(r *http.Request) (any, int) {
 		var in In
 		if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<20)).Decode(&in); err != nil {
 			return fail("The request could not be read: " + err.Error()), http.StatusBadRequest
@@ -470,9 +470,9 @@ func places() []Place {
 // subfolders lists the folders inside a folder, for the tree. It reads
 // the folder once and asks nothing about each entry, which keeps it quick
 // on a network share.
-func subfolders(path string, hidden bool) []Place {
+func subfolders(folder string, hidden bool) []Place {
 	out := []Place{}
-	entries, err := os.ReadDir(path)
+	entries, err := os.ReadDir(folder)
 	if err != nil {
 		return out
 	}
@@ -482,12 +482,12 @@ func subfolders(path string, hidden bool) []Place {
 		}
 		isDir := e.IsDir()
 		if e.Type()&os.ModeSymlink != 0 {
-			if info, err := os.Stat(filepath.Join(path, e.Name())); err == nil {
+			if info, err := os.Stat(filepath.Join(folder, e.Name())); err == nil {
 				isDir = info.IsDir()
 			}
 		}
 		if isDir {
-			out = append(out, Place{e.Name(), filepath.Join(path, e.Name())})
+			out = append(out, Place{e.Name(), filepath.Join(folder, e.Name())})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })

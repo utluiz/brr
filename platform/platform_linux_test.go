@@ -4,6 +4,7 @@ package platform
 
 import (
 	"bytes"
+	"errors"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -48,7 +49,7 @@ func TestOnTheScreen(t *testing.T) {
 		folder bool
 	}{{"folder", "", true}, {"text file", "txt", false}, {"unknown file", "zzqq", false}, {"no extension", "", false}} {
 		data, err := Icon(kind.ext, kind.folder, 32)
-		if err == ErrUnsupported {
+		if errors.Is(err, ErrUnsupported) {
 			t.Skipf("%s: the icon theme has no icon in colour (is adwaita-icon-theme installed?)", kind.name)
 		}
 		if err != nil {
@@ -77,7 +78,7 @@ func TestNothingToDo(t *testing.T) {
 	if err := CopyFiles(nil, false); err == nil {
 		t.Error("CopyFiles of nothing reports no error")
 	}
-	if err := QuickLook([]string{"/x"}); err != ErrUnsupported {
+	if err := QuickLook([]string{"/x"}); !errors.Is(err, ErrUnsupported) {
 		t.Errorf("QuickLook: %v", err)
 	}
 	if err := ChooseApp(filepath.Join(t.TempDir(), "missing")); err == nil {
@@ -136,11 +137,11 @@ func standIn(t *testing.T, name string, path dbus.ObjectPath, iface string, serv
 	if err != nil || reply != dbus.RequestNameReplyPrimaryOwner {
 		t.Skipf("%s is taken by the desktop", name)
 	}
-	t.Cleanup(func() { bus.ReleaseName(name) })
+	t.Cleanup(func() { _, _ = bus.ReleaseName(name) })
 	if err := bus.Export(service, path, iface); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { bus.Export(nil, path, iface) })
+	t.Cleanup(func() { _ = bus.Export(nil, path, iface) })
 }
 
 func TestTheFileManagerIsAsked(t *testing.T) {

@@ -193,7 +193,7 @@ func pointer(parts ...any) string {
 		case string:
 			b.WriteString(strings.NewReplacer("~", "~0", "/", "~1").Replace(v))
 		default:
-			b.WriteString(fmt.Sprint(v))
+			fmt.Fprint(&b, v)
 		}
 	}
 	return b.String()

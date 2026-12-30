@@ -7,6 +7,7 @@ import (
 	"debug/macho"
 	"encoding/binary"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -16,16 +17,24 @@ import (
 	"testing"
 )
 
+// must stops the test when a step of its setup fails.
+func must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // program writes a minimal 64-bit Mach-O file: a header, the load commands
 // given as words, and some content.
 func program(t *testing.T, name string, cpu macho.Cpu, sub uint32, commands ...[]uint32) string {
 	t.Helper()
 	var loads bytes.Buffer
 	for _, words := range commands {
-		binary.Write(&loads, binary.LittleEndian, words)
+		must(t, binary.Write(&loads, binary.LittleEndian, words))
 	}
 	var b bytes.Buffer
-	binary.Write(&b, binary.LittleEndian, []uint32{macho.Magic64, uint32(cpu), sub, uint32(macho.TypeExec), uint32(len(commands)), uint32(loads.Len()), 0, 0})
+	must(t, binary.Write(&b, binary.LittleEndian, []uint32{macho.Magic64, uint32(cpu), sub, uint32(macho.TypeExec), uint32(len(commands)), uint32(loads.Len()), 0, 0}))
 	b.Write(loads.Bytes())
 	b.WriteString("content of " + name)
 	path := filepath.Join(t.TempDir(), name)
@@ -81,8 +90,8 @@ func TestUniversal(t *testing.T) {
 func TestBundleCarriesTheIcon(t *testing.T) {
 	dir := t.TempDir()
 	notice, icon := filepath.Join(dir, "notices"), filepath.Join(dir, "icon.icns")
-	os.WriteFile(notice, []byte("licences"), 0o644)
-	os.WriteFile(icon, []byte("icns, the picture"), 0o644)
+	must(t, os.WriteFile(notice, []byte("licences"), 0o644))
+	must(t, os.WriteFile(icon, []byte("icns, the picture"), 0o644))
 	app := filepath.Join(dir, "brr.app")
 	if err := bundle(app, "1.2.3", "com.acme.brr", "13.0", notice, icon, program(t, "arm", macho.CpuArm64, 0)); err != nil {
 		t.Fatal(err)
@@ -98,15 +107,15 @@ func TestBundleCarriesTheIcon(t *testing.T) {
 
 func TestPackLocal(t *testing.T) {
 	var signed []string
-	defer func(real func(string) error) { sign = real }(sign)
+	defer func(before func(string) error) { sign = before }(sign)
 	sign = func(path string) error { signed = append(signed, filepath.Base(path)); return nil }
 
 	dist := t.TempDir()
 	icon := filepath.Join(dist, "icon.icns")
-	os.WriteFile(filepath.Join(dist, notices), []byte("licences"), 0o644)
-	os.WriteFile(icon, []byte("icns"), 0o644)
-	os.MkdirAll(filepath.Join(dist, "release"), 0o755)
-	os.WriteFile(filepath.Join(dist, "release", "brr-1.0.0-macos.dmg"), []byte("a download"), 0o644)
+	must(t, os.WriteFile(filepath.Join(dist, notices), []byte("licences"), 0o644))
+	must(t, os.WriteFile(icon, []byte("icns"), 0o644))
+	must(t, os.MkdirAll(filepath.Join(dist, "release"), 0o755))
+	must(t, os.WriteFile(filepath.Join(dist, "release", "brr-1.0.0-macos.dmg"), []byte("a download"), 0o644))
 
 	icons := filepath.Join(dist, "hicolor")
 	if runtime.GOOS == "linux" {
@@ -125,10 +134,10 @@ func TestPackLocal(t *testing.T) {
 
 	// The programs of this Mac's processor, each with the oldest macOS it runs on.
 	built := filepath.Join(dist, "macos-"+runtime.GOARCH)
-	os.MkdirAll(built, 0o755)
+	must(t, os.MkdirAll(built, 0o755))
 	cpu := map[string]macho.Cpu{"arm64": macho.CpuArm64, "amd64": macho.CpuAmd64}[runtime.GOARCH]
-	os.Rename(program(t, "cli", cpu, 0, []uint32{0x32, 24, 1, 12 << 16, 15 << 16, 0}), filepath.Join(built, "brr"))
-	os.Rename(program(t, "app", cpu, 0, []uint32{0x32, 24, 1, 13 << 16, 15 << 16, 0}), filepath.Join(built, "brr-gui"))
+	must(t, os.Rename(program(t, "cli", cpu, 0, []uint32{0x32, 24, 1, 12 << 16, 15 << 16, 0}), filepath.Join(built, "brr")))
+	must(t, os.Rename(program(t, "app", cpu, 0, []uint32{0x32, 24, 1, 13 << 16, 15 << 16, 0}), filepath.Join(built, "brr-gui")))
 	if err := pack(dist, "1.2.3", "com.acme.brr", icon, icons, true); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +195,7 @@ func TestInfoPlist(t *testing.T) {
 	var key, element string
 	for {
 		token, err := d.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
@@ -232,7 +241,7 @@ func TestInfoPlist(t *testing.T) {
 func TestZipAndChecksums(t *testing.T) {
 	dir := t.TempDir()
 	tool := filepath.Join(dir, "tool")
-	os.WriteFile(tool, []byte("#!/bin/sh\n"), 0o644)
+	must(t, os.WriteFile(tool, []byte("#!/bin/sh\n"), 0o644))
 	out := filepath.Join(dir, "tool.zip")
 	if err := zipFiles(out, entry{"brr", tool, 0o755}, entry{"NOTICES.txt", tool, 0o644}); err != nil {
 		t.Fatal(err)

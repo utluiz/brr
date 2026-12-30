@@ -10,7 +10,7 @@ import (
 // time through this call, so created is zero.
 func fileTimes(info os.FileInfo) (created, accessed time.Time) {
 	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		accessed = time.Unix(int64(st.Atim.Sec), int64(st.Atim.Nsec))
+		accessed = time.Unix(st.Atim.Unix())
 	}
 	return created, accessed
 }

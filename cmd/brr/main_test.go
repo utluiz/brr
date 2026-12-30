@@ -10,6 +10,14 @@ import (
 	"testing"
 )
 
+// must stops the test when a step of its setup fails.
+func must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // cli runs the program in dir and returns its exit code and output.
 func cli(t *testing.T, dir string, stdin string, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
@@ -99,7 +107,7 @@ func TestErrorsNameTheFlag(t *testing.T) {
 func TestErrorsNameTheFileLine(t *testing.T) {
 	dir := folder(t, "a.txt")
 	config := "version: 1\nactions:\n  - type: regex\n    pattern: \"(\"\n  - type: replace\n    fnd: x\n"
-	os.WriteFile(filepath.Join(dir, "job.yaml"), []byte(config), 0o644)
+	must(t, os.WriteFile(filepath.Join(dir, "job.yaml"), []byte(config), 0o644))
 	code, _, errOut := cli(t, dir, "", "-c", "job.yaml", "--", "a.txt")
 	if code != exitUsage {
 		t.Fatalf("exit %d", code)
@@ -119,9 +127,9 @@ func TestExportAndImportRoundTrip(t *testing.T) {
 	dir := folder(t)
 	args := []string{"--replace", "it's", "--with", `a "b"`, "--ignore-case", "--insert", "x", "--at", "-2", "--enabled=false"}
 	_, yaml, _ := cli(t, dir, "", append(args, "--print", "yaml")...)
-	os.WriteFile(filepath.Join(dir, "job.yaml"), []byte(yaml), 0o644)
+	must(t, os.WriteFile(filepath.Join(dir, "job.yaml"), []byte(yaml), 0o644))
 	_, jsonText, _ := cli(t, dir, "", "-c", "job.yaml", "--print", "json")
-	os.WriteFile(filepath.Join(dir, "job.json"), []byte(jsonText), 0o644)
+	must(t, os.WriteFile(filepath.Join(dir, "job.json"), []byte(jsonText), 0o644))
 	if !json.Valid([]byte(jsonText)) {
 		t.Fatalf("not JSON: %s", jsonText)
 	}
@@ -187,7 +195,7 @@ func TestFilesFromStandardInput(t *testing.T) {
 
 func TestSelectionRules(t *testing.T) {
 	dir := folder(t, "a.jpg", "b.png", ".hidden.jpg")
-	os.Mkdir(filepath.Join(dir, "sub.jpg"), 0o755)
+	must(t, os.Mkdir(filepath.Join(dir, "sub.jpg"), 0o755))
 	_, out, _ := cli(t, dir, "", "--add-prefix", "x", "--in", ".", "--include", "*.jpg", "--kind", "files")
 	if out != "a.jpg → xa.jpg\n1 of 1 items would be renamed. Add --apply to rename them.\n" {
 		t.Errorf("got:\n%s", out)

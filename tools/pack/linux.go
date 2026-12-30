@@ -76,8 +76,8 @@ func packLocalLinux(dist, version, id, icons, noticesPath string) error {
 		if err != nil {
 			return err
 		}
-		for _, path := range made {
-			fmt.Println(path)
+		for _, file := range made {
+			fmt.Println(file)
 		}
 		return nil
 	}

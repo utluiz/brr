@@ -1248,12 +1248,10 @@ const panelsUI = (() => {
     menus = state.menus;
     if (state.zooms) shell.zoomKeys();
 
-    // A label's tooltip and text also describe the control next to it.
-    document.querySelectorAll(".fields > label, .line > label:not(.check)").forEach((l) => {
-      const control = l.nextElementSibling;
-      if (!control?.matches("input, select")) return;
-      if (!control.title) control.title = l.title;
-      if (!control.getAttribute("aria-label")) control.setAttribute("aria-label", l.textContent.trim());
+    // A label's tooltip also describes the control it is for. Its text is
+    // the control's name already: the page ties the two with for and id.
+    document.querySelectorAll("label[for]").forEach((l) => {
+      if (l.control && !l.control.title) l.control.title = l.title;
     });
     document.querySelectorAll("input[data-reads]").forEach((input) => reads(input, input.dataset.reads));
     // The tooltip of a text that always reads {tokens} says how to list them.

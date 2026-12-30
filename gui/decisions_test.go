@@ -85,7 +85,7 @@ func TestRulesThatCannotBeReadAreKept(t *testing.T) {
 	} {
 		stateDir := t.TempDir()
 		rules := filepath.Join(stateDir, "rules.json")
-		os.WriteFile(rules, []byte(content), 0o644)
+		must(t, os.WriteFile(rules, []byte(content), 0o644))
 		app := New(stateDir)
 		app.Open(t.TempDir())
 		server := app.Handler(Frontend())
@@ -267,7 +267,7 @@ func TestUnfilledStepsAreSkippedByThePanels(t *testing.T) {
 	_, server, _, _ := session(t, "a.txt")
 	actions := func(s State) int {
 		var chain struct{ Actions []json.RawMessage }
-		json.Unmarshal(s.Chain, &chain)
+		must(t, json.Unmarshal(s.Chain, &chain))
 		return len(chain.Actions)
 	}
 	call(t, server, "/api/mode", map[string]string{"id": "recipe"}, nil)
@@ -499,7 +499,7 @@ func TestUndoAfterARollbackThatFailed(t *testing.T) {
 		}
 		taken = []string{filepath.Join(dir, first), filepath.Join(dir, "x_"+second)}
 		for _, path := range taken {
-			os.WriteFile(path, []byte("another"), 0o644)
+			must(t, os.WriteFile(path, []byte("another"), 0o644))
 		}
 	}
 	var done struct {

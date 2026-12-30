@@ -215,7 +215,7 @@ func (a *Insert) Compile() (Transform, []Problem) {
 		return nil, ps
 	}
 	return func(text string, ctx *FileCtx) (string, error) {
-		add, err := t.expand(ctx, nil)
+		add, err := t.expand(ctx)
 		if err != nil {
 			return text, err
 		}

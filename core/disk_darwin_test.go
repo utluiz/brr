@@ -26,7 +26,7 @@ func TestALockedFileStopsTheRunAndIsRolledBack(t *testing.T) {
 		if err := syscall.Chflags(locked, finderLock); err != nil {
 			t.Skipf("this folder does not take the lock: %v", err)
 		}
-		t.Cleanup(func() { syscall.Chflags(locked, 0) })
+		t.Cleanup(func() { _ = syscall.Chflags(locked, 0) })
 		before := tree(t, dir)
 
 		plan := scanAndPreview(t, dir, `  - {type: add_prefix, text: x_}`)
@@ -61,7 +61,7 @@ func TestUndoMeetsAFileThatWasLockedSince(t *testing.T) {
 	if err := syscall.Chflags(locked, finderLock); err != nil {
 		t.Skipf("this folder does not take the lock: %v", err)
 	}
-	t.Cleanup(func() { syscall.Chflags(locked, 0) })
+	t.Cleanup(func() { _ = syscall.Chflags(locked, 0) })
 
 	undo := Undo(context.Background(), report.Journal, ApplyOptions{})
 	if undo.OK() || undo.Renamed != 2 || len(undo.Problems) == 0 || !strings.Contains(undo.Problems[0].Message, "x_b.txt") {
@@ -71,7 +71,7 @@ func TestUndoMeetsAFileThatWasLockedSince(t *testing.T) {
 	if got := tree(t, dir); !slices.Equal(got, want) {
 		t.Fatalf("after the undo that met the lock:\n got  %s\n want %s", got, want)
 	}
-	syscall.Chflags(locked, 0)
+	must(t, syscall.Chflags(locked, 0))
 	if again := Undo(context.Background(), report.Journal, ApplyOptions{}); !again.OK() || again.Renamed != 1 {
 		t.Fatalf("undo once the lock is off: %+v", again)
 	}

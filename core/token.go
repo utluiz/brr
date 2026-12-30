@@ -376,12 +376,13 @@ func groupText(group *regexp2.Group) (string, int) {
 	return group.String(), group.Index
 }
 
-// expand produces the text for one file. g holds the groups of the current
-// match, or is nil when the field is not a replacement.
-func (t *Template) expand(ctx *FileCtx, g groups) (string, error) { return t.write(ctx, g, nil) }
+// expand produces the text for one file, in a field that is not a
+// replacement.
+func (t *Template) expand(ctx *FileCtx) (string, error) { return t.write(ctx, nil, nil) }
 
-// write is expand that also says on e, piece by piece, where the text
-// comes from (see trace.go): a group of the match is text of the name
+// write is expand for a replacement as well: g holds the groups of the
+// current match, or is nil. It also says on e, piece by piece, where the
+// text comes from (see trace.go): a group of the match is text of the name
 // that is kept, {name} and {ext} are text of the old name, and the rest
 // is added.
 func (t *Template) write(ctx *FileCtx, g groups, e *edit) (string, error) {
@@ -585,7 +586,7 @@ func dateToken(source string) func(ctx *FileCtx, option string) (string, error) 
 	return func(ctx *FileCtx, option string) (string, error) {
 		t, err := ctx.date(source)
 		if err != nil {
-			return "", nil // an empty value, so that {created|unknown} works
+			return "", nil //nolint:nilerr // an empty value, so that {created|unknown} works
 		}
 		if option == "" {
 			option = "YYYY-MM-DD"

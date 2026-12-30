@@ -1,5 +1,7 @@
 [tools]
 go = "1.27.1"
+# The code analysis of the Go code: mise run lint. Its rules are in .golangci.yml.
+golangci-lint = "2.16.0"
 
 # resvg draws the icon artwork: mise run icons. It is named by address because
 # mise's own entry installs the Intel build on Apple Silicon, which needs Rosetta.
@@ -54,8 +56,17 @@ description = "Run the tests of the engine, the panels, the app and the CLI"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
 run = "go test ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/..."
 
+[tasks.lint]
+description = "Code analysis of the Go code, as built for macOS, Windows and Linux: unchecked errors, mistakes that compile, unused code. The rules are in .golangci.yml"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", GOLANGCI_LINT_CACHE = "{{config_root}}/.cache/golangci-lint" }
+run = [
+  "golangci-lint run ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+  "GOOS=windows golangci-lint run ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/...",
+  "GOOS=linux CGO_ENABLED=0 golangci-lint run --build-tags purego ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+]
+
 [tasks.check]
-description = "Formatting, vet for macOS, Windows and Linux, and the licence rule (no GPL)"
+description = "Formatting, vet and code analysis (lint) for macOS, Windows and Linux, and the licence rule (no GPL)"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
 run = [
   'test -z "$(gofmt -l core ai panels gui platform cmd tools)" || { gofmt -l core ai panels gui platform cmd tools; echo "run: gofmt -w core ai panels gui platform cmd tools"; exit 1; }',
@@ -63,6 +74,7 @@ run = [
   "GOOS=windows go vet ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/...",
   "GOOS=linux CGO_ENABLED=0 go vet -tags purego ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
   "go run ./tools/licensecheck ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+  { task = "lint" },
 ]
 
 [tasks.build]

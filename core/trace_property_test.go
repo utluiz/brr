@@ -214,9 +214,9 @@ func textOf(marks []Mark, kinds ...MarkKind) string {
 
 // subsequence reports whether the characters of a are in b, in that order.
 func subsequence(a, b string) bool {
-	x, y := []rune(a), []rune(b)
+	x := []rune(a)
 	i := 0
-	for _, r := range y {
+	for _, r := range b {
 		if i < len(x) && x[i] == r {
 			i++
 		}

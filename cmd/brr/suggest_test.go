@@ -12,9 +12,9 @@ import (
 // standIn puts stand-ins in the place of the models of this computer.
 func standIn(t *testing.T, offered ...ai.Provider) {
 	t.Helper()
-	real := models
+	before := models
 	models = func() []ai.Provider { return offered }
-	t.Cleanup(func() { models = real })
+	t.Cleanup(func() { models = before })
 }
 
 // suggest prints the actions a model proposes, in the notations of

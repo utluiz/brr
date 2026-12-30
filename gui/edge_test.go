@@ -66,7 +66,7 @@ func TestEdgePowerShellImport(t *testing.T) {
 // 4. The selection does not follow a file whose folder is renamed in the same run.
 func TestEdgeSelectionInRenamedFolder(t *testing.T) {
 	_, server, dir, _ := session(t, "sub/")
-	os.WriteFile(filepath.Join(dir, "sub", "in.txt"), nil, 0o644)
+	must(t, os.WriteFile(filepath.Join(dir, "sub", "in.txt"), nil, 0o644))
 	state := panels.Default()
 	state.Add.Prefix, state.Filters.Subfolders = "x_", true
 	var p Preview
@@ -92,7 +92,7 @@ func TestEdgePartialUndo(t *testing.T) {
 	call(t, server, "/api/panels", panelsRequest{State: state}, &p)
 	var done struct{ Preview Preview }
 	call(t, server, "/api/rename", map[string]int{"revision": p.Revision}, &done)
-	os.WriteFile(filepath.Join(dir, "b.txt"), nil, 0o644) // someone takes the old name of x_b.txt
+	must(t, os.WriteFile(filepath.Join(dir, "b.txt"), nil, 0o644)) // someone takes the old name of x_b.txt
 	call(t, server, "/api/undo", map[string]bool{}, &done)
 	var selected []string
 	for _, item := range done.Preview.Items {
@@ -113,7 +113,7 @@ func TestEdgeUndoAgain(t *testing.T) {
 	var p Preview
 	call(t, server, "/api/panels", panelsRequest{State: state}, &p)
 	call(t, server, "/api/rename", map[string]int{"revision": p.Revision}, nil)
-	os.WriteFile(filepath.Join(dir, "b.txt"), nil, 0o644) // someone takes the old name of x_b.txt
+	must(t, os.WriteFile(filepath.Join(dir, "b.txt"), nil, 0o644)) // someone takes the old name of x_b.txt
 	call(t, server, "/api/undo", map[string]bool{}, nil)
 	os.Remove(filepath.Join(dir, "b.txt")) // and gives it back
 	if again := call(t, server, "/api/undo", map[string]bool{}, nil); again != 200 {
@@ -159,9 +159,9 @@ func TestEdgeOpen(t *testing.T) {
 func TestEdgeLaterVersion(t *testing.T) {
 	stateDir := t.TempDir()
 	later := "version: 2\nactions:\n  - type: case\n    to: upper\n"
-	os.MkdirAll(filepath.Join(stateDir, "recipes"), 0o755)
-	os.WriteFile(filepath.Join(stateDir, "recipes", "later.yaml"), []byte(later), 0o644)
-	os.WriteFile(filepath.Join(stateDir, "rules.json"), []byte(`{"version":2,"actions":[{"type":"case","to":"upper"}]}`), 0o644)
+	must(t, os.MkdirAll(filepath.Join(stateDir, "recipes"), 0o755))
+	must(t, os.WriteFile(filepath.Join(stateDir, "recipes", "later.yaml"), []byte(later), 0o644))
+	must(t, os.WriteFile(filepath.Join(stateDir, "rules.json"), []byte(`{"version":2,"actions":[{"type":"case","to":"upper"}]}`), 0o644))
 	server := New(stateDir).Handler(Frontend())
 	var list struct{ Recipes []Recipe }
 	call(t, server, "/api/recipes", nil, &list)
@@ -264,7 +264,7 @@ func TestAPastedCommandWithACommentOrAnAmpersand(t *testing.T) {
 		var rules struct {
 			Actions []map[string]any `json:"actions"`
 		}
-		json.Unmarshal(s.Chain, &rules)
+		must(t, json.Unmarshal(s.Chain, &rules))
 		if len(rules.Actions) != 1 || rules.Actions[0]["type"] != "add_prefix" || rules.Actions[0]["text"] != "x_" {
 			t.Errorf("%q gave the rules %s", text, s.Chain)
 		}

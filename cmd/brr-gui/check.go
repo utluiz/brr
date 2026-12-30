@@ -111,6 +111,10 @@ const folders = () => [...document.querySelectorAll("#tree summary")];
 const marked = () => document.querySelector("#tree summary.sel")?.dataset.path;
 const inner = () => folders().some((row) => /[\\/]other[\\/]inner$/.test(row.dataset.path));
 const treeWidth = () => getComputedStyle(document.documentElement).getPropertyValue("--tree-w").trim();
+// The fields that a screen reader has no name for: no label is tied to them, and they carry none.
+const unnamed = () => [...document.querySelectorAll("input, select, textarea")]
+  .filter((field) => field.type !== "hidden" && !field.labels.length && !(field.getAttribute("aria-label") || "").trim() && !field.getAttribute("aria-labelledby"))
+  .map((field) => field.dataset.field || field.dataset.name || field.id || field.outerHTML.slice(0, 60));
 `
 
 func runCheck(pages fs.FS) int {
@@ -185,6 +189,11 @@ func runCheck(pages fs.FS) int {
 	steps := []step{
 		{name: "the page of the mode loads", wait: 30 * time.Second, page: `
 			return [shows("classic"), where() + "; secure context: " + isSecureContext + ", clipboard: " + !!navigator.clipboard];`},
+		{name: "every field has a name that a screen reader can say, and a label is tied to its field", page: `
+			const fields = document.querySelectorAll("input, select, textarea").length;
+			const label = document.querySelector('label[for="' + prefix().id + '"]');
+			return [fields > 40 && unnamed().length === 0 && label?.control === prefix(),
+				fields + " fields; without a name: " + (unnamed().join(", ") || "none") + "; the label of the prefix is " + (label ? "tied to it" : "not in the page")];`},
 		{name: "the window's size and place are kept",
 			do: func() {
 				s.window.SetSize(1200, 800)
@@ -324,6 +333,8 @@ func runCheck(pages fs.FS) int {
 			if (shows("recipe")) window.checkOldPage = true;
 			return [shows("recipe") && picked() === "notes" && counted(1) && marked() === folder && inner() && treeWidth() === "301px",
 				where() + "; " + picked() + " selected; the tree marks " + marked() + ", is " + treeWidth() + " wide and " + (inner() ? "kept" : "lost") + " its open folder"];`},
+		{name: "in Recipe every field has a name too", page: `
+			return [shows("recipe") && unnamed().length === 0, "without a name: " + (unnamed().join(", ") || "none")];`},
 		{name: "a change made just before the page is left is kept too",
 			do: func() {
 				s.window.ExecJS(`document.documentElement.style.setProperty("--tree-w", "302px"); document.querySelector("#tree").dispatchEvent(new Event("scroll"));`)

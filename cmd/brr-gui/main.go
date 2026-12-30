@@ -101,7 +101,8 @@ func main() {
 		if systemIcons() {
 			session.Icon = platform.Icon
 		}
-		log.Fatal(http.ListenAndServe(*serve, localOnly(*serve, gui.WithToken(token, session.Handler(pages)))))
+		server := &http.Server{Addr: *serve, Handler: localOnly(*serve, gui.WithToken(token, session.Handler(pages))), ReadHeaderTimeout: 10 * time.Second}
+		log.Fatal(server.ListenAndServe())
 	}
 
 	s := newShell(session, pages, false, nil)

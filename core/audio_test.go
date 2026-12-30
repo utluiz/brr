@@ -243,10 +243,10 @@ func TestAudioTokens(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		os.WriteFile(filepath.Join(dir, name), data, 0o644)
+		must(t, os.WriteFile(filepath.Join(dir, name), data, 0o644))
 	}
-	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("ID3 not a song"), 0o644)
-	os.Mkdir(filepath.Join(dir, "folder.mp3"), 0o755)
+	must(t, os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("ID3 not a song"), 0o644))
+	must(t, os.Mkdir(filepath.Join(dir, "folder.mp3"), 0o755))
 
 	names := func(chain *Chain, in Input) string {
 		var got []string
@@ -327,7 +327,7 @@ func TestAudioTokens(t *testing.T) {
 
 	// A song that cannot be read is a problem of that song alone.
 	if runtime.GOOS != "windows" && os.Getuid() != 0 {
-		os.Chmod(filepath.Join(dir, "lame-v1.mp3"), 0)
+		must(t, os.Chmod(filepath.Join(dir, "lame-v1.mp3"), 0))
 		in = scan()
 		chain.Prepare(context.Background(), &in)
 		got := names(chain, in)
@@ -496,7 +496,7 @@ func TestAudioTokensInEveryFormat(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		os.WriteFile(filepath.Join(dir, to), data, 0o644)
+		must(t, os.WriteFile(filepath.Join(dir, to), data, 0o644))
 	}
 	chain := mustCompile(t, actions(`  - {type: template, text: "{audio.track:2} {audio.artist|Unknown} - {audio.title|Untitled}"}`))
 	in, _ := Scan(context.Background(), ScanOptions{In: []string{dir}})

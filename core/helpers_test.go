@@ -26,6 +26,14 @@ func mustCompile(t *testing.T, yaml string) *Chain {
 	return chain
 }
 
+// must stops the test when a step of its setup fails.
+func must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // renameAll runs a chain over names and returns the new names.
 func renameAll(t *testing.T, yaml string, names ...string) []string {
 	t.Helper()

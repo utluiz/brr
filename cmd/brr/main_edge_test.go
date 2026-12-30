@@ -247,7 +247,7 @@ func TestJSONLinesSayWhatTheyAre(t *testing.T) {
 // "." is a way to a folder, not its name.
 func TestDotIsNotAFileToRename(t *testing.T) {
 	dir := folder(t, "a.txt")
-	os.Mkdir(filepath.Join(dir, "sub"), 0o755)
+	must(t, os.Mkdir(filepath.Join(dir, "sub"), 0o755))
 	for _, name := range []string{".", "..", "./", "sub/..", "sub/."} {
 		code, out, errOut := cli(t, dir, "", "--add-prefix", "x_", "--apply", "a.txt", name)
 		if code != exitUsage || !strings.Contains(errOut, "cannot rename "+name+":") || out != "" {

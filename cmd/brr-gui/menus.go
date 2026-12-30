@@ -193,7 +193,7 @@ func (m *menus) tools() fileTools {
 			app, err := m.app.Dialog.OpenFile().SetTitle(tr("dialog.open.app.title", "Choose an app", "Title of the system's dialog that opens from Open With → Other… on a Mac, to pick the app that opens the file.")).SetDirectory("/Applications").
 				AddFilter(tr("dialog.open.app.filter", "Apps", "Name of the file filter in the “Choose an app” dialog on a Mac: only apps can be picked."), "*.app").CanChooseFiles(true).CanChooseDirectories(false).PromptForSingleSelection()
 			if err != nil || app == "" {
-				return nil // the user changed their mind
+				return nil //nolint:nilerr // the user changed their mind
 			}
 			return application.InvokeSyncWithError(func() error { return platform.OpenWith(app, paths) })
 		},

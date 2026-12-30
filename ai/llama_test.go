@@ -349,9 +349,9 @@ func TestProvidersAreLocal(t *testing.T) {
 }
 
 func TestSize(t *testing.T) {
-	for bytes, want := range map[int64]string{1107409472: "1.1 GB", 396705472: "397 MB", 17629551: "18 MB", 1125039023: "1.1 GB", 2048: "2 KB"} {
-		if got := Size(bytes); got != want {
-			t.Errorf("%d is written %s, not %s", bytes, got, want)
+	for size, want := range map[int64]string{1107409472: "1.1 GB", 396705472: "397 MB", 17629551: "18 MB", 1125039023: "1.1 GB", 2048: "2 KB"} {
+		if got := Size(size); got != want {
+			t.Errorf("%d is written %s, not %s", size, got, want)
 		}
 	}
 }

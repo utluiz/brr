@@ -215,7 +215,7 @@ func (p *provider) Complete(ctx context.Context, prompt ai.Prompt) (string, erro
 // window waits for the answer. If Claude declines a request, the service
 // may answer it with another of its models (fallbacks).
 func (p *provider) request(prompt ai.Prompt, model string, how asked) anthropic.BetaMessageNewParams {
-	params := anthropic.BetaMessageNewParams{Model: anthropic.Model(model), MaxTokens: answerBudget}
+	params := anthropic.BetaMessageNewParams{Model: model, MaxTokens: answerBudget}
 	for _, turn := range prompt.Messages {
 		block := anthropic.NewBetaTextBlock(turn.Content)
 		switch turn.Role {

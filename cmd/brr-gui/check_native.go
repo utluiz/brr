@@ -395,7 +395,9 @@ func (t *trial) at(element string, along float64) (at point) {
 	if !ok {
 		t.fail("nothing to click for %s: %s", element, detail)
 	}
-	fmt.Sscan(detail, &at[0], &at[1])
+	if _, err := fmt.Sscan(detail, &at[0], &at[1]); err != nil {
+		t.fail("no place to click for %s: the page said %q", element, detail)
+	}
 	return at
 }
 
@@ -438,7 +440,7 @@ func (t *trial) menu(what string, at point) string {
 	}
 	// The page rounds the place of the pointer to whole pixels.
 	var x, y float64
-	fmt.Sscanf(seen[0].where, "%f,%f", &x, &y)
+	_, _ = fmt.Sscanf(seen[0].where, "%f,%f", &x, &y) // a place that cannot be read stays 0,0, and fails below
 	if math.Abs(x-at[0]) > 1 || math.Abs(y-at[1]) > 1 {
 		t.fail("%s opened its menu at %s, not at the pointer, %.0f,%.0f", what, seen[0].where, at[0], at[1])
 	}
@@ -490,8 +492,11 @@ func (t *trial) disk(what string, want []string) {
 }
 
 // picture saves what the hidden window shows, for a person or an agent to
-// look at, when --shots says where.
+// look at, when --shots says where. What is worth a picture is worth a
+// look at its fields: each has a name that a screen reader can say, those
+// that a script made included.
 func (t *trial) picture(name string) {
+	t.expect("the fields on show for "+name, `const none = unnamed(); return [none.length === 0, "these have no name: " + none.join(", ")];`)
 	if *shots == "" {
 		return
 	}
@@ -741,11 +746,12 @@ func (c *checker) nativeSteps(h *hands) []step {
 			}
 			t.note("on a checkbox and on a title, with the button let go: %s", was)
 		}),
-		h.step("typing in a field gives the selected items new names", func(t *trial) {
+		h.step("a click on the label of a field puts the cursor in the field, and typing there gives the selected items new names", func(t *trial) {
 			t.click(t.row(0), 0)
 			t.click(t.row(1), shift)
 			t.selected("Shift and a click", first, second)
-			t.click(t.field("add.prefix"), 0)
+			t.click(t.at(`document.querySelector('label[for="' + prefix().id + '"]')`, 0.5), 0)
+			t.expect("a click on the label Prefix", `return [document.activeElement === prefix(), "the cursor is in " + (document.activeElement.dataset.field || document.activeElement.tagName)];`)
 			for _, ch := range "new_" {
 				t.press(keyPress{string(ch), 0, 0}, 0)
 			}
@@ -866,7 +872,9 @@ func (c *checker) nativeSteps(h *hands) []step {
 			}
 			// The arrow is drawn before the icon: its middle is halfway from the row's edge to the icon.
 			arrow := func() (at point) {
-				fmt.Sscanf(t.read(fmt.Sprintf(`(() => { const r = %s, a = r.getBoundingClientRect(), i = r.firstElementChild.getBoundingClientRect(); return (a.left + i.left) / 2 + " " + (a.top + a.bottom) / 2; })()`, row)), "%g %g", &at[0], &at[1])
+				if _, err := fmt.Sscanf(t.read(fmt.Sprintf(`(() => { const r = %s, a = r.getBoundingClientRect(), i = r.firstElementChild.getBoundingClientRect(); return (a.left + i.left) / 2 + " " + (a.top + a.bottom) / 2; })()`, row)), "%g %g", &at[0], &at[1]); err != nil {
+					t.fail("the page gave no place for the arrow of %s: %v", row, err)
+				}
 				return at
 			}
 			t.read(fmt.Sprintf(`(() => { %s.parentElement.open = true; return ""; })()`, row))
@@ -1188,7 +1196,9 @@ func (c *checker) nativeSteps(h *hands) []step {
 		h.step("Zoom In of the View menu shows the page larger, as a browser does, and the size is kept; a right click then still opens its menu at the pointer; Command with −, = and 0 change the size too", func(t *trial) {
 			stateDir := filepath.Join(filepath.Dir(folder), "state")
 			wide := func() (width float64) {
-				fmt.Sscan(t.read(`String(innerWidth)`), &width)
+				if _, err := fmt.Sscan(t.read(`String(innerWidth)`), &width); err != nil {
+					t.fail("the page gave no width: %v", err)
+				}
 				return width
 			}
 			full := wide()
@@ -1269,13 +1279,14 @@ func (c *checker) nativeSteps(h *hands) []step {
 				var seen string
 				for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
 					// System Default is marked in Language too: the check follows the system there.
-					marks, marked := 0, false
+					marks := 0
 					for _, mark := range entries(menuMarks()) {
 						if mark == entry {
 							marks++
 						}
 					}
-					if marked = marks == 1; entry == "System Default" {
+					marked := marks == 1
+					if entry == "System Default" {
 						marked = marks == 2
 					}
 					got, looks, kept, next := t.read(page), appearanceIsDark(), s.session.Theme(), gui.New(stateDir).Theme()

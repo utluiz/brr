@@ -187,14 +187,14 @@ func randomProtocol(r *rand.Rand) *Protocol {
 			switch f.Kind {
 			case KindString:
 				if len(f.Enum) > 0 {
-					f.Set(a, f.Enum[r.Intn(len(f.Enum))])
+					_ = f.Set(a, f.Enum[r.Intn(len(f.Enum))])
 				} else {
-					f.Set(a, awkward[r.Intn(len(awkward))])
+					_ = f.Set(a, awkward[r.Intn(len(awkward))])
 				}
 			case KindInt:
-				f.Set(a, fmt.Sprint(r.Intn(20)-5))
+				_ = f.Set(a, fmt.Sprint(r.Intn(20)-5)) // a number the attribute refuses leaves it as it was
 			case KindBool:
-				f.Set(a, fmt.Sprint(r.Intn(2) == 0))
+				_ = f.Set(a, fmt.Sprint(r.Intn(2) == 0))
 			case KindScalar:
 				for _, text := range []string{"all", "first", "last", "start", "end", "auto", "3", "-2", "0"} {
 					if r.Intn(3) == 0 && f.Set(a, text) == nil {

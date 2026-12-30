@@ -19,6 +19,14 @@ import (
 	"github.com/tc-hib/winres"
 )
 
+// must stops the test when a step of its setup fails.
+func must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // sample is a picture with clear corners, half-clear edges, flat areas and
 // noise, so both kinds of run and the mask are exercised.
 func sample(size int) *image.NRGBA {
@@ -265,7 +273,7 @@ func TestSyso(t *testing.T) {
 	// The icon is under the id that Wails asks for.
 	var resources winres.ResourceSet
 	icon, _ := winres.LoadICO(bytes.NewReader(ico))
-	resources.SetIcon(winres.ID(wailsIconID), icon)
+	must(t, resources.SetIcon(winres.ID(wailsIconID), icon))
 	if resources.Get(winres.RT_GROUP_ICON, winres.ID(3), winres.LCIDNeutral) == nil {
 		t.Error("no icon group under id 3")
 	}
@@ -280,12 +288,12 @@ func tree(t *testing.T, small bool) string {
 	if err := os.MkdirAll(filepath.Join(root, artDir), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(root, artDir, "icon.svg"), art, 0o644)
+	must(t, os.WriteFile(filepath.Join(root, artDir, "icon.svg"), art, 0o644))
 	if small {
-		os.WriteFile(filepath.Join(root, artDir, "icon-small.svg"), less, 0o644)
+		must(t, os.WriteFile(filepath.Join(root, artDir, "icon-small.svg"), less, 0o644))
 	}
-	real := rasterise
-	t.Cleanup(func() { rasterise = real })
+	before := rasterise
+	t.Cleanup(func() { rasterise = before })
 	rasterise = func(svg []byte, pixels int) (*image.NRGBA, error) {
 		fill := color.NRGBA{0, 0, 255, 255}
 		if bytes.Equal(svg, less) || bytes.Equal(svg, forMac(less)) {
@@ -375,7 +383,7 @@ func TestBuild(t *testing.T) {
 		if small {
 			changed = "icon-small.svg"
 		}
-		os.WriteFile(filepath.Join(root, artDir, changed), []byte("<svg>new</svg>"), 0o644)
+		must(t, os.WriteFile(filepath.Join(root, artDir, changed), []byte("<svg>new</svg>"), 0o644))
 		if err := verify(root, nil); err == nil || !strings.Contains(err.Error(), "mise run icons") {
 			t.Errorf("small art %v: the check did not notice that %s changed: %v", small, changed, err)
 		}

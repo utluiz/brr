@@ -1,0 +1,109 @@
+# The rules of `mise run lint`. They look for defects, not for style: a rule
+# that asks for another way to write correct code is left out.
+version: "2"
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - asasalint
+    - bidichk
+    - bodyclose
+    - copyloopvar
+    - durationcheck
+    - errorlint
+    - fatcontext
+    - gocheckcompilerdirectives
+    - gocritic
+    - gosec
+    - makezero
+    - misspell
+    - nilerr
+    - nilnesserr
+    - noctx
+    - nolintlint
+    - predeclared
+    - reassign
+    - recvcheck
+    - unconvert
+    - unparam
+    - usetesting
+    - wastedassign
+  settings:
+    errcheck:
+      exclude-functions:
+        # It records a problem and returns it for the caller to add to.
+        - (*brr/core.decoder).fail
+        # A bufio.Writer keeps its error for Flush, which is checked.
+        - (*bufio.Writer).Write
+        - (*bufio.Writer).WriteByte
+        - (*bufio.Writer).WriteString
+        # Written into a buffer in memory, which takes everything.
+        - encoding/binary.Write
+        - encoding/xml.EscapeText
+        # A reply that does not arrive has nobody left to tell.
+        - (net/http.ResponseWriter).Write
+        # Its error is the system's last one, set after every call: the
+        # result says whether the call worked.
+        - (*golang.org/x/sys/windows.LazyProc).Call
+    gocritic:
+      enabled-checks:
+        - importShadow
+      disabled-checks:
+        - appendAssign # reports a slice put back where it came from
+        - ifElseChain # style
+    gosec:
+      excludes:
+        - G103 # unsafe: the calls to the system take pointers
+        - G104 # unchecked errors: errcheck's work
+        - G115 # every conversion between sizes of integer
+        # The program opens, writes and runs what its user names.
+        - G204
+        - G301
+        - G302
+        - G304
+        - G306
+        - G703
+    misspell:
+      ignore-rules:
+        - ther # Æther, in a test of letters that come apart
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    staticcheck:
+      checks:
+        - all
+        - -ST1000 # a comment on every package
+        - -ST1003 # names
+        - -ST1005 # an error's text here is a sentence that a person reads
+        - -ST1016 # one receiver name for a type
+        - -ST1020 # the form of a comment on a function,
+        - -ST1021 # on a type
+        - -ST1022 # and on a variable
+        - -QF1001 # De Morgan's law
+        - -QF1008 # an embedded field named in a selector
+    usetesting:
+      os-mkdir-temp: false # a test picks the volume its folder is on
+  exclusions:
+    presets:
+      # Close, Flush, Remove, Setenv and printing: nothing to do when they fail.
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec
+          - noctx
+      # cgo rewrites a call to C into an expression that seems compared with itself.
+      - path: platform/platform_darwin\.go
+        text: dupSubExpr
+      # A helper program runs to its end: nothing cancels it.
+      - linters:
+          - noctx
+        text: os/exec
+      # The packer walks the folder it has just made, and the md5sums file
+      # of a Debian package is MD5 by its format.
+      - path: tools/pack/linux\.go
+        text: G122|G401|G501
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

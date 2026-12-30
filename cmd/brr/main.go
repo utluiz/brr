@@ -41,8 +41,9 @@ const (
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	os.Exit(run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	code := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
 }
 
 type app struct {
@@ -215,7 +216,7 @@ func (a *app) writeJSON(v any) {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return
 	}
-	a.stdout.Write(append(data, '\n'))
+	fmt.Fprintf(a.stdout, "%s\n", data)
 }
 
 func readConfig(path string) (*core.Protocol, core.Origins, []core.Problem) {

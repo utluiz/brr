@@ -148,7 +148,9 @@ func TestWhatAServiceRefusesIsLeftOut(t *testing.T) {
 // and a refusal that is about something else is not tried again.
 func TestARefusalIsNotTriedForever(t *testing.T) {
 	p, w := service(t, "server", refusedWith(400, `{"error":"response_format is not supported"}`))
-	p.Choose("llama3", "http://localhost:11434/v1")
+	if err := p.Choose("llama3", "http://localhost:11434/v1"); err != nil {
+		t.Fatal(err)
+	}
 	_, err := p.Complete(context.Background(), ask(Request{Text: "Add new_ to the start"}))
 	var failed *Failed
 	if !errors.As(err, &failed) || failed.Kind != OtherFailure {
@@ -316,11 +318,13 @@ func TestAServerOfTheUsersOwn(t *testing.T) {
 
 	// The other services keep their address, whatever is chosen.
 	p, _ = service(t, "openai")
-	p.Choose("gpt-6", "http://localhost:1/v1")
+	if err := p.Choose("gpt-6", "http://localhost:1/v1"); err != nil {
+		t.Fatal(err)
+	}
 	if p.Base() != "https://api.openai.com/v1" || p.Model() != "gpt-6" {
 		t.Errorf("OpenAI is asked at %s for %s", p.Base(), p.Model())
 	}
-	if p.Choose("", ""); p.Model() != "gpt-6-luna" {
+	if err := p.Choose("", ""); err != nil || p.Model() != "gpt-6-luna" {
 		t.Errorf("the model is %s, want the service's own", p.Model())
 	}
 }

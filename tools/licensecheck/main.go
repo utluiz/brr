@@ -43,6 +43,7 @@ var kinds = []struct {
 	{"ISC", "Permission to use, copy, modify, and distribute this software", allowed},
 	{"BSD", "Redistribution and use in source and binary forms", allowed},
 	{"Unlicense", "This is free and unencumbered software released into the public domain", allowed},
+	{"CC0-1.0", "CC0 1.0 Universal", allowed},
 }
 
 func main() {
@@ -105,6 +106,27 @@ func main() {
 		worst = max(worst, v)
 		fmt.Fprintf(&texts, "%s %s (%s)\n%s\n\n%s\n\n", path, version, name, strings.Repeat("-", 72), strings.TrimSpace(text))
 	}
+	// The collections of patterns that the app's library is made from ship
+	// with it too, as regexlib/library.json: the same rule, and their texts
+	// among the notices. The app's own collection is the app's.
+	collections, _ := os.ReadDir(filepath.Join(filepath.Dir(vendor), "regexlib", "sources"))
+	for _, collection := range collections {
+		if !collection.IsDir() || collection.Name() == "brr" {
+			continue
+		}
+		path := "regexlib/sources/" + collection.Name()
+		name, text, v := classify(filepath.Join(filepath.Dir(vendor), filepath.FromSlash(path)))
+		mark := "ok"
+		switch v {
+		case flagged:
+			mark = "FLAGGED: adds duties, review before shipping"
+		case refused:
+			mark = "REFUSED"
+		}
+		fmt.Printf("%-12s %-40s %-10s %s\n", name, path, "patterns", mark)
+		worst = max(worst, v)
+		fmt.Fprintf(&texts, "%s (%s): patterns of the pattern library\n%s\n\n%s\n\n", path, name, strings.Repeat("-", 72), strings.TrimSpace(text))
+	}
 	if *notices != "" {
 		if err := os.WriteFile(*notices, []byte(texts.String()), 0o644); err != nil {
 			fmt.Fprintln(os.Stderr, "licensecheck:", err)
@@ -126,23 +148,32 @@ func vendorDir() string {
 	return filepath.Join(filepath.Dir(strings.TrimSpace(string(out))), "vendor")
 }
 
-// classify reads a module's licence files.
+// classify reads the licence files of a module, or of a collection of
+// patterns. A NOTICE file beside them is part of the text that ships, as
+// the Apache licence asks, and no part of what names the licence.
 func classify(dir string) (name, text string, v verdict) {
 	entries, _ := os.ReadDir(dir)
+	notice := ""
 	for _, entry := range entries {
 		upper := strings.ToUpper(entry.Name())
-		if entry.IsDir() || !(strings.HasPrefix(upper, "LICENSE") || strings.HasPrefix(upper, "LICENCE") || strings.HasPrefix(upper, "COPYING")) {
+		said := strings.HasPrefix(upper, "NOTICE")
+		if entry.IsDir() || !(said || strings.HasPrefix(upper, "LICENSE") || strings.HasPrefix(upper, "LICENCE") || strings.HasPrefix(upper, "COPYING")) {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			continue
 		}
-		text += string(data) + "\n"
+		if said {
+			notice += string(data) + "\n"
+		} else {
+			text += string(data) + "\n"
+		}
 	}
 	if text == "" {
 		return "none found", "", refused
 	}
+	defer func() { text += notice }()
 	// Compare without line breaks, since licence texts are wrapped.
 	flat := strings.Join(strings.Fields(text), " ")
 	for _, kind := range kinds {

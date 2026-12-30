@@ -10,6 +10,10 @@
 // so the dialog says where they go before a key is saved, and under the
 // picker whenever such a model is chosen. See gui/assist_remote.go.
 //
+// A service bills its use, so "Charges may apply" stands beside such a
+// model, here and in the pattern editor (/regex.js), which asks the same
+// models: see charges.
+//
 // Every mode loads this file after /shell.js.
 
 const assist = (() => {
@@ -28,8 +32,106 @@ const assist = (() => {
   let deleting = false; // the user is asked whether the chosen model is to be deleted
   const listed = {}; // the models each service offers, once asked
 
+  let notice;        // "Charges may apply", beside the picker: see charges
+  let closed;        // what is told when the dialog is put away, if it was opened for another dialog
+
   const $ = (id) => dialog.querySelector(`#assist-${id}`);
   const chosen = () => models.find((m) => m.id === $("model").value);
+
+  // ---------------------------------------------------------------- charges --
+  // A service on the internet bills by the token: for what is sent to it and
+  // for what it answers. Wherever such a model is chosen, a warning sign and
+  // "Charges may apply" stand beside the picker. Under the pointer, with the
+  // keyboard on it, or once it is clicked, it says the rest: what a request
+  // holds, and about how many tokens it takes. The numbers are measured on
+  // the prompts themselves: see usageOf in gui/assist_remote.go.
+
+  // A number of tokens as an estimate is said: to the nearest hundred, or ten.
+  const about = (n) => (n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10).toLocaleString(shell.lang);
+
+  /**
+   * Makes the notice of a dialog: the button with the given id, to put beside
+   * the dialog's picker, and what it says. kind is what the dialog asks a
+   * model for, "rules" or "pattern". show(model) shows it for a model that
+   * may cost money, and hides it for any other.
+   */
+  function charges(owner, id, kind) {
+    const button = el("button", "caution", t({ id: "assist.charges", defaultMessage: "Charges may apply", description: "Warning beside the model list of an AI dialog, after a warning sign, while the chosen model runs at a service on the internet that bills for its use." }));
+    button.type = "button";
+    button.id = id;
+    button.hidden = true;
+    const tip = el("div", "tip");
+    tip.id = `${id}-tip`;
+    tip.setAttribute("role", "tooltip");
+    tip.hidden = true;
+    button.setAttribute("aria-describedby", tip.id);
+    button.setAttribute("aria-expanded", "false");
+    owner.append(tip);
+
+    let pinned = false; // a click keeps the words on show until the next one
+    let leaving;
+    const place = () => {
+      const at = button.getBoundingClientRect();
+      tip.style.top = `${at.bottom + 4}px`;
+      shell.keepInside(tip, at.left);
+      // Over the notice, where there is no room under it.
+      if (at.bottom + 4 + tip.offsetHeight > innerHeight - 8) tip.style.top = `${Math.max(8, at.top - 4 - tip.offsetHeight)}px`;
+    };
+    const open = () => {
+      clearTimeout(leaving);
+      if (!tip.hidden) return;
+      tip.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      place();
+    };
+    const close = () => {
+      clearTimeout(leaving);
+      pinned = false;
+      tip.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+    };
+    // The pointer may cross from the notice to its words, to read or to select them.
+    const leave = () => { if (!pinned) leaving = setTimeout(close, 150); };
+    button.addEventListener("mouseenter", open);
+    button.addEventListener("mouseleave", leave);
+    tip.addEventListener("mouseenter", () => clearTimeout(leaving));
+    tip.addEventListener("mouseleave", leave);
+    button.addEventListener("focus", open);
+    button.addEventListener("blur", () => { if (!pinned) close(); });
+    button.addEventListener("click", () => {
+      if (pinned) return close();
+      pinned = true;
+      open();
+    });
+    owner.addEventListener("pointerdown", (e) => { if (pinned && !tip.contains(e.target) && !button.contains(e.target)) close(); });
+    // Escape puts the words away first, and the dialog only after that.
+    owner.addEventListener("cancel", (e) => {
+      if (tip.hidden) return;
+      e.preventDefault();
+      close();
+    });
+    owner.addEventListener("close", close);
+
+    const how = {
+      rules: () => t({ id: "assist.charges.how.rules", defaultMessage: "Each request sends the app's own instructions, which list the rules a recipe can use, followed by what you typed and a few file names from the folder. The model answers with the rules as a short JSON text.", description: "Second paragraph of the words under “Charges may apply” in the AI dialog that creates rules: how a request to a model is made up." }),
+      pattern: () => t({ id: "assist.charges.how.pattern", defaultMessage: "Each request sends the app's own instructions on how a pattern is written, followed by what you typed and a few file names from the folder. The model answers with the pattern and a sentence that explains it, as a short JSON text.", description: "Second paragraph of the words under “Charges may apply” in the pattern editor: how a request to a model is made up." }),
+    };
+
+    function show(model) {
+      const service = model?.service;
+      button.hidden = !service?.charges;
+      if (button.hidden) return close();
+      const usage = service.usage?.[kind];
+      tip.replaceChildren(...[
+        t({ id: "assist.charges.credits", defaultMessage: "Using {name} is likely to consume credits of your account.", description: "First paragraph of the words under “Charges may apply” in an AI dialog; {name} is the name of the chosen service or model." }, { name: model.name }),
+        how[kind](),
+        usage ? t({ id: "assist.charges.estimate", defaultMessage: "One request takes about {sent} tokens sent, {built_in} of them the app's own instructions, and about {received} received.", description: "Last paragraph of the words under “Charges may apply” in an AI dialog: an estimate; {sent}, {built_in} and {received} are rounded numbers of tokens, such as 3,300. A token is the unit an AI service bills by, about three quarters of a word." },
+          { sent: about(usage.built_in + usage.request), built_in: about(usage.built_in), received: about(usage.answer) }) : "",
+      ].filter(Boolean).map((says) => el("p", "", says)));
+      if (!tip.hidden) place();
+    }
+    return { button, tip, show };
+  }
 
   function build() {
     dialog = el("dialog", "assist");
@@ -118,6 +220,8 @@ const assist = (() => {
       </div>`;
     document.body.append(dialog);
     dialog.querySelector("#assist-working").prepend(shell.busyMark(), " "); // the app's mark at work, as in the loader
+    notice = charges(dialog, "assist-charges", "rules");
+    $("model").after(notice.button);
     for (const id of ["create", "take", "recheck", "key-page", "key-forget"]) $(id).textContent = cased($(id).textContent);
     $("address").placeholder = "http://localhost:11434/v1";
 
@@ -176,14 +280,19 @@ const assist = (() => {
       if (asking) api("assist/stop", {});
       proposal = null;
       deleting = false;
+      closed?.();
+      closed = null;
     });
   }
 
-  /** Takes what the session says of the models, and of a download under way. */
-  function read(state) {
-    models = state.models;
-    saves = !!state.saves;
-    const picker = $("model"), was = picker.value;
+  /**
+   * Fills a picker with the models the session lists, and chooses one: the
+   * one it had, or else the one the session offers first. The pattern editor
+   * fills its picker with it too, so both dialogs list the same models in
+   * the same words.
+   */
+  function fill(picker, state) {
+    const models = state.models, was = picker.value;
     // A model that the user can set up is listed, and says how when it is
     // chosen. One that cannot work here is not offered: the line under the picker says why.
     const offered = models.filter((m) => m.state !== "unavailable" || m.fix);
@@ -210,6 +319,19 @@ const assist = (() => {
     ] : here.map(entry)));
     picker.value = offered.some((m) => m.id === was) ? was : state.model;
     if (!picker.value && offered.length) picker.value = offered[0].id;
+  }
+
+  /** Where the request and the names go, for a service that is ready: said each time it is chosen. */
+  const sends = (model) => (model?.service && model.state === "ready"
+    ? [t({ id: "assist.service.sends", defaultMessage: "The request and up to {n} names are sent to {host}.", description: "Note beside the model list of the AI dialog when an internet service is chosen; {n} is how many file names are sent at most, {host} the service's host name." }, { n: model.service.names, host: model.service.host }),
+      model.service.trains ? t({ id: "assist.service.trains", defaultMessage: "What is sent without paying may be used to improve its models.", description: "Warning in the AI assist dialog about a service whose free tier may use what is sent to train its models." }) : ""].join(" ").trim()
+    : "");
+
+  /** Takes what the session says of the models, and of a download under way. */
+  function read(state) {
+    models = state.models;
+    saves = !!state.saves;
+    fill($("model"), state);
     const missing = models.filter((m) => m.state === "unavailable" && !m.fix && m.why);
     $("missing").textContent = missing.map((m) => t({ id: "assist.model.missing", defaultMessage: "{name} is not offered: {why}", description: "Line under the Model dropdown of the AI dialog for a model that cannot work here; {name} is its name, {why} the reason." }, { name: m.name, why: m.why })).join(" ");
     $("missing").hidden = !missing.length;
@@ -232,9 +354,9 @@ const assist = (() => {
     const service = model?.service;
     // A service that is ready says where the names go, each time it is chosen.
     $("note").textContent = service
-      ? (model.state === "ready" ? [t({ id: "assist.service.sends", defaultMessage: "The request and up to {n} names are sent to {host}.", description: "Note beside the model list of the AI dialog when an internet service is chosen; {n} is how many file names are sent at most, {host} the service's host name." }, { n: service.names, host: service.host }),
-        service.trains ? t({ id: "assist.service.trains", defaultMessage: "What is sent without paying may be used to improve its models.", description: "Warning in the AI assist dialog about a service whose free tier may use what is sent to train its models." }) : ""].join(" ").trim() : "")
+      ? sends(model)
       : model?.note || ($("model").options.length ? "" : t({ id: "assist.model.none", defaultMessage: "No model can be used on this computer.", description: "Shown beside the empty Model dropdown of the AI dialog when no AI model can work on this computer." }));
+    notice.show(model);
     $("model").disabled = asking || downloading || setting;
     showService(model);
 
@@ -488,20 +610,32 @@ const assist = (() => {
     taken(reply);
   }
 
-  /** Opens the dialog. onTake gets the new state when a proposal is taken. */
-  async function open(onTake) {
+  /**
+   * Opens the dialog. onTake gets the new state when a proposal is taken.
+   * Another dialog opens it over itself to have a model set up: it names
+   * the model to show, and what to call once this dialog is put away.
+   */
+  async function open(onTake, more = {}) {
     if (!dialog) build();
     if (dialog.open) return;
     taken = onTake;
+    closed = more.closed;
     proposal = null;
     filled = null;
     $("problem").textContent = "";
     const state = await api("assist");
     dialog.showModal();
     read(state);
+    // The model that was asked for, or the one asked last, here or in the
+    // pattern editor: not the one this dialog showed last.
+    const first = more.model || state.model;
+    if (first !== $("model").value && [...$("model").options].some((o) => o.value === first)) {
+      $("model").value = first;
+      show();
+    }
     $("text").focus();
     $("text").select();
   }
 
-  return { open };
+  return { open, fill, sends, charges };
 })();

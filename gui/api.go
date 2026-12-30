@@ -139,6 +139,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 	})
 	a.recipeRoutes(mux)
 	a.assistRoutes(mux)
+	a.regexRoutes(mux) // the pattern editor: regex.go
 	a.updateRoutes(mux)
 	a.workingRoutes(mux)
 	post(mux, "/api/glimpse", a, func(in struct {

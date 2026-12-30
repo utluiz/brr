@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"brr/ai"
@@ -51,6 +53,50 @@ type Service struct {
 	// Own is a server of the user's own, at Address.
 	Own     bool   `json:"own,omitempty"`
 	Address string `json:"address,omitempty"`
+	// Charges says that a request may cost money: it goes to a service, or
+	// to a server that is not on this computer. The dialogs say so beside
+	// the model, with Usage: about how many tokens a request takes.
+	Charges bool          `json:"charges,omitempty"`
+	Usage   *ServiceUsage `json:"usage,omitempty"`
+}
+
+// ServiceUsage is about how many tokens one request to a service takes:
+// one for rules (assist.go), and one for a pattern (regex.go). They are
+// measured on the prompts that the app sends.
+type ServiceUsage struct {
+	Rules   ai.Usage `json:"rules"`
+	Pattern ai.Usage `json:"pattern"`
+}
+
+// The prompts are the same for every request but its last turn, so each
+// is measured once.
+var (
+	shortUsage   = sync.OnceValue(func() ai.Usage { return ai.RulesUsage(&ai.Scripted{}) })
+	patternUsage = sync.OnceValue(ai.PatternUsage)
+	fullUsage    sync.Map // by the id of a model that gets the full prompt
+)
+
+// usageOf measures what a request to a model takes.
+func usageOf(model ai.Provider) *ServiceUsage {
+	rules := shortUsage()
+	if info := model.Info(); info.Full {
+		kept, ok := fullUsage.Load(info.ID)
+		if !ok {
+			kept, _ = fullUsage.LoadOrStore(info.ID, ai.RulesUsage(model))
+		}
+		rules = kept.(ai.Usage)
+	}
+	return &ServiceUsage{Rules: rules, Pattern: patternUsage()}
+}
+
+// onThisComputer reports whether a host, with or without a port, is this
+// computer: a server there asks no money for its answers.
+func onThisComputer(host string) bool {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	host = strings.Trim(host, "[]")
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
 }
 
 // ServiceChoice is what the settings keep of a service: the model to ask
@@ -88,6 +134,9 @@ func (a *App) service(model ai.Provider) *Service {
 		if u, err := url.Parse(out.Address); err == nil {
 			out.Host = u.Host
 		}
+	}
+	if out.Charges = out.Host != "" && !onThisComputer(out.Host); out.Charges {
+		out.Usage = usageOf(model)
 	}
 	switch state := keyed.Key(); {
 	case state.Kept:

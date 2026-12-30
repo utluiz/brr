@@ -79,6 +79,9 @@
   --arrow: 10px;       /* the arrow that opens and folds: a folder of the tree, a step */
   /* Its shape: two lines that meet, with round ends. Only the shape is read: the arrow takes the colour of its text. */
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.25 1.25 7 5 3.25 8.75' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* Three dots, on the button that opens an editor for the field before it; and the sign of a warning. Shapes, as the arrow is. */
+  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='2' cy='6' r='1.25'/%3E%3Ccircle cx='6' cy='6' r='1.25'/%3E%3Ccircle cx='10' cy='6' r='1.25'/%3E%3C/svg%3E");
+  --caution: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 1.6 11 10.4H1Z' fill='none' stroke='%23000' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M6 4.9v2.4' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round'/%3E%3Ccircle cx='6' cy='8.8' r='.7'/%3E%3C/svg%3E");
   --r-1: 4px;          /* inside a part: a row of the tree, an entry of a popover */
   --r-2: 6px;          /* a control, a list */
   --r-3: 8px;          /* a panel, a popover */
@@ -116,6 +119,9 @@ code, kbd { font-family: var(--mono); }
 [hidden] { display: none !important; }
 ::selection { background: var(--mark); }
 ::placeholder { color: var(--text-2); opacity: 1; }
+/* WebKit gives the example of a field of several lines the field's width times
+   the zoom of the page: without a limit an empty field scrolls sideways. */
+textarea::placeholder { max-width: 100%; }
 
 /* The same ring on everything the keyboard reaches. */
 :focus-visible { outline: var(--ring); outline-offset: -1px; }
@@ -143,6 +149,12 @@ code, kbd { font-family: var(--mono); }
 .reads[data-reads="regex"]::after { content: ".*"; }
 .reads[data-reads="wildcards"]::after { content: "*?"; }
 .reads:is([data-reads="regex"], [data-reads="wildcards"]) > input { padding-right: 24px; }
+/* A regular expression has an editor: the button after the field opens it, and the mark stays at the field's end. */
+.reads > button { flex: none; display: grid; place-items: center; width: var(--h); padding: 0; margin-left: 2px; }
+.reads > button::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--dots) center / contain no-repeat; mask: var(--dots) center / contain no-repeat; }
+.reads.edits > input { flex: 1 1 auto; min-width: 0; }
+.reads.edits::after { right: calc(var(--h) + 8px); }
+.reads:not([data-reads="regex"]) > button { display: none; }
 
 /* A checkbox is the system's, in the accent. Its label holds it and its words. */
 label.check, .checks label, legend label { display: inline-flex; align-items: center; gap: var(--s-1); white-space: nowrap; }
@@ -286,7 +298,7 @@ footer .bad { color: var(--danger); font-weight: 600; }
 
 /* ------------------------------------------------- a popover, a dialog -- */
 /* What floats over the page: a list to pick from, the answers of a search. */
-.choices, .found {
+.choices, .found, .tip {
   background: var(--bg); color: var(--text);
   border: 1px solid var(--line); border-radius: var(--r-3); box-shadow: var(--pop);
 }
@@ -299,6 +311,19 @@ dialog {
 }
 dialog::backdrop { background: var(--scrim); }
 dialog h2 { margin: 0; font-size: var(--size-l); font-weight: 600; }
+
+/* A warning in a few words, with its sign: under the pointer, or once it is clicked, a .tip beside it says the rest. */
+.caution {
+  appearance: none; display: inline-flex; align-items: center; gap: var(--s-1); flex: none;
+  height: var(--h); padding: 0 6px; border: 0; border-radius: var(--r-2); background: none;
+  color: var(--change); font: inherit; font-weight: 600; white-space: nowrap;
+}
+.caution::before { content: ""; flex: none; width: 13px; height: 13px; background: currentColor; -webkit-mask: var(--caution) center / contain no-repeat; mask: var(--caution) center / contain no-repeat; }
+.caution:hover, .caution[aria-expanded="true"] { background: var(--change-bg); }
+.tip { position: fixed; z-index: 30; width: min(440px, calc(100vw - 16px)); padding: 10px 12px; cursor: default; }
+.tip p { margin: 0; }
+.tip p:not(:first-child) { margin-top: 6px; }   /* over a dialog's own rule for its paragraphs */
+.tip p:first-child { font-weight: 600; }
 
 /* ------------------------------------- the system's accessibility settings -- */
 @media (prefers-contrast: more) {

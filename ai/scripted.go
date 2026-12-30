@@ -12,6 +12,9 @@ import (
 type Scripted struct {
 	ID, Name string
 	Answers  []string
+	// Named holds the answer to a prompt of a name, such as "pattern": a
+	// prompt that has one there gets it, whatever Answers holds.
+	Named map[string]string
 	// Download, if set, is what the stand-in claims to need first:
 	// Install then makes it ready, without fetching anything.
 	Download *Download
@@ -96,6 +99,9 @@ func (s *Scripted) Complete(ctx context.Context, prompt Prompt) (string, error) 
 	s.asked = append(s.asked, prompt)
 	if s.Fails != nil {
 		return "", s.Fails
+	}
+	if answer, ok := s.Named[prompt.Name]; ok {
+		return answer, nil
 	}
 	if len(s.Answers) == 0 {
 		return "", errors.New("The stand-in has no answer.")

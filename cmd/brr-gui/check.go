@@ -386,9 +386,27 @@ func runCheck(pages fs.FS) int {
 			if (found.startsWith("{counter}")) once("checkToken", () => mouse(list.querySelector(".choice"), "mousedown"));
 			return [list.hidden && prefix().value === "{counter}" && files().includes("notes.txt1notes.txt"), // the name, then its new name: "1notes.txt" alone is also in "23:21" + "notes.txt"
 				"the list shows " + (found || "nothing") + "; the field holds " + JSON.stringify(prefix().value) + "; the names: " + files().slice(-40)];`},
+		{name: "the button after a field for a regular expression opens the pattern editor: it marks in the names what the pattern finds, lists its library, and writes the pattern into the field", page: `
+			const field = document.querySelector('[data-field="regex.match"]'), open = field.parentElement.querySelector("button");
+			if (!open) return [false, "the field Match has no button"];
+			const d = () => document.querySelector("dialog.regex"), part = (id) => document.querySelector("#regex-" + id);
+			once("checkRegexOpen", () => open.click());
+			if (!window.checkRegexTake) {
+				if (!d()?.open) return [false, "nothing opened"];
+				once("checkRegexType", () => { part("pattern").value = "\\w+"; part("pattern").dispatchEvent(new Event("input", { bubbles: true })); });
+				// Every name of the check has letters or digits before its extension: each one listed has its mark.
+				const marks = [...d().querySelectorAll("#regex-names mark")].map((m) => m.textContent), names = d().querySelectorAll("#regex-names .name").length;
+				const entries = d().querySelectorAll("#regex-found .entry").length;
+				if (!names || marks.length !== names || !marks.every((m) => /^\w+$/.test(m)) || entries < 10 || part("take").disabled || !/^Found in (\d+) of \1 /.test(part("status").textContent))
+					return [false, "it marks " + (marks.join(" ") || "nothing") + " in " + names + " names, lists " + entries + " patterns and says: " + part("status").textContent];
+				once("checkRegexTake", () => part("take").click());
+			}
+			return [!d().open && field.value === "\\w+" && document.activeElement === field,
+				"the editor is " + (d().open ? "open" : "closed") + "; the field holds " + JSON.stringify(field.value)];`},
 		{name: "the Reset All Rules menu clears the rules",
 			do: func() { s.app.Event.Emit("reset-rules") }, page: `
-			return [prefix().value === "" && !files().includes("new_") && !files().includes("notes.txt1notes"), "prefix is " + JSON.stringify(prefix().value)];`},
+			return [prefix().value === "" && !files().includes("new_") && !files().includes("notes.txt1notes") && document.querySelector('[data-field="regex.match"]').value === "",
+				"prefix is " + JSON.stringify(prefix().value)];`},
 		{name: "a folder opened in the tree shows its folders, and the session keeps the tree",
 			then: tree(301), page: `
 			const other = folders().find((row) => /[\\/]other$/.test(row.dataset.path));

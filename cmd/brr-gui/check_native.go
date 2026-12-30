@@ -276,6 +276,17 @@ func (t *trial) parts(mode string) {
 			const simple = box.closest("fieldset")?.querySelector('[data-field="regex.simple"]')?.checked;
 			if (mark !== (simple ? '"*?"' : want)) wrong.push("the field " + (field.dataset.field || field.dataset.name) + " reads " + (box.dataset.reads || "plain text") + " and shows " + mark);
 			if (want !== "none" && parseFloat(getComputedStyle(field).paddingRight) < 20) wrong.push("the mark of " + (field.dataset.field || field.dataset.name) + " stands on its text");
+			// A regular expression has the pattern editor: a button with three dots after the field, and nothing where the field takes wildcards.
+			const editor = box.querySelector("button"), named = field.dataset.field || field.dataset.name;
+			if (want === '".*"' && !editor) wrong.push("the field " + named + " has no button for the pattern editor");
+			if (editor && box.offsetParent && (want !== '".*"' || simple) && editor.offsetParent) wrong.push("the field " + named + " takes no regular expression and shows the button of the pattern editor");
+			if (editor && box.offsetParent && want === '".*"' && !simple) {
+				const dots = getComputedStyle(editor, "::before"), b = editor.getBoundingClientRect(), f = field.getBoundingClientRect();
+				same("the button of the pattern editor after " + named, Math.round(b.width) + " by " + Math.round(b.height), "22 by 22");
+				if (!/circle/.test(dots.webkitMaskImage || dots.maskImage || "") || editor.textContent !== "") wrong.push("the button after " + named + " does not show three dots, and nothing else");
+				if (!editor.getAttribute("aria-label") || !editor.title) wrong.push("the button after " + named + " has no name");
+				if (b.left < f.right || b.right > box.getBoundingClientRect().right + 0.5) wrong.push("the button after " + named + " stands on the field, or out of its box");
+			}
 		}
 		if (steps.some((b) => (b.getAttribute("aria-expanded") === "true") !== b.closest(".step").classList.contains("active"))) wrong.push("a step does not say whether it is open");
 		return [wrong.length === 0, wrong.join("; ") || "all as the system has them"];`)
@@ -2177,6 +2188,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 			t.expect("a third click on Name", fmt.Sprintf(`return [`+mark+` === "none, no arrow" && `+order+` === %q, `+seen+`];`, was))
 		}),
 		h.assistStep(names, modes), // check_assist.go
+		h.regexStep(names, modes),  // check_regex.go
 		h.assistKeyStep(names),
 	}
 }

@@ -111,3 +111,14 @@ Smaller choices in AI assist:
 - **The model is not told about every rule at once:** measured, that makes the small models worse and every model slower, and a 4B model no better. Every request gets the 17 everyday rules; ten more and nine options come when the request's own words ask for them. Not offered: `swap` and `pad` (`rearrange` and `renumber` do the same), `replace_list`, `unicode_normalize`, and the two that read a list file. [Numbers](reference/ai.md#what-the-model-is-told)
 - **The CLI never downloads**: `brr suggest` uses a model the app fetched.
 - **Intel Macs get no local model**: llama.cpp publishes no helper for them.
+- **A service that bills says so:** "Charges may apply" beside the model, with what a request holds and an estimate of its tokens. [Estimates](reference/ai.md#charges)
+
+## Pattern editor
+
+| # | Decision | Choice | Detail |
+|---|---|---|---|
+| D37 | Where ready-made patterns come from | **A library built into the app**, generated from the app's own patterns and 13 open-source collections under MIT, BSD, Apache-2.0, CC0 or the Unlicense. Only patterns that the engine reads are kept. Alternative: ask a service at run time, which needs a network and a licence for what it answers | [pattern library](reference/tooling.md#pattern-library) |
+| D38 | Libraries on the internet | **Opened in the browser, not asked by the app.** regex101's search answers a program without a key, but its terms forbid use in another product without written permission, and its robots file excludes `/api/`. RegExLib's search wants a cookie, iHateRegex has none to call, and none of the three licenses its patterns. Alternative: search regex101 inside the app, once it gives permission | [pattern editor](architecture.md#pattern-editor) |
+| D39 | Patterns from a model | **A request of its own, for any model the user has set up.** Small local models write patterns badly, so the tab serves best with a service; it is offered for all, since the engine checks every answer | [patterns](reference/ai.md#what-to-do-about-patterns) |
+
+**Implemented:** D37, D38, D39.

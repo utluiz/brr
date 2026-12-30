@@ -1,6 +1,6 @@
 # Architecture and API
 
-**Built:** core, CLI, panels, GUI, and [AI assist](#ai-assist) with local models and services on the internet ([status](plan.md#status)). Open choices are in [decisions.md](decisions.md).
+**Built:** core, CLI, panels, GUI, [AI assist](#ai-assist) with local models and services on the internet, and the [pattern editor](#pattern-editor) ([status](plan.md#status)). Open choices are in [decisions.md](decisions.md).
 
 ## Shape
 
@@ -304,3 +304,15 @@ func Remote(send Send, keys Keys) []Provider                 // the services tha
 - **Not built:** refining the current rules instead of replacing them; AI writing names itself (D24).
 
 Options, model sizes and open risks: [AI options](reference/ai.md).
+
+## Pattern editor
+
+A field that takes a regular expression has a small button with three dots after it. It opens a dialog that holds the pattern, tries it on the names of the folder as it is typed, and offers three ways to a pattern. **Nothing changes until "Use This Pattern"**, which writes the pattern into the field as if it had been typed there.
+
+- **The try is the engine's** ([pattern.go](../core/pattern.go)). The dialog marks what the pattern finds in each name, on the part of the name that the field's rule works on, for the selected items, or for every item when none is selected, and says how many capturing groups the pattern has. A pattern that the engine cannot read says why and cannot be taken.
+- **Library:** 491 ready-made patterns built into the app (124 KB), searched by word as they are typed ([regexlib.go](../regexlib/regexlib.go)). 91 are the app's own, written for file names; the others come from 13 open-source collections. The engine reads every one of them. Titles and descriptions are in English only. [Sources and licences](reference/tooling.md#pattern-library)
+- **Online:** regex101, RegExLib and iHateRegex open in the browser, on their own search page, with the words typed. The tab says where the words go. The app itself asks these sites nothing (D38).
+- **AI:** a model writes the pattern from a request in plain words. The models, the keys and the settings are those of Create Rules with AI, and both dialogs open on the model that was asked last. The engine reads the answer and tries it on the sample names; one that fails goes back to the model once. The model's explanation stands under a label that says whose words they are. [The request](reference/ai.md#what-to-do-about-patterns)
+- **"Charges may apply"** shows beside the model, in both AI dialogs, while the chosen model is a service that bills its use: not for a model on this computer, nor for a server on it. Under the pointer, or after a click, it says what a request is made of and about how many tokens it takes. [Estimates](reference/ai.md#charges)
+- **In Classic** the button is hidden while Simple is on: the field takes wildcards then.
+- Code: [regex.go](../gui/regex.go), [regex_online.go](../gui/regex_online.go), [regex.js](../gui/frontend/regex.js), [ai/pattern.go](../ai/pattern.go).

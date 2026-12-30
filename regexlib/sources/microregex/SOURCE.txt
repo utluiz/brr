@@ -1,0 +1,6 @@
+Repository: https://github.com/Maddoxx88/microregex
+Commit: 0f1bb11b2ff67a2a1622bfef88a76490dd525a0c
+Licence: Apache-2.0
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  regex.json  src/data/regex.json

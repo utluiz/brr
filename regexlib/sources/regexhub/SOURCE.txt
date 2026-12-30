@@ -1,0 +1,6 @@
+Repository: https://github.com/lukehaas/RegexHub
+Commit: d1d9f19d259745dfdd21935b9ef3e747b62b9bfb
+Licence: MIT
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  index.js  src/data/index.js

@@ -1,0 +1,16 @@
+Repository: https://github.com/microsoft/Recognizers-Text
+Commit: da7edcff59f669b2a460ab9d400e36298f0d658e
+Licence: MIT
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  Base-DateTime.yaml  Patterns/Base-DateTime.yaml
+  Base-Email.yaml  Patterns/Base-Email.yaml
+  Base-GUID.yaml  Patterns/Base-GUID.yaml
+  Base-HashTag.yaml  Patterns/Base-HashTag.yaml
+  Base-Ip.yaml  Patterns/Base-Ip.yaml
+  Base-Mention.yaml  Patterns/Base-Mention.yaml
+  Base-Numbers.yaml  Patterns/Base-Numbers.yaml
+  Base-PhoneNumbers.yaml  Patterns/Base-PhoneNumbers.yaml
+  Base-QuotedText.yaml  Patterns/Base-QuotedText.yaml
+  Base-URL.yaml  Patterns/Base-URL.yaml
+  English-DateTime.yaml  Patterns/English/English-DateTime.yaml

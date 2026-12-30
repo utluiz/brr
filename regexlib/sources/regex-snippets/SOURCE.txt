@@ -1,0 +1,6 @@
+Repository: https://github.com/jeffreyshen19/RegEx-Snippets
+Commit: 8c4d51eac20b73edd4ee4f1e16e57865088aa7bd
+Licence: CC0-1.0
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  README.md  README.md

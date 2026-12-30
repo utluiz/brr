@@ -1,0 +1,6 @@
+Repository: https://github.com/monizb/vscode-regex-snippets
+Commit: a8fc796faaffa5fd90d9b617d50f199d51f029d7
+Licence: MIT
+Files, and their paths in the repository:
+  LICENSE  LICENSE.md
+  regexsnippets.code-snippets  regexsnippets.code-snippets

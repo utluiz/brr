@@ -56,6 +56,33 @@ Enforcement:
 
 This is an engineering check, not legal advice.
 
+### Pattern library
+
+The [pattern editor](../architecture.md#pattern-editor) has 491 patterns built in. They are one generated file, [`regexlib/library.json`](../../regexlib/library.json) (124 KB), written by `mise run regexes` from the collections in [`regexlib/sources/`](../../regexlib/sources). Each collection is a folder with the files as published, its licence text and a `SOURCE.txt` that names the repository and the commit.
+
+| Collection | Licence | Patterns kept |
+|---|---|---|
+| The app's own, for file names ([patterns.json](../../regexlib/sources/brr/patterns.json)) | MIT | 91 |
+| [RegexHub](https://github.com/lukehaas/RegexHub) | MIT | 31 |
+| [CyberChef](https://github.com/gchq/CyberChef) | Apache-2.0 | 12 |
+| [RegEx Snippets](https://github.com/jeffreyshen19/RegEx-Snippets) | CC0-1.0 | 21 |
+| [CommonRegex](https://github.com/madisonmay/CommonRegex) | MIT | 15 |
+| [DFIRRegex](https://github.com/AndrewRathbun/DFIRRegex) | MIT | 24 |
+| [Regex Snippets for VS Code](https://github.com/monizb/vscode-regex-snippets) | MIT | 43 |
+| [regexpattern](https://github.com/agungnursatria/regexpattern) | BSD-3-Clause | 53 |
+| [microregex](https://github.com/Maddoxx88/microregex) | Apache-2.0 | 7 |
+| [xemplar](https://github.com/wearefractal/xemplar) | MIT | 21 |
+| [parse-torrent-name](https://github.com/divijbindlish/parse-torrent-name) | MIT | 21 |
+| [tvnamer](https://github.com/dbr/tvnamer) | Unlicense | 22 |
+| [Logstash grok patterns](https://github.com/logstash-plugins/logstash-patterns-core) | Apache-2.0 | 59 |
+| [Recognizers-Text](https://github.com/microsoft/Recognizers-Text) | MIT | 71 |
+
+- **What is kept:** a pattern that has a title, that the app's engine reads, and that is not already there. Left out: code that is not a pattern, templates with a blank to fill, patterns of another dialect, and patterns for one country's numbers. A test fails when `library.json` is not what the collections give.
+- **The licence check covers the collections.** [`tools/licensecheck`](../../tools/licensecheck/main.go) reads the licence file of each folder, fails on a licence that is not allowed, and adds the texts, with a notice file where there is one, to the third-party notices.
+- **Not used, for their licence:** iHateRegex (none stated), RegExr (GPL-3.0), guessit (LGPL-3.0), OWASP's validation list and Stack Overflow answers (CC BY-SA), and copies of regex101's or RegExLib's entries, which those sites do not license.
+- **To add a collection:** its folder under `regexlib/sources/`, a reader in [`tools/regexlib/read.go`](../../tools/regexlib/read.go), a line in [`sources.go`](../../tools/regexlib/sources.go), then `mise run regexes`.
+- **The library's texts are English.** They are data, not messages of the window: the search field says so in the other languages.
+
 ## Local first
 
 Everything runs on a Mac through one entry point, `mise run <task>`; mise pins the toolchains. No CI or cloud service is needed. The Go dependencies are kept in `vendor/`, so a build downloads nothing and does not depend on the module proxy.
@@ -195,8 +222,9 @@ gui/               session, JSON API, pages (one folder per UI mode)
 platform/          OS calls for the file list: icons, file manager, clipboard (cgo on macOS, syscalls on Windows, GTK and D-Bus on Linux)
 cmd/brr-gui/       Wails shell
 ai/                AI assist: prompt, providers, pinned downloads; its tests use a stand-in model
+regexlib/          the pattern editor's library: library.json, its search, and sources/ with the collections it is built from
 assets/icon/       the icon's artwork, and generated/ with the files built from it
-tools/             licence check, packaging, icons, version numbers, the Linux test container, test retries
+tools/             licence check, packaging, icons, the pattern library, version numbers, the Linux test container, test retries
 vendor/            the Go dependencies, as `go mod vendor` writes them
 ```
 

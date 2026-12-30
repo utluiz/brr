@@ -636,7 +636,17 @@ const recipe = (() => {
     named(input, field);
     if (field.choices) return choicesControl(step, field, input);
     if (field.path && ui.native) return fileControl(step, field, input);
-    return field.reads ? ui.reads(input, field.reads) : input;
+    return field.reads ? ui.reads(input, field.reads, () => patternUse(step, field)) : input;
+  }
+
+  /** What the pattern editor is told of a step's field for a regular expression: see reads in /panels.js. */
+  function patternUse(step, field) {
+    const whole = field.name === "only_if"; // tried on the whole name, whatever the step edits
+    return {
+      target: whole ? "full" : step.values.target || "name",
+      use: whole ? "only_if" : field.name === "within" ? "within" : step.type === "regex" ? "replace" : "split",
+      ignoreCase: !whole && field.name !== "within" && step.values.ignore_case === true,
+    };
   }
 
   /** A text with a list to pick from, such as a date format: the field, and the button that shows the list. */

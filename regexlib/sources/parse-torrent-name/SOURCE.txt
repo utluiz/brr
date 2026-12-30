@@ -1,0 +1,6 @@
+Repository: https://github.com/divijbindlish/parse-torrent-name
+Commit: 681d95828a66a563d8450c349d6513965dc99c4d
+Licence: MIT
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  patterns.py  PTN/patterns.py

@@ -1,0 +1,6 @@
+Repository: https://github.com/gchq/CyberChef
+Commit: d9209efb2b053bc12c28466ddc72dd780c01e5f5
+Licence: Apache-2.0
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  RegularExpression.mjs  src/core/operations/RegularExpression.mjs

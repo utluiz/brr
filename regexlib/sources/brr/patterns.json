@@ -1,0 +1,1308 @@
+[
+ {
+  "title": "Number at the start",
+  "pattern": "^\\d+",
+  "description": "The digits a name starts with.",
+  "tags": [
+   "number",
+   "start"
+  ],
+  "example": "01 Intro",
+  "finds": [
+   "01"
+  ]
+ },
+ {
+  "title": "Number at the end",
+  "pattern": "\\d+$",
+  "description": "The digits a name ends with.",
+  "tags": [
+   "number",
+   "end"
+  ],
+  "example": "scan_0042",
+  "finds": [
+   "0042"
+  ]
+ },
+ {
+  "title": "Every number",
+  "pattern": "\\d+",
+  "description": "Each group of digits, wherever it is.",
+  "tags": [
+   "number"
+  ],
+  "example": "a12b3",
+  "finds": [
+   "12",
+   "3"
+  ]
+ },
+ {
+  "title": "Number at the start, with its separator",
+  "pattern": "^\\d+\\s*[-._)]?\\s*",
+  "description": "A number at the start and what parts it from the rest: spaces, a dash, a dot, an underscore or a bracket. As in “01 - Intro” or “12. End”.",
+  "tags": [
+   "number",
+   "start",
+   "track",
+   "separator"
+  ],
+  "example": "01 - Intro",
+  "finds": [
+   "01 - "
+  ]
+ },
+ {
+  "title": "Number in brackets at the end",
+  "pattern": "\\s*\\(\\d+\\)$",
+  "description": "What a download or a copy adds: “ (2)” in “report (2)”.",
+  "tags": [
+   "number",
+   "copy",
+   "brackets",
+   "end"
+  ],
+  "example": "report (2)",
+  "finds": [
+   " (2)"
+  ]
+ },
+ {
+  "title": "Leading zeros of a number",
+  "pattern": "(?<!\\d)0+(?=\\d)",
+  "description": "The zeros a number starts with: “00” in “track 007”.",
+  "tags": [
+   "number",
+   "zeros"
+  ],
+  "example": "track 007",
+  "finds": [
+   "00"
+  ]
+ },
+ {
+  "title": "Number with a decimal point",
+  "pattern": "\\d+[.,]\\d+",
+  "description": "Digits, a dot or a comma, and digits: “3.14” or “2,5”.",
+  "tags": [
+   "number",
+   "decimal"
+  ],
+  "example": "ratio 3.14 b",
+  "finds": [
+   "3.14"
+  ]
+ },
+ {
+  "title": "The last number",
+  "pattern": "\\d+(?=\\D*$)",
+  "description": "The last group of digits, with or without text after it.",
+  "tags": [
+   "number",
+   "last"
+  ],
+  "example": "v2 page 14 final",
+  "finds": [
+   "14"
+  ]
+ },
+ {
+  "title": "The first number",
+  "pattern": "(?<=^\\D*)\\d+",
+  "description": "The first group of digits, with or without text before it.",
+  "tags": [
+   "number",
+   "first"
+  ],
+  "example": "page 14 of 20",
+  "finds": [
+   "14"
+  ]
+ },
+ {
+  "title": "Date as 2024-03-15",
+  "pattern": "\\d{4}-\\d{2}-\\d{2}",
+  "description": "Year, month and day with dashes between.",
+  "tags": [
+   "date",
+   "iso"
+  ],
+  "example": "log 2024-03-15",
+  "finds": [
+   "2024-03-15"
+  ]
+ },
+ {
+  "title": "Date as 2024-03-15, in three parts",
+  "pattern": "(\\d{4})-(\\d{2})-(\\d{2})",
+  "description": "The same date with the year as $1, the month as $2 and the day as $3, to write them in another order.",
+  "tags": [
+   "date",
+   "iso",
+   "groups",
+   "reorder"
+  ],
+  "example": "log 2024-03-15",
+  "finds": [
+   "2024-03-15"
+  ]
+ },
+ {
+  "title": "Date as 2024-03-15, real months and days only",
+  "pattern": "(19|20)\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])",
+  "description": "As above, but the month must be 01 to 12 and the day 01 to 31, so a part number such as 1234-56-78 is not taken for a date.",
+  "tags": [
+   "date",
+   "iso",
+   "valid"
+  ],
+  "example": "v 2024-03-15 b",
+  "finds": [
+   "2024-03-15"
+  ]
+ },
+ {
+  "title": "Date as 20240315",
+  "pattern": "(19|20)\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])",
+  "description": "Year, month and day with nothing between, as cameras and phones write it.",
+  "tags": [
+   "date",
+   "compact"
+  ],
+  "example": "IMG_20240315_1",
+  "finds": [
+   "20240315"
+  ]
+ },
+ {
+  "title": "Date as 15.03.2024 or 15-03-2024",
+  "pattern": "\\b(0?[1-9]|[12]\\d|3[01])[.-](0?[1-9]|1[0-2])[.-]((19|20)\\d{2})\\b",
+  "description": "Day, month and year with dots or dashes: the day is $1, the month $2 and the year $3.",
+  "tags": [
+   "date",
+   "european",
+   "day",
+   "first"
+  ],
+  "example": "bill 15.03.2024",
+  "finds": [
+   "15.03.2024"
+  ]
+ },
+ {
+  "title": "Date as 03-15-2024",
+  "pattern": "\\b(0?[1-9]|1[0-2])[.-](0?[1-9]|[12]\\d|3[01])[.-]((19|20)\\d{2})\\b",
+  "description": "Month, day and year with dashes or dots: the month is $1, the day $2 and the year $3.",
+  "tags": [
+   "date",
+   "american",
+   "month",
+   "first"
+  ],
+  "example": "bill 03-15-2024",
+  "finds": [
+   "03-15-2024"
+  ]
+ },
+ {
+  "title": "Year",
+  "pattern": "(?<!\\d)(19|20)\\d{2}(?!\\d)",
+  "description": "Four digits that start with 19 or 20 and are no part of a longer number.",
+  "tags": [
+   "date",
+   "year"
+  ],
+  "example": "trip 2019 b",
+  "finds": [
+   "2019"
+  ]
+ },
+ {
+  "title": "Year in brackets",
+  "pattern": "\\s*\\((19|20)\\d{2}\\)",
+  "description": "A year in round brackets, as in “Film (1999)”, with the space before it.",
+  "tags": [
+   "date",
+   "year",
+   "brackets",
+   "film"
+  ],
+  "example": "Film (1999)",
+  "finds": [
+   " (1999)"
+  ]
+ },
+ {
+  "title": "Year at the end",
+  "pattern": "[\\s._-]*(19|20)\\d{2}$",
+  "description": "A year at the end of the name, with what parts it from the rest.",
+  "tags": [
+   "date",
+   "year",
+   "end"
+  ],
+  "example": "report 2024",
+  "finds": [
+   " 2024"
+  ]
+ },
+ {
+  "title": "Name of a month",
+  "pattern": "(?i)\\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\\b",
+  "description": "An English month, written out or as its first three letters, in capitals or not.",
+  "tags": [
+   "date",
+   "month",
+   "name"
+  ],
+  "example": "Report March 2024",
+  "finds": [
+   "March"
+  ]
+ },
+ {
+  "title": "Time as 14.30.05 or 14-30",
+  "pattern": "\\b([01]\\d|2[0-3])[.-]([0-5]\\d)([.-]([0-5]\\d))?\\b",
+  "description": "Hours and minutes, with seconds or without, parted by dots or dashes.",
+  "tags": [
+   "time"
+  ],
+  "example": "note 14.30.05 x",
+  "finds": [
+   "14.30.05"
+  ]
+ },
+ {
+  "title": "Time as 143005",
+  "pattern": "(?<!\\d)([01]\\d|2[0-3])([0-5]\\d)([0-5]\\d)(?!\\d)",
+  "description": "Six digits that read as hours, minutes and seconds.",
+  "tags": [
+   "time",
+   "compact"
+  ],
+  "example": "VID_143005",
+  "finds": [
+   "143005"
+  ]
+ },
+ {
+  "title": "Date and time as 20240315_143005",
+  "pattern": "(19|20)\\d{6}[_-]\\d{6}",
+  "description": "The stamp that phones and cameras put in a name: the date, an underscore or a dash, the time.",
+  "tags": [
+   "date",
+   "time",
+   "camera",
+   "phone",
+   "stamp"
+  ],
+  "example": "PXL_20240315_143005",
+  "finds": [
+   "20240315_143005"
+  ]
+ },
+ {
+  "title": "Date and time of a Mac screenshot",
+  "pattern": "\\d{4}-\\d{2}-\\d{2} at \\d{1,2}\\.\\d{2}\\.\\d{2}( [AP]M)?",
+  "description": "As in “Screenshot 2024-03-15 at 14.30.05”.",
+  "tags": [
+   "date",
+   "time",
+   "screenshot",
+   "mac"
+  ],
+  "example": "Screenshot 2024-03-15 at 14.30.05",
+  "finds": [
+   "2024-03-15 at 14.30.05"
+  ]
+ },
+ {
+  "title": "Unix timestamp",
+  "pattern": "(?<!\\d)1\\d{9}(?!\\d)",
+  "description": "Ten digits that start with 1: the seconds since 1970, as some programs name their files.",
+  "tags": [
+   "date",
+   "timestamp",
+   "unix"
+  ],
+  "example": "export_1710510000",
+  "finds": [
+   "1710510000"
+  ]
+ },
+ {
+  "title": "Round brackets and what is in them",
+  "pattern": "\\s*\\(.*?\\)",
+  "description": "Each ( … ) with the spaces before it.",
+  "tags": [
+   "brackets",
+   "round",
+   "parentheses"
+  ],
+  "example": "a (1) b (two)",
+  "finds": [
+   " (1)",
+   " (two)"
+  ]
+ },
+ {
+  "title": "Square brackets and what is in them",
+  "pattern": "\\s*\\[.*?\\]",
+  "description": "Each [ … ] with the spaces before it.",
+  "tags": [
+   "brackets",
+   "square"
+  ],
+  "example": "a [1] b [two]",
+  "finds": [
+   " [1]",
+   " [two]"
+  ]
+ },
+ {
+  "title": "Curly brackets and what is in them",
+  "pattern": "\\s*\\{.*?\\}",
+  "description": "Each { … } with the spaces before it.",
+  "tags": [
+   "brackets",
+   "curly",
+   "braces"
+  ],
+  "example": "a {1} b",
+  "finds": [
+   " {1}"
+  ]
+ },
+ {
+  "title": "Any brackets and what is in them",
+  "pattern": "\\s*[(\\[{].*?[)\\]}]",
+  "description": "Round, square or curly brackets and what they hold, with the spaces before.",
+  "tags": [
+   "brackets",
+   "any"
+  ],
+  "example": "a (1) b [two]",
+  "finds": [
+   " (1)",
+   " [two]"
+  ]
+ },
+ {
+  "title": "What is in round brackets",
+  "pattern": "(?<=\\().*?(?=\\))",
+  "description": "The text between ( and ), without the brackets themselves.",
+  "tags": [
+   "brackets",
+   "inside",
+   "round"
+  ],
+  "example": "report (draft)",
+  "finds": [
+   "draft"
+  ]
+ },
+ {
+  "title": "What is in square brackets",
+  "pattern": "(?<=\\[).*?(?=\\])",
+  "description": "The text between [ and ], without the brackets themselves.",
+  "tags": [
+   "brackets",
+   "inside",
+   "square"
+  ],
+  "example": "song [live]",
+  "finds": [
+   "live"
+  ]
+ },
+ {
+  "title": "Brackets at the end",
+  "pattern": "\\s*[(\\[][^)\\]]*[)\\]]$",
+  "description": "The last ( … ) or [ … ] when the name ends with it.",
+  "tags": [
+   "brackets",
+   "end"
+  ],
+  "example": "song (live) [2001]",
+  "finds": [
+   " [2001]"
+  ]
+ },
+ {
+  "title": "First word",
+  "pattern": "^\\S+",
+  "description": "Everything up to the first space.",
+  "tags": [
+   "word",
+   "first"
+  ],
+  "example": "big red car",
+  "finds": [
+   "big"
+  ]
+ },
+ {
+  "title": "Last word",
+  "pattern": "\\S+$",
+  "description": "Everything after the last space.",
+  "tags": [
+   "word",
+   "last"
+  ],
+  "example": "big red car",
+  "finds": [
+   "car"
+  ]
+ },
+ {
+  "title": "A word on its own",
+  "pattern": "\\bcopy\\b",
+  "description": "The word “copy” where it stands alone, and not inside “copycat”. Put your own word in its place.",
+  "tags": [
+   "word",
+   "whole"
+  ],
+  "example": "copy copycat",
+  "finds": [
+   "copy"
+  ]
+ },
+ {
+  "title": "Everything up to the first “ - ”",
+  "pattern": "^.*? - ",
+  "description": "From the start to the first dash with spaces around it, the dash included.",
+  "tags": [
+   "part",
+   "before",
+   "dash",
+   "first"
+  ],
+  "example": "Queen - Live - 1986",
+  "finds": [
+   "Queen - "
+  ]
+ },
+ {
+  "title": "Everything from the last “ - ”",
+  "pattern": " - (?!.* - ).*$",
+  "description": "From the last dash with spaces around it to the end.",
+  "tags": [
+   "part",
+   "after",
+   "dash",
+   "last"
+  ],
+  "example": "Queen - Live - 1986",
+  "finds": [
+   " - 1986"
+  ]
+ },
+ {
+  "title": "Everything up to the first underscore",
+  "pattern": "^[^_]*_",
+  "description": "From the start to the first _, the _ included.",
+  "tags": [
+   "part",
+   "before",
+   "underscore",
+   "first"
+  ],
+  "example": "a_b_c",
+  "finds": [
+   "a_"
+  ]
+ },
+ {
+  "title": "Everything from the last underscore",
+  "pattern": "_[^_]*$",
+  "description": "From the last _ to the end.",
+  "tags": [
+   "part",
+   "after",
+   "underscore",
+   "last"
+  ],
+  "example": "a_b_c",
+  "finds": [
+   "_c"
+  ]
+ },
+ {
+  "title": "From the first underscore to the last",
+  "pattern": "_.*_",
+  "description": "The longest stretch that starts and ends with _: .* takes as much as it can.",
+  "tags": [
+   "part",
+   "between",
+   "underscore",
+   "greedy"
+  ],
+  "example": "a_b_c_d",
+  "finds": [
+   "_b_c_"
+  ]
+ },
+ {
+  "title": "From one underscore to the next",
+  "pattern": "_.*?_",
+  "description": "The shortest stretch that starts and ends with _: .*? takes as little as it can.",
+  "tags": [
+   "part",
+   "between",
+   "underscore",
+   "lazy"
+  ],
+  "example": "a_b_c_d",
+  "finds": [
+   "_b_"
+  ]
+ },
+ {
+  "title": "Two parts around “ - ”",
+  "pattern": "^(.+?) - (.+)$",
+  "description": "The whole name as what stands before the first “ - ” ($1) and what stands after it ($2): “$2 - $1” swaps them.",
+  "tags": [
+   "part",
+   "two",
+   "swap",
+   "dash",
+   "artist",
+   "title"
+  ],
+  "example": "Queen - Live",
+  "finds": [
+   "Queen - Live"
+  ]
+ },
+ {
+  "title": "Three parts around “ - ”",
+  "pattern": "^(.+?) - (.+?) - (.+)$",
+  "description": "The whole name as three parts, $1, $2 and $3.",
+  "tags": [
+   "part",
+   "three",
+   "dash"
+  ],
+  "example": "Queen - Live - 1986",
+  "finds": [
+   "Queen - Live - 1986"
+  ]
+ },
+ {
+  "title": "Everything after the first word",
+  "pattern": "(?<=^\\S+)\\s.*$",
+  "description": "From the first space to the end.",
+  "tags": [
+   "part",
+   "after",
+   "first",
+   "space"
+  ],
+  "example": "big red car",
+  "finds": [
+   " red car"
+  ]
+ },
+ {
+  "title": "The whole name",
+  "pattern": "^.*$",
+  "description": "All of it, whatever it holds.",
+  "tags": [
+   "whole",
+   "name"
+  ],
+  "example": "big car",
+  "finds": [
+   "big car"
+  ]
+ },
+ {
+  "title": "The first 4 characters",
+  "pattern": "^.{4}",
+  "description": "Change the 4 to take more or fewer.",
+  "tags": [
+   "characters",
+   "first",
+   "count"
+  ],
+  "example": "IMG_1234",
+  "finds": [
+   "IMG_"
+  ]
+ },
+ {
+  "title": "The last 4 characters",
+  "pattern": ".{4}$",
+  "description": "Change the 4 to take more or fewer.",
+  "tags": [
+   "characters",
+   "last",
+   "count"
+  ],
+  "example": "IMG_1234",
+  "finds": [
+   "1234"
+  ]
+ },
+ {
+  "title": "Everything after the first 8 characters",
+  "pattern": "(?<=^.{8}).*$",
+  "description": "Change the 8 to keep more or fewer at the start.",
+  "tags": [
+   "characters",
+   "after",
+   "position"
+  ],
+  "example": "20240315_beach",
+  "finds": [
+   "_beach"
+  ]
+ },
+ {
+  "title": "Spaces at the start and at the end",
+  "pattern": "^\\s+|\\s+$",
+  "description": "The spaces a name starts or ends with.",
+  "tags": [
+   "spaces",
+   "trim",
+   "ends"
+  ],
+  "example": "  a b ",
+  "finds": [
+   "  ",
+   " "
+  ]
+ },
+ {
+  "title": "Two or more spaces in a row",
+  "pattern": "\\s{2,}",
+  "description": "A run of spaces, to make it one.",
+  "tags": [
+   "spaces",
+   "double"
+  ],
+  "example": "a   b  c",
+  "finds": [
+   "   ",
+   "  "
+  ]
+ },
+ {
+  "title": "Runs of dots, underscores and dashes",
+  "pattern": "[._-]+",
+  "description": "The characters that stand in for spaces, one or several in a row.",
+  "tags": [
+   "separators",
+   "dots",
+   "underscores",
+   "dashes"
+  ],
+  "example": "my_file-name.v2",
+  "finds": [
+   "_",
+   "-",
+   "."
+  ]
+ },
+ {
+  "title": "The same separator twice or more",
+  "pattern": "([-_. ])\\1+",
+  "description": "A dash, an underscore, a dot or a space that repeats: $1 is one of it.",
+  "tags": [
+   "separators",
+   "repeated"
+  ],
+  "example": "a--b___c",
+  "finds": [
+   "--",
+   "___"
+  ]
+ },
+ {
+  "title": "A dash with or without spaces around it",
+  "pattern": "\\s*-\\s*",
+  "description": "To write every dash the same way.",
+  "tags": [
+   "separators",
+   "dash",
+   "spaces"
+  ],
+  "example": "a- b -c",
+  "finds": [
+   "- ",
+   " -"
+  ]
+ },
+ {
+  "title": "Every dot but the last",
+  "pattern": "\\.(?=.*\\.)",
+  "description": "For the whole name, extension included: the dots that are not the one before the extension.",
+  "tags": [
+   "dot",
+   "extension",
+   "last"
+  ],
+  "example": "my.file.name.txt",
+  "finds": [
+   ".",
+   "."
+  ],
+  "on": "full"
+ },
+ {
+  "title": "Characters a name cannot have on Windows",
+  "pattern": "[<>:\\\"/\\\\|?*]",
+  "description": "The nine characters that Windows refuses in a name.",
+  "tags": [
+   "characters",
+   "forbidden",
+   "windows"
+  ],
+  "example": "what: a?",
+  "finds": [
+   ":",
+   "?"
+  ]
+ },
+ {
+  "title": "Anything but letters, digits, spaces, dashes and underscores",
+  "pattern": "[^\\p{L}\\p{N} _-]+",
+  "description": "Symbols and punctuation, in any script.",
+  "tags": [
+   "characters",
+   "special",
+   "symbols"
+  ],
+  "example": "a+b=c!",
+  "finds": [
+   "+",
+   "=",
+   "!"
+  ]
+ },
+ {
+  "title": "Characters that are not plain ASCII",
+  "pattern": "[^\\x00-\\x7F]+",
+  "description": "Accented letters, other scripts, symbols and emoji.",
+  "tags": [
+   "characters",
+   "ascii",
+   "accents",
+   "foreign"
+  ],
+  "example": "crème brûlée",
+  "finds": [
+   "è",
+   "û",
+   "é"
+  ]
+ },
+ {
+  "title": "Emoji and other symbols",
+  "pattern": "[\\p{So}\\p{Sk}\\u200D\\uFE0F]+",
+  "description": "Picture characters, with the marks that join and colour them.",
+  "tags": [
+   "emoji",
+   "symbols"
+  ],
+  "example": "party 🎉 time",
+  "finds": [
+   "🎉"
+  ]
+ },
+ {
+  "title": "Between a small letter and a capital",
+  "pattern": "(?<=\\p{Ll})(?=\\p{Lu})",
+  "description": "The place where joined words meet, as in “myFileName”: nothing is matched, so a replacement is put there.",
+  "tags": [
+   "case",
+   "camel",
+   "boundary",
+   "split"
+  ],
+  "example": "myFileName",
+  "finds": [
+   "",
+   ""
+  ]
+ },
+ {
+  "title": "Between a letter and a digit",
+  "pattern": "(?<=\\p{L})(?=\\d)",
+  "description": "The place where a letter is followed by a digit, to put a text there.",
+  "tags": [
+   "case",
+   "letter",
+   "digit",
+   "boundary"
+  ],
+  "example": "abc123",
+  "finds": [
+   ""
+  ]
+ },
+ {
+  "title": "Between a digit and a letter",
+  "pattern": "(?<=\\d)(?=\\p{L})",
+  "description": "The place where a digit is followed by a letter, to put a text there.",
+  "tags": [
+   "case",
+   "digit",
+   "letter",
+   "boundary"
+  ],
+  "example": "123abc",
+  "finds": [
+   ""
+  ]
+ },
+ {
+  "title": "Words in capitals",
+  "pattern": "\\b\\p{Lu}{2,}\\b",
+  "description": "Words of two or more letters that are all capitals.",
+  "tags": [
+   "case",
+   "capitals",
+   "upper",
+   "word"
+  ],
+  "example": "the NASA file",
+  "finds": [
+   "NASA"
+  ]
+ },
+ {
+  "title": "First letter of each word",
+  "pattern": "\\b\\p{L}",
+  "description": "The letter each word starts with.",
+  "tags": [
+   "case",
+   "first",
+   "letter",
+   "word"
+  ],
+  "example": "big red",
+  "finds": [
+   "b",
+   "r"
+  ]
+ },
+ {
+  "title": "Letters",
+  "pattern": "\\p{L}+",
+  "description": "Each run of letters, in any script.",
+  "tags": [
+   "letters",
+   "only"
+  ],
+  "example": "a1bc2",
+  "finds": [
+   "a",
+   "bc"
+  ]
+ },
+ {
+  "title": "“copy” at the end",
+  "pattern": "\\s+copy( \\d+)?$",
+  "description": "What duplicating a file adds on a Mac: “ copy” or “ copy 2”.",
+  "tags": [
+   "copy",
+   "mac",
+   "duplicate"
+  ],
+  "example": "report copy 2",
+  "finds": [
+   " copy 2"
+  ]
+ },
+ {
+  "title": "“- Copy” at the end",
+  "pattern": "\\s+-\\s+Copy( \\(\\d+\\))?$",
+  "description": "What copying a file adds on Windows: “ - Copy” or “ - Copy (2)”.",
+  "tags": [
+   "copy",
+   "windows",
+   "duplicate"
+  ],
+  "example": "report - Copy (2)",
+  "finds": [
+   " - Copy (2)"
+  ]
+ },
+ {
+  "title": "“Copy of” at the start",
+  "pattern": "(?i)^copy of\\s+",
+  "description": "As some programs name a copy, in capitals or not.",
+  "tags": [
+   "copy",
+   "of",
+   "start"
+  ],
+  "example": "Copy of budget",
+  "finds": [
+   "Copy of "
+  ]
+ },
+ {
+  "title": "Version, as v1.2 or v2.0.1",
+  "pattern": "(?i)\\bv\\d+(\\.\\d+){0,3}\\b",
+  "description": "A v and a number of up to four parts.",
+  "tags": [
+   "version"
+  ],
+  "example": "app v2.0.1 mac",
+  "finds": [
+   "v2.0.1"
+  ]
+ },
+ {
+  "title": "Version at the end, with its separator",
+  "pattern": "(?i)[\\s._-]*v\\d+(\\.\\d+){0,3}$",
+  "description": "A version that the name ends with, and what parts it from the rest.",
+  "tags": [
+   "version",
+   "end"
+  ],
+  "example": "app_v2.0.1",
+  "finds": [
+   "_v2.0.1"
+  ]
+ },
+ {
+  "title": "“final”, “draft”, “old” and the like at the end",
+  "pattern": "(?i)[\\s._-]+(final|draft|old|new|backup|bak|edit(ed)?)\\d*$",
+  "description": "The words that pile up at the end of a name, each time the pattern is applied.",
+  "tags": [
+   "final",
+   "draft",
+   "old",
+   "backup",
+   "end"
+  ],
+  "example": "thesis_final2",
+  "finds": [
+   "_final2"
+  ]
+ },
+ {
+  "title": "Season and episode, as S01E02",
+  "pattern": "(?i)\\bS(\\d{1,2})E(\\d{1,3})\\b",
+  "description": "The season is $1 and the episode $2, in capitals or not.",
+  "tags": [
+   "episode",
+   "season",
+   "series",
+   "tv"
+  ],
+  "example": "Show s01e02 Pilot",
+  "finds": [
+   "s01e02"
+  ]
+ },
+ {
+  "title": "Season and episode, as 1x02",
+  "pattern": "(?<!\\d)(\\d{1,2})x(\\d{2,3})(?!\\d)",
+  "description": "The season is $1 and the episode $2.",
+  "tags": [
+   "episode",
+   "season",
+   "series",
+   "tv",
+   "x"
+  ],
+  "example": "Show 1x02 Pilot",
+  "finds": [
+   "1x02"
+  ]
+ },
+ {
+  "title": "Video quality, as 1080p or 4K",
+  "pattern": "(?i)\\b((480|576|720|1080|1440|2160)[pi]|[48]k)\\b",
+  "description": "The height of a video with p or i, or 4K and 8K.",
+  "tags": [
+   "resolution",
+   "video",
+   "quality"
+  ],
+  "example": "film 1080p x",
+  "finds": [
+   "1080p"
+  ]
+ },
+ {
+  "title": "Size in pixels, as 1920x1080",
+  "pattern": "(?<!\\d)\\d{3,5}x\\d{3,5}(?!\\d)",
+  "description": "Two numbers of three to five digits with an x between.",
+  "tags": [
+   "resolution",
+   "size",
+   "pixels"
+  ],
+  "example": "wall 1920x1080 b",
+  "finds": [
+   "1920x1080"
+  ]
+ },
+ {
+  "title": "Disc and track, as 1-03",
+  "pattern": "^(\\d)-(\\d{2})(?!\\d)",
+  "description": "The disc is $1 and the track $2, at the start of a song's name.",
+  "tags": [
+   "track",
+   "disc",
+   "music"
+  ],
+  "example": "1-03 Song",
+  "finds": [
+   "1-03"
+  ]
+ },
+ {
+  "title": "Camera prefix, as IMG_ or DSC_",
+  "pattern": "(?i)^(IMG|DSCN?|DSCF|PXL|MVI|VID|GOPR)[_-]?(?=\\d)",
+  "description": "The letters a camera or a phone starts a name with, and the _ or - after them.",
+  "tags": [
+   "camera",
+   "prefix",
+   "photo"
+  ],
+  "example": "IMG_1234",
+  "finds": [
+   "IMG_"
+  ]
+ },
+ {
+  "title": "Camera prefix and its number",
+  "pattern": "(?i)^(IMG|DSCN?|DSCF|PXL|MVI|VID|GOPR)[_-]?(\\d+)",
+  "description": "The prefix is $1 and the number $2.",
+  "tags": [
+   "camera",
+   "number",
+   "photo"
+  ],
+  "example": "DSC_0042 beach",
+  "finds": [
+   "DSC_0042"
+  ]
+ },
+ {
+  "title": "Name of a WhatsApp picture",
+  "pattern": "^(IMG|VID)-(\\d{8})-WA(\\d{4})$",
+  "description": "As in “IMG-20240315-WA0007”: the date is $2 and the number $3.",
+  "tags": [
+   "whatsapp",
+   "photo"
+  ],
+  "example": "IMG-20240315-WA0007",
+  "finds": [
+   "IMG-20240315-WA0007"
+  ]
+ },
+ {
+  "title": "“Screenshot” at the start",
+  "pattern": "(?i)^screen ?shot[\\s_-]*",
+  "description": "The word a screenshot's name starts with, as one word or two, and what follows it.",
+  "tags": [
+   "screenshot"
+  ],
+  "example": "Screen Shot 2024",
+  "finds": [
+   "Screen Shot "
+  ]
+ },
+ {
+  "title": "UUID",
+  "pattern": "(?i)\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b",
+  "description": "An identifier of 32 hex digits in five groups.",
+  "tags": [
+   "uuid",
+   "guid",
+   "id"
+  ],
+  "example": "x 123e4567-e89b-12d3-a456-426614174000 y",
+  "finds": [
+   "123e4567-e89b-12d3-a456-426614174000"
+  ]
+ },
+ {
+  "title": "Hash of 32 to 64 hex digits",
+  "pattern": "(?i)\\b[0-9a-f]{32,64}\\b",
+  "description": "A checksum such as MD5 or SHA-256 in a name.",
+  "tags": [
+   "hash",
+   "checksum",
+   "hex",
+   "md5",
+   "sha"
+  ],
+  "example": "f d41d8cd98f00b204e9800998ecf8427e",
+  "finds": [
+   "d41d8cd98f00b204e9800998ecf8427e"
+  ]
+ },
+ {
+  "title": "Web code, as %20",
+  "pattern": "%[0-9A-Fa-f]{2}",
+  "description": "A percent sign and two hex digits, as a download leaves them.",
+  "tags": [
+   "url",
+   "percent",
+   "code",
+   "encoded"
+  ],
+  "example": "my%20file",
+  "finds": [
+   "%20"
+  ]
+ },
+ {
+  "title": "E-mail address",
+  "pattern": "[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+",
+  "description": "Text, an @, and a domain with a dot.",
+  "tags": [
+   "email",
+   "address"
+  ],
+  "example": "from anna@example.com b",
+  "finds": [
+   "anna@example.com"
+  ]
+ },
+ {
+  "title": "Files of some kinds",
+  "pattern": "(?i)\\.(jpe?g|png|gif)$",
+  "description": "For “Only for names that match”: names that end in one of the extensions listed, in capitals or not.",
+  "tags": [
+   "pick",
+   "kind",
+   "extension",
+   "photos"
+  ],
+  "example": "beach.JPG",
+  "finds": [
+   ".JPG"
+  ],
+  "on": "full"
+ },
+ {
+  "title": "Names that start with a digit",
+  "pattern": "^\\d",
+  "description": "For “Only for names that match”.",
+  "tags": [
+   "pick",
+   "start",
+   "digit"
+  ],
+  "example": "1a.txt",
+  "finds": [
+   "1"
+  ],
+  "on": "full"
+ },
+ {
+  "title": "Names without a digit",
+  "pattern": "^\\D*$",
+  "description": "For “Only for names that match”: nothing in the name is a digit.",
+  "tags": [
+   "pick",
+   "no",
+   "digit"
+  ],
+  "example": "notes.txt",
+  "finds": [
+   "notes.txt"
+  ],
+  "on": "full"
+ },
+ {
+  "title": "Names without an extension",
+  "pattern": "^[^.]+$",
+  "description": "For “Only for names that match”: no dot in the whole name.",
+  "tags": [
+   "pick",
+   "no",
+   "extension"
+  ],
+  "example": "README",
+  "finds": [
+   "README"
+  ],
+  "on": "full"
+ },
+ {
+  "title": "Names that start with a dot",
+  "pattern": "^\\.",
+  "description": "For “Only for names that match”: the hidden files of macOS and Linux.",
+  "tags": [
+   "pick",
+   "hidden",
+   "dot"
+  ],
+  "example": ".gitignore",
+  "finds": [
+   "."
+  ],
+  "on": "full"
+ },
+ {
+  "title": "Double extension, as .tar.gz",
+  "pattern": "(?i)\\.tar\\.(gz|bz2|xz|zst)$",
+  "description": "For the whole name, extension included.",
+  "tags": [
+   "pick",
+   "double",
+   "extension",
+   "archive"
+  ],
+  "example": "site.tar.gz",
+  "finds": [
+   ".tar.gz"
+  ],
+  "on": "full"
+ },
+ {
+  "title": "Names longer than 50 characters",
+  "pattern": "^.{51,}$",
+  "description": "For “Only for names that match”: change the 51 to another length.",
+  "tags": [
+   "pick",
+   "long",
+   "length"
+  ],
+  "example": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "finds": [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ],
+  "on": "full"
+ },
+ {
+  "title": "Names with a capital letter",
+  "pattern": "\\p{Lu}",
+  "description": "For “Only for names that match”.",
+  "tags": [
+   "pick",
+   "capitals",
+   "upper"
+  ],
+  "example": "Readme.txt",
+  "finds": [
+   "R"
+  ],
+  "on": "full"
+ },
+ {
+  "title": "Names with a space",
+  "pattern": "\\s",
+  "description": "For “Only for names that match”.",
+  "tags": [
+   "pick",
+   "spaces"
+  ],
+  "example": "my file.txt",
+  "finds": [
+   " "
+  ],
+  "on": "full"
+ }
+]

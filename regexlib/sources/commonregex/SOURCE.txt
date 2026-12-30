@@ -1,0 +1,6 @@
+Repository: https://github.com/madisonmay/CommonRegex
+Commit: 2425abdb79c8992b8b655c27e1fb195cc54457ab
+Licence: MIT
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  commonregex.py  commonregex.py

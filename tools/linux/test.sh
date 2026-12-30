@@ -11,7 +11,7 @@ rm -rf "$out" && mkdir -p "$out/tests"
 
 export GOOS=linux GOARCH=$arch CGO_ENABLED=0
 go list -tags purego -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}} {{.Dir}}{{end}}' \
-  ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/... |
+  ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/... |
   while read -r package dir; do
     name=$(echo "${package#brr/}" | tr / -)
     go test -c -tags purego -o "$out/tests/$name" "$package"

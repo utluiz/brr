@@ -105,9 +105,15 @@ func TestAServiceIsUsedOnlyWithAKey(t *testing.T) {
 	var picker AssistState
 	call(t, server, "/api/assist", nil, &picker)
 	groq := entry(t, picker, "groq")
-	if picker.Model != "stand-in" || groq.State != ai.NeedsKey || groq.Local || groq.Service == nil ||
-		*groq.Service != (Service{Host: "api.groq.com", Names: ai.MaxNames, KeysAt: "https://console.groq.com/keys", Opens: true,
-			Model: "openai/gpt-oss-20b", Default: "openai/gpt-oss-20b", Free: true}) {
+	if groq.Service == nil {
+		t.Fatalf("Groq is no service: %+v", groq)
+	}
+	// What a request takes is measured: see TestAServiceSaysThatChargesMayApply.
+	said := *groq.Service
+	said.Usage = nil
+	if picker.Model != "stand-in" || groq.State != ai.NeedsKey || groq.Local || groq.Service.Usage == nil ||
+		said != (Service{Host: "api.groq.com", Names: ai.MaxNames, KeysAt: "https://console.groq.com/keys", Opens: true,
+			Model: "openai/gpt-oss-20b", Default: "openai/gpt-oss-20b", Free: true, Charges: true}) {
 		t.Fatalf("the picker offers %s first; Groq is %+v, %+v", picker.Model, groq, groq.Service)
 	}
 	if entry(t, picker, "stand-in").Service != nil {

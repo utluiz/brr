@@ -1,0 +1,6 @@
+Repository: https://github.com/AndrewRathbun/DFIRRegex
+Commit: 3e4b46b15ca41d9dc93e78677c0fe9805358c1c9
+Licence: MIT
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  README.md  README.md

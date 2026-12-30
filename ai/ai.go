@@ -107,6 +107,9 @@ type Prompt struct {
 	Strict []byte
 	// MaxTokens bounds the answer.
 	MaxTokens int
+	// Name is what the answer is called where a service wants a name for
+	// its schema: "rename_actions" when empty.
+	Name string
 }
 
 // Message is one turn of a prompt.

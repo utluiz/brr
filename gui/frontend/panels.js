@@ -1084,12 +1084,26 @@ const panelsUI = (() => {
   // A text field that reads more than plain text says so at its end: .* for
   // a regular expression, *? for wildcards. See .reads in theme.css.
 
-  /** Puts a text field in the box that shows what it reads: "regex", "wildcards", or "" for plain text. Returns the box. */
-  function reads(input, kind) {
+  /**
+   * Puts a text field in the box that shows what it reads: "regex", "wildcards", or "" for plain text. Returns the box.
+   * A field for a regular expression gets a button after it, three dots, that opens the pattern editor (/regex.js).
+   * about() says what the editor needs of the field when it opens: the part of a name the pattern is tried on
+   * ("name", "extension" or "full"), what the rule uses it for and whether it ignores case.
+   */
+  function reads(input, kind, about) {
     const box = el("span", "reads");
     box.dataset.reads = kind || "";
     input.replaceWith(box);
     box.append(input);
+    if (kind === "regex" && typeof regexEditor !== "undefined") {
+      const open = el("button");
+      open.type = "button";
+      open.title = t({ id: "regex.open.tip", defaultMessage: "Pattern editor: try the pattern on the names, pick one from a library, or have AI write it", description: "Tooltip of the small button with three dots after a field that takes a regular expression; it opens the pattern editor dialog." });
+      open.setAttribute("aria-label", t({ id: "regex.open", defaultMessage: "Open the pattern editor", description: "Screen-reader name of the small button with three dots after a field that takes a regular expression." }));
+      open.addEventListener("click", () => regexEditor.open(input, about?.() || {}, applyState));
+      box.classList.add("edits");
+      box.append(open);
+    }
     return box;
   }
 
@@ -1260,7 +1274,12 @@ const panelsUI = (() => {
     document.querySelectorAll("label[for]").forEach((l) => {
       if (l.control && !l.control.title) l.control.title = l.title;
     });
-    document.querySelectorAll("input[data-reads]").forEach((input) => reads(input, input.dataset.reads));
+    // The pattern editor is told what a panel's pattern is for: the name, or the whole name while the panel's
+    // "Include extension" is on.
+    document.querySelectorAll("input[data-reads]").forEach((input) => reads(input, input.dataset.reads, () => ({
+      target: document.querySelector(`[data-field="${(input.dataset.field || "").split(".")[0]}.include_ext"]`)?.checked ? "full" : "name",
+      use: "replace",
+    })));
     // The tooltip of a text that always reads {tokens} says how to list them.
     tokenFields = state.token_fields || {};
     for (const [name, when] of Object.entries(tokenFields)) {

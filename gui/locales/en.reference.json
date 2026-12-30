@@ -679,6 +679,26 @@
     "defaultMessage": "Store accented letters in one standard way",
     "description": "What the rule unicode_normalize does, in one sentence, where rules are listed and beside a step of that type."
   },
+  "assist.charges": {
+    "defaultMessage": "Charges may apply",
+    "description": "Warning beside the model list of an AI dialog, after a warning sign, while the chosen model runs at a service on the internet that bills for its use."
+  },
+  "assist.charges.credits": {
+    "defaultMessage": "Using {name} is likely to consume credits of your account.",
+    "description": "First paragraph of the words under “Charges may apply” in an AI dialog; {name} is the name of the chosen service or model."
+  },
+  "assist.charges.estimate": {
+    "defaultMessage": "One request takes about {sent} tokens sent, {built_in} of them the app's own instructions, and about {received} received.",
+    "description": "Last paragraph of the words under “Charges may apply” in an AI dialog: an estimate; {sent}, {built_in} and {received} are rounded numbers of tokens, such as 3,300. A token is the unit an AI service bills by, about three quarters of a word."
+  },
+  "assist.charges.how.pattern": {
+    "defaultMessage": "Each request sends the app's own instructions on how a pattern is written, followed by what you typed and a few file names from the folder. The model answers with the pattern and a sentence that explains it, as a short JSON text.",
+    "description": "Second paragraph of the words under “Charges may apply” in the pattern editor: how a request to a model is made up."
+  },
+  "assist.charges.how.rules": {
+    "defaultMessage": "Each request sends the app's own instructions, which list the rules a recipe can use, followed by what you typed and a few file names from the folder. The model answers with the rules as a short JSON text.",
+    "description": "Second paragraph of the words under “Charges may apply” in the AI dialog that creates rules: how a request to a model is made up."
+  },
   "assist.config": {
     "defaultMessage": "Config file",
     "description": "Label in the AI dialog that opens, when clicked, the proposed rules written as a config file."
@@ -4183,6 +4203,174 @@
     "defaultMessage": "{label}: number",
     "description": "Name that screen readers give to the number field beside a step's list of words; {label} is the label of that list, such as Occurrence."
   },
+  "regex.ai.create": {
+    "defaultMessage": "Create Pattern",
+    "description": "Button of the AI tab of the pattern editor; asks the chosen model to write a pattern for the request typed above it."
+  },
+  "regex.ai.request.aria": {
+    "defaultMessage": "What the pattern should find",
+    "description": "Name, for screen readers, of the field of the AI tab of the pattern editor where the request is typed."
+  },
+  "regex.ai.request.hint": {
+    "defaultMessage": "Say what the pattern should find. For example: the year in brackets at the end",
+    "description": "Example of a request, shown in the empty request field of the AI tab of the pattern editor."
+  },
+  "regex.ai.request.tip": {
+    "defaultMessage": "Return creates the pattern; Shift+Return starts a new line",
+    "description": "Tooltip of the request field of the AI tab of the pattern editor; Return is the key also called Enter."
+  },
+  "regex.ai.says.label": {
+    "defaultMessage": "Explanation from the model for the last pattern it wrote:",
+    "description": "Label in the AI tab of the pattern editor, above the sentence in which the model explains the pattern it wrote; shown once a model has answered."
+  },
+  "regex.ai.setup": {
+    "defaultMessage": "{name} is not ready to use yet. It is set up in Create with AI.",
+    "description": "Line of the AI tab of the pattern editor for a chosen model that needs a download, a key or other setting up first; {name} is the model's name, and Create with AI is the dialog that the button beside the line opens."
+  },
+  "regex.ai.setup.open": {
+    "defaultMessage": "Set Up…",
+    "description": "Button of the AI tab of the pattern editor beside a model that is not ready; opens the Create with AI dialog, where a model is downloaded or given its key."
+  },
+  "regex.cancel": {
+    "defaultMessage": "Cancel",
+    "description": "Button of the pattern editor; closes it and leaves the field as it was."
+  },
+  "regex.for.extension": {
+    "defaultMessage": "The pattern is tried on the extension of each name.",
+    "description": "Line under the title of the pattern editor, when the field's rule works on the extension of a file only."
+  },
+  "regex.for.full": {
+    "defaultMessage": "The pattern is tried on each whole name, with its extension.",
+    "description": "Line under the title of the pattern editor, when the field's rule works on the whole name of a file."
+  },
+  "regex.for.ignore_case": {
+    "defaultMessage": "Upper and lower case count as the same.",
+    "description": "Added to the line under the title of the pattern editor when the field's rule ignores the case of letters."
+  },
+  "regex.for.name": {
+    "defaultMessage": "The pattern is tried on each name without its extension.",
+    "description": "Line under the title of the pattern editor, when the field's rule works on the name of a file without its extension."
+  },
+  "regex.library.more": {
+    "defaultMessage": "The first {shown} of {total} are listed: more words narrow the search.",
+    "description": "Shown under the list of the Library tab of the pattern editor when more patterns fit than it lists; {shown} and {total} are numbers."
+  },
+  "regex.library.none": {
+    "defaultMessage": "The library has nothing for “{query}”. Try other words.",
+    "description": "Shown in the Library tab of the pattern editor when no pattern fits the search; {query} is what was typed."
+  },
+  "regex.library.search": {
+    "defaultMessage": "Search {n} patterns: date, number, brackets…",
+    "description": "Shown in the empty search field of the Library tab of the pattern editor; {n} is how many patterns the library holds. The three words are examples of what to search for: the library's texts are in English only, so a translation keeps the three words in English and says that the search is in English."
+  },
+  "regex.library.search.aria": {
+    "defaultMessage": "Search the library",
+    "description": "Name, for screen readers, of the search field of the Library tab of the pattern editor."
+  },
+  "regex.library.sources": {
+    "defaultMessage": "Collected from {sources}.",
+    "description": "Shown under the list of the Library tab of the pattern editor; {sources} lists the open-source collections the patterns come from, by name, separated by commas."
+  },
+  "regex.names.aria": {
+    "defaultMessage": "The names, with what the pattern finds marked",
+    "description": "Name, for screen readers, of the list of file names in the pattern editor."
+  },
+  "regex.online.hint": {
+    "defaultMessage": "Words to search for, such as “date”",
+    "description": "Shown in the empty search field of the Online tab of the pattern editor. The libraries on the internet are in English: a translation keeps the example word in English and says so."
+  },
+  "regex.online.note": {
+    "defaultMessage": "The browser opens {host} with the search you typed. A pattern you find there can be pasted into the Pattern field above, to try it on the names. Some results may be written for another kind of regular expression.",
+    "description": "Note of the Online tab of the pattern editor, under the sentence about the chosen library; {host} is the library's internet name, such as regex101.com."
+  },
+  "regex.online.open": {
+    "defaultMessage": "Open in Browser",
+    "description": "Button of the Online tab of the pattern editor; opens the chosen library's own search page in the web browser, with the words typed beside it."
+  },
+  "regex.online.search.aria": {
+    "defaultMessage": "Words to search the library for",
+    "description": "Name, for screen readers, of the search field of the Online tab of the pattern editor."
+  },
+  "regex.online.site.aria": {
+    "defaultMessage": "Library to search",
+    "description": "Name, for screen readers, of the dropdown of the Online tab of the pattern editor that chooses a library on the internet."
+  },
+  "regex.open": {
+    "defaultMessage": "Open the pattern editor",
+    "description": "Screen-reader name of the small button with three dots after a field that takes a regular expression."
+  },
+  "regex.open.tip": {
+    "defaultMessage": "Pattern editor: try the pattern on the names, pick one from a library, or have AI write it",
+    "description": "Tooltip of the small button with three dots after a field that takes a regular expression; it opens the pattern editor dialog."
+  },
+  "regex.pattern": {
+    "defaultMessage": "Pattern",
+    "description": "Label of the field of the pattern editor that holds the regular expression being edited."
+  },
+  "regex.pattern.tip": {
+    "defaultMessage": "The regular expression; what it finds is marked in the names below as you type",
+    "description": "Tooltip of the Pattern field of the pattern editor."
+  },
+  "regex.status.empty": {
+    "defaultMessage": "Type a pattern, or pick one below: what it finds is marked in these names.",
+    "description": "Status line of the pattern editor while the Pattern field is empty; the names are listed under it and the tabs with patterns to pick stand below."
+  },
+  "regex.status.found.all.many": {
+    "defaultMessage": "Found in {found} of {n} names in the folder.",
+    "description": "Plural of the status line of the pattern editor: in how many names of the folder the pattern finds something; {found} and {n} are numbers."
+  },
+  "regex.status.found.all.one": {
+    "defaultMessage": "Found in {found} of {n} name in the folder.",
+    "description": "Singular of the status line of the pattern editor: in how many names the pattern finds something; {found} is 0 or 1, {n} is 1."
+  },
+  "regex.status.found.selected.many": {
+    "defaultMessage": "Found in {found} of {n} selected names.",
+    "description": "Plural of the status line of the pattern editor when items are selected in the list: in how many of them the pattern finds something; {found} and {n} are numbers."
+  },
+  "regex.status.found.selected.one": {
+    "defaultMessage": "Found in {found} of {n} selected name.",
+    "description": "Singular of the status line of the pattern editor when items are selected in the list: in how many of them the pattern finds something; {found} is 0 or 1, {n} is 1."
+  },
+  "regex.status.groups.many": {
+    "defaultMessage": "The pattern has {n} capturing groups.",
+    "description": "Plural, added to the status line of the pattern editor: how many capturing groups the pattern has, the parts in round brackets whose matches a replacement can use; {n} is a number."
+  },
+  "regex.status.groups.one": {
+    "defaultMessage": "The pattern has {n} capturing group.",
+    "description": "Singular, added to the status line of the pattern editor: the pattern has one capturing group, a part in round brackets whose match a replacement can use; {n} is 1."
+  },
+  "regex.status.no_names": {
+    "defaultMessage": "The folder holds no names to try the pattern on.",
+    "description": "Status line of the pattern editor when the folder shown in the window is empty."
+  },
+  "regex.status.truncated": {
+    "defaultMessage": "The first {n} are listed.",
+    "description": "Added to the status line of the pattern editor when there are more names than the list shows; {n} is how many it shows."
+  },
+  "regex.tab.ai": {
+    "defaultMessage": "AI",
+    "description": "Tab of the pattern editor: an AI model writes the pattern from a request in plain words."
+  },
+  "regex.tab.library": {
+    "defaultMessage": "Library",
+    "description": "Tab of the pattern editor: the collection of ready-made patterns that the app holds."
+  },
+  "regex.tab.online": {
+    "defaultMessage": "Online",
+    "description": "Tab of the pattern editor: libraries of patterns on the internet."
+  },
+  "regex.tabs.aria": {
+    "defaultMessage": "Where a pattern comes from",
+    "description": "Name, for screen readers, of the row of tabs in the pattern editor: Library, Online and AI."
+  },
+  "regex.take": {
+    "defaultMessage": "Use This Pattern",
+    "description": "Main button of the pattern editor; writes the pattern into the field the editor was opened from."
+  },
+  "regex.title": {
+    "defaultMessage": "Pattern Editor",
+    "description": "Title of the dialog that the button with three dots after a field for a regular expression opens; a pattern is a regular expression."
+  },
   "session.assist.address.missing": {
     "defaultMessage": "Give the server's address first.",
     "description": "Error of AI assist when the user's own model server is saved or asked without its web address."
@@ -4446,6 +4634,34 @@
   "session.recipe.unreadable": {
     "defaultMessage": "The file cannot be read",
     "description": "Reason in the tooltip of a saved recipe whose file cannot be read; it follows “This recipe cannot be used.”"
+  },
+  "session.regex.answer.unreadable": {
+    "defaultMessage": "The model wrote a pattern that cannot be used: {problem}.",
+    "description": "Shown in the pattern editor when the pattern a model wrote cannot be read; {problem} is what is wrong with it, in the app's language, without a full stop."
+  },
+  "session.regex.answer.unusable": {
+    "defaultMessage": "The model's answer held no pattern.",
+    "description": "Shown in the pattern editor when what a model answered is not a pattern at all."
+  },
+  "session.regex.online.failed": {
+    "defaultMessage": "The page could not be opened: {reason}",
+    "description": "Shown in the Online tab of the pattern editor when the web page of a library cannot be opened in the browser; {reason} is what the system said."
+  },
+  "session.regex.online.ihateregex": {
+    "defaultMessage": "A small set of common patterns, each with an explanation.",
+    "description": "Sentence of the Online tab of the pattern editor about the website iHateRegex, a collection of regular expressions."
+  },
+  "session.regex.online.regex101": {
+    "defaultMessage": "A large library of patterns that its users share and rate, for many kinds of regular expression.",
+    "description": "Sentence of the Online tab of the pattern editor about the website regex101, a library of regular expressions."
+  },
+  "session.regex.online.regexlib": {
+    "defaultMessage": "A long-standing library of patterns, each with examples of what it matches and what it does not.",
+    "description": "Sentence of the Online tab of the pattern editor about the website RegExLib, a library of regular expressions."
+  },
+  "session.regex.request.empty": {
+    "defaultMessage": "Say first what the pattern should find.",
+    "description": "Shown in the pattern editor when a pattern is asked of a model while the request field is empty."
   },
   "session.rename.list_changed": {
     "defaultMessage": "The list changed in the meantime. Check it and rename again",

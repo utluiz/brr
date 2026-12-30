@@ -1,0 +1,13 @@
+Repository: https://github.com/wearefractal/xemplar
+Commit: a7c6f20e876df62f33f3c23b2cb2e2ba49590754
+Licence: MIT
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  code.coffee  lib/patterns/code.coffee
+  currency.coffee  lib/patterns/currency.coffee
+  information.coffee  lib/patterns/information.coffee
+  number.coffee  lib/patterns/number.coffee
+  security.coffee  lib/patterns/security.coffee
+  technology.coffee  lib/patterns/technology.coffee
+  text.coffee  lib/patterns/text.coffee
+  time.coffee  lib/patterns/time.coffee

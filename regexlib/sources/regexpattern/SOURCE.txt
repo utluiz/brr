@@ -1,0 +1,6 @@
+Repository: https://github.com/agungnursatria/regexpattern
+Commit: 5637b9ac86bb15972488539225078545464a16e3
+Licence: BSD-3-Clause
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  regex_pattern.dart  lib/src/regex_pattern.dart

@@ -24,7 +24,9 @@ select.fit { width: auto; flex: none; }
 .fields.four > select { min-width: 62px; }
 .line > .reads { flex: 1; }
 /* With Simple on, Match reads wildcards. */
-fieldset:has([data-field="regex.simple"]:checked) .reads::after { content: "*?"; }
+fieldset:has([data-field="regex.simple"]:checked) .reads::after { content: "*?"; right: 6px; }
+/* Wildcards need no editor: the button of the pattern editor goes while Simple is on. */
+fieldset:has([data-field="regex.simple"]:checked) .reads > button { display: none; }
 
 label.check, .checks label { min-height: var(--h); }
 

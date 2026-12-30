@@ -154,6 +154,58 @@ dialog.assist tr.same td, dialog.assist td .dir { color: var(--text-2); }
 dialog.assist tr.bad td:last-child { color: var(--danger); }
 dialog.assist td.empty { text-align: center; white-space: normal; color: var(--text-2); }
 
+/* The pattern editor, /regex.js: the pattern and the names it is tried on,
+   and under them the tabs that offer one. The dialog keeps its height, so
+   it stays where it is from one tab to the next: the names and the list of
+   a tab share what the rest leaves. */
+dialog.regex {
+  width: min(760px, 92vw); height: min(640px, 88vh); padding: 16px; display: none; flex-direction: column; gap: 8px;
+}
+dialog.regex[open] { display: flex; }
+dialog.regex p { margin: 0; }
+dialog.regex select { width: auto; flex: none; }
+dialog.regex textarea { width: 100%; flex: none; resize: none; }
+dialog.regex .line { display: flex; align-items: center; gap: 8px; }
+dialog.regex .line > span { min-width: 0; white-space: normal; }
+dialog.regex .line input { flex: 1; min-width: 0; }
+dialog.regex .line button { flex: none; white-space: nowrap; }
+dialog.regex .spacer { flex: 1; }
+#regex-pattern, dialog.regex code, #regex-names { font-family: var(--mono); }
+#regex-for, #regex-status, #regex-note, #regex-working, #regex-setup-says, #regex-online-note,
+#regex-library-says { color: var(--text-2); }
+#regex-status { min-height: 1.35em; }
+#regex-status.bad, #regex-online-says, #regex-ai-problem { color: var(--danger); }
+#regex-note, #regex-setup-says { flex: 1; }
+#regex-names { flex: 1 1 0; min-height: 66px; overflow: auto; padding: 2px 0; border: 1px solid var(--line); border-radius: var(--r-2); }
+#regex-names .name { padding: 1px 8px; white-space: pre; }
+#regex-names .name:nth-child(even) { background: var(--stripe); }
+#regex-names .none, #regex-names .rest { color: var(--text-2); }
+#regex-names mark.point { display: inline-block; width: 2px; height: 1em; vertical-align: text-bottom; background: var(--change); }
+dialog.regex .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
+dialog.regex .tab {
+  appearance: none; padding: 4px 10px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: var(--text-2); font-weight: 500;
+}
+dialog.regex .tab[hidden] { display: none; }
+dialog.regex .tab:hover { color: var(--text); }
+dialog.regex .tab[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+dialog.regex [role="tabpanel"] { flex: 2 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+dialog.regex [role="tabpanel"][hidden] { display: none; }
+#regex-search { width: 100%; flex: none; }
+dialog.regex .entries { flex: 1 1 0; min-height: 0; overflow: auto; padding: 2px; border: 1px solid var(--line); border-radius: var(--r-2); }
+dialog.regex .entry {
+  appearance: none; display: grid; grid-template-columns: 1fr auto; column-gap: 8px; width: 100%;
+  padding: 4px 8px; border: 0; border-radius: var(--r-1); background: none; color: inherit; text-align: left;
+}
+dialog.regex .entry:hover { background: var(--hover); }
+dialog.regex .entry[aria-pressed="true"] { background: var(--sel); }
+dialog.regex .entry .title { font-weight: 600; }
+dialog.regex .entry .from { color: var(--text-2); font-size: var(--size-s); }
+dialog.regex .entry code, dialog.regex .entry .about { grid-column: 1 / -1; overflow-wrap: anywhere; }
+dialog.regex .entry .about { color: var(--text-2); }
+#regex-says { overflow-wrap: anywhere; }
+#regex-says-label { display: block; color: var(--text-2); font-size: var(--size-s); }
+
 dialog.about {
   width: min(400px, 90vw); padding: 28px 24px 20px; text-align: center;
 }

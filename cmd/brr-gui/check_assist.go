@@ -24,6 +24,9 @@ import (
 
 const assistAnswer = `{"actions":[{"type":"case","to":"upper"},{"type":"add_suffix","text":"_ai"}]}`
 
+// What the stand-ins answer when the pattern editor asks for a pattern: check_regex.go.
+var patternAnswer = map[string]string{"pattern": `{"pattern":"\\d{4}","explanation":"Four digits in a row."}`}
+
 func assistStandIns() []ai.Provider {
 	// Only the check comes here: a key of the user's own, in the
 	// environment, is not the check's to use.
@@ -32,14 +35,14 @@ func assistStandIns() []ai.Provider {
 	}
 	services := ai.Remote(assistWire.send, assistKeys)
 	return []ai.Provider{
-		&ai.Scripted{ID: "stand-in", Name: "Stand-in", Answers: []string{assistAnswer}},
-		&ai.Scripted{ID: "to-fetch", Name: "Stand-in to fetch", Answers: []string{assistAnswer},
+		&ai.Scripted{ID: "stand-in", Name: "Stand-in", Answers: []string{assistAnswer}, Named: patternAnswer},
+		&ai.Scripted{ID: "to-fetch", Name: "Stand-in to fetch", Answers: []string{assistAnswer}, Named: patternAnswer,
 			Download: &ai.Download{Bytes: 1_125_039_023, Files: []ai.File{
 				{Name: "helper.tar.gz", URL: "https://github.com/example/helper.tar.gz", Bytes: 17_629_551},
 				{Name: "model.gguf", URL: "https://huggingface.co/example/model.gguf", Bytes: 1_107_409_472},
 			}}},
 		// As the system's own model before its terms are accepted.
-		&ai.Scripted{ID: "built-in", Name: "Stand-in built in", Answers: []string{assistAnswer},
+		&ai.Scripted{ID: "built-in", Name: "Stand-in built in", Answers: []string{assistAnswer}, Named: patternAnswer,
 			NotSetUp: &ai.Status{Why: "Its terms are not accepted on this computer yet.", Fix: "An administrator accepts them once, in Terminal: sudo stand-in license"}},
 		// A service with a free plan, and a server of the user's own.
 		ai.Find(services, "google"), ai.Find(services, "server"),
@@ -132,6 +135,16 @@ func (p *pagesAsked) asked() string {
 	return strings.Join(p.list, " ")
 }
 
+// last is the page the browser was asked for last.
+func (p *pagesAsked) last() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.list) == 0 {
+		return ""
+	}
+	return p.list[len(p.list)-1]
+}
+
 // assistStep uses the dialog as a person would. It starts and ends in the
 // first mode, with no rules and nothing selected.
 func (h *hands) assistStep(names, modes []string) step {
@@ -171,7 +184,7 @@ func (h *hands) assistStep(names, modes []string) step {
 			if (!d?.open) return [false, "nothing opened"];
 			const offered = [...`+part("model")+`.options].map((o) => o.textContent).join(" | ");
 			return [offered === "Stand-in | Stand-in to fetch (1.1 GB download) | Stand-in built in (not set up) | Google AI Studio (needs a key) | Another server (not set up)" && `+part("model")+`.value === "stand-in" && document.activeElement === `+part("text")+
-			` && `+part("create")+`.disabled && `+part("preview")+`.hidden && `+part("take")+`.hidden,
+			` && `+part("create")+`.disabled && `+part("preview")+`.hidden && `+part("take")+`.hidden && `+part("charges")+`.hidden,
 				"the models: " + offered + "; the cursor is in " + (document.activeElement.id || document.activeElement.tagName) + "; " + `+seen+`];`)
 		// What says that a model works has the app's mark before it, as the loader has: eight files round the b.
 		t.expect("the mark beside Working…", `const mark = `+part("working")+`.querySelector(".busy-mark");
@@ -374,6 +387,23 @@ func (h *hands) assistKeyStep(names []string) step {
 				&& `+part("engine")+`.hidden && `+part("server")+`.hidden && `+part("key-forget")+`.hidden && `+part("note")+`.textContent === ""
 				&& inside(`+part("service-says")+`) && inside(`+part("key")+`) && inside(`+part("key-save")+`) && `+dialog+`.scrollWidth <= `+dialog+`.clientWidth,
 				"the groups: " + groups + "; " + `+seen+`];`)
+		// A service bills its use: the dialog says so beside the model, and under the pointer what a request takes.
+		notice, tip := part("charges"), part("charges-tip")
+		t.expect("the notice beside the service", inside+`const n = `+notice+`, sign = getComputedStyle(n, "::before");
+			return [!n.hidden && n.textContent === "Charges may apply" && inside(n) && `+tip+`.hidden && n.getAttribute("aria-expanded") === "false"
+				&& /path/.test(sign.webkitMaskImage || sign.maskImage || "") && sign.width === "13px",
+				"the notice is " + (n.hidden ? "hidden" : "shown") + " and says " + n.textContent + "; its sign is " + sign.width + " wide"];`)
+		t.rests(notice, "mouseenter")
+		t.expect("the pointer on the notice", `const says = [...`+tip+`.querySelectorAll("p")].map((p) => p.textContent), box = `+tip+`.getBoundingClientRect();
+			return [!`+tip+`.hidden && says.length === 3 && says[0] === "Using Google AI Studio is likely to consume credits of your account."
+				&& says[1].startsWith("Each request sends the app's own instructions, which list the rules a recipe can use, followed by what you typed and a few file names from the folder.") && says[1].endsWith("as a short JSON text.")
+				&& /^One request takes about [\d,]+ tokens sent, [\d,]+ of them the app's own instructions, and about \d+ received\.$/.test(says[2])
+				&& box.left >= 8 && box.right <= innerWidth - 8 && box.top >= 8 && box.bottom <= innerHeight - 8 && `+notice+`.getAttribute("aria-expanded") === "true",
+				"it says: " + says.join(" / ") + "; at " + Math.round(box.left) + "," + Math.round(box.top) + " to " + Math.round(box.right) + "," + Math.round(box.bottom)];`)
+		t.note("the notice says: %s", t.read(`[...`+tip+`.querySelectorAll("p")].map((p) => p.textContent).join(" / ")`))
+		t.picture("assist-charges.png")
+		t.rests(notice, "mouseleave")
+		t.expect("the pointer off the notice", `return [`+tip+`.hidden && `+dialog+`.open, "its words are " + (`+tip+`.hidden ? "hidden" : "shown")];`)
 		if asked := assistWire.requests(); len(asked) != 0 || keys() != "map[]" {
 			t.fail("before a key was given the service was asked %v, and the keys are %s", asked, keys())
 		}
@@ -381,7 +411,7 @@ func (h *hands) assistKeyStep(names []string) step {
 
 		// The page for a key is asked of the browser: the check notes it, and none opens.
 		t.click(t.at(part("key-page"), 0.5), 0)
-		until("a click on Get a Key…", func() bool { return assistPages.asked() == "https://aistudio.google.com/apikey" },
+		until("a click on Get a Key…", func() bool { return assistPages.last() == "https://aistudio.google.com/apikey" },
 			func() string { return "the browser was asked for " + assistPages.asked() })
 
 		// A key that the service refuses: it says so, and nothing is kept.
@@ -472,7 +502,7 @@ func (h *hands) assistKeyStep(names []string) step {
 		t.click(t.at(part("key-save"), 0.5), 0)
 		t.expect("a click on Save", `return [`+part("model")+`.selectedOptions[0].textContent === "Another server" && `+part("problem")+`.textContent === ""
 			&& `+part("note")+`.textContent.includes("are sent to localhost:11434") && `+part("address")+`.value === "http://localhost:11434/v1" && `+part("engine-name")+`.value === "llama3"
-			&& !`+part("create")+`.disabled, `+seen+`];`)
+			&& !`+part("create")+`.disabled && `+notice+`.hidden, `+seen+` + "; the notice of charges is " + (`+notice+`.hidden ? "hidden" : "shown")];`) // a server on this computer bills nothing
 		if got := assistWire.requests(); len(got) != asked {
 			t.fail("setting the server asked it %v", got[asked:])
 		}

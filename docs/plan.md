@@ -31,6 +31,7 @@ D-numbers are in [decisions.md](decisions.md). Phase 7 can start any time after 
 | 6 Flexible UI | Recipe mode built: suggested steps, saved recipes, a preview on hover and the names as of one step; covered by the window check. Not built: renaming a recipe, set D |
 | 7 AI assist, local | Built: `ai` package, Create Rules with AI… in every mode and the menu bar with a preview in plain words and the config file to copy or save, `brr suggest`, download on request with pinned checksums, a step in the window check. Measured with the Qwen3 models on a Mac ([results](reference/ai.md#test-results)). Open: D23 (download host), and what is listed below |
 | 8 AI assist, remote | Built: six services in the picker, a key checked with the service and kept by the system, what is sent and where to shown before a key is saved, a step in the window check ([services](reference/ai.md#services-on-the-internet)). Open: D34 (the CLI). Verified with a real key: OpenAI only, see below |
+| 9 Pattern editor | Built: the dialog behind the button of every field for a regular expression, in both modes; the built-in library of 491 patterns; three libraries on the internet that open in the browser; a pattern written by a model; the notice of charges in both AI dialogs; a step in the window check ([how](architecture.md#pattern-editor)). Not verified: a pattern asked of a real model or service, since the tests and the check use stand-ins |
 
 **Not yet verified:**
 

@@ -137,6 +137,11 @@ Rerun: `python3 spikes/ai-accuracy/run.py --bin <llama folder> --model <file.ggu
 2. **Apple's built-in model**, with no download, is no better at them (2/6).
 3. **A larger local model** helps a little (4/6 with Qwen3 4B), at 2.5 times the wait.
 4. **A service on the internet** is for the rest, with a prompt of its own: [what a service is told](#what-a-service-is-told).
+5. **The [pattern editor](../architecture.md#pattern-editor) asks for one pattern, not for rules** ([pattern.go](../../ai/pattern.go)), of any model the user has set up:
+   - **The request:** instructions of about 1,200 tokens, the same for every request, then what the user typed, what the rule does with the pattern (replace, pick the files, edit inside, split), the part of the name it is tried on, and up to 20 sample names. The instructions say which dialect the engine reads and list the common patterns of the full prompt.
+   - **The answer:** `{"pattern", "explanation"}`, held to a schema; the explanation is one or two sentences in the language of the request.
+   - **The engine reads the pattern and tries it on the sample names.** One that cannot be read, or that finds nothing, goes back to the model once. A pattern written as `/…/i` is taken without its slashes, with `(?i)` for the flag.
+   - **Not measured** against any model.
 
 ## Providers
 
@@ -183,6 +188,20 @@ The picker lists them under "With a key of your own". A service gets the request
 - **Unverified: the other services, and Claude.** No request has been made to them with a real key; the tests answer in each service's documented form. From documentation alone, or inferred: the form of Google's and Groq's model lists and of Google's errors on the OpenAI-compatible endpoint; the messages of Groq and OpenRouter for a schema that a model cannot keep; `json_schema` on Ollama's `/v1`; Anthropic's terms on training; the address of Claude's key page.
 - **Accuracy:** [what a service is told](#what-a-service-is-told). Measured for OpenAI only, and with the short prompt only.
 - **Open:** asking OpenRouter only for hosts that keep nothing (`data_collection: deny`), which rules out most free models.
+
+## Charges
+
+Both AI dialogs show "Charges may apply", after a warning sign, beside the model while the chosen model is a service that bills its use. A model on this computer shows nothing, and neither does a server at `localhost`. Under the pointer, or after a click, the notice says three things: that the service is likely to consume credits of the user's account; what a request is made of; and an estimate.
+
+| One request for | The app's own part | Sent in all | Received |
+|---|---|---|---|
+| Rules, full prompt | about 8,400 tokens: 4,400 of text and 4,000 for the schema of the answer | about 8,600 | about 120 |
+| Rules, short prompt | about 3,100: 1,100 of text and 2,000 for the schema | about 3,300 | about 120 |
+| A pattern | about 1,300 | about 1,500 | about 30 |
+
+- **The numbers are estimates** (`RulesUsage` and `PatternUsage` in [pattern.go](../../ai/pattern.go)), made from the prompt that the app sends: four characters to a token for text, three for the schema, a request of one sentence with 20 names, and an answer of three rules. Each service counts tokens in its own way.
+- **Not in them:** what a model spends on reasoning before it answers, and the second request when an answer is sent back, which about doubles the total.
+- **Which prompt a service gets:** [what a service is told](#what-a-service-is-told).
 
 ## Models
 

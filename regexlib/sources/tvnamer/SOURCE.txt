@@ -1,0 +1,6 @@
+Repository: https://github.com/dbr/tvnamer
+Commit: 2e1e969542d65c5cac2dad9b3cd20dce4f53b6a8
+Licence: Unlicense
+Files, and their paths in the repository:
+  LICENSE  UNLICENSE
+  config_defaults.py  tvnamer/config_defaults.py

@@ -555,8 +555,12 @@ func (r *remote) body(prompt Prompt, model string, how asked) []byte {
 	}
 	switch how.shape {
 	case bySchema:
+		name := prompt.Name
+		if name == "" {
+			name = "rename_actions"
+		}
 		body["response_format"] = map[string]any{"type": "json_schema", "json_schema": map[string]any{
-			"name": "rename_actions", "strict": true, "schema": json.RawMessage(prompt.Strict)}}
+			"name": name, "strict": true, "schema": json.RawMessage(prompt.Strict)}}
 		for name, value := range r.service.more {
 			body[name] = value
 		}

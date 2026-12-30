@@ -22,7 +22,9 @@ windows-arm64 = { url = "https://github.com/linebender/resvg/releases/download/v
 bundle_id = "br.com.didache.brr"
 # On a Linux machine the app is built without a C compiler: Wails' purego build
 # loads GTK 4 and WebKitGTK when the app starts. Elsewhere these leave Go's defaults.
-goflags = "-modcacherw{% if os() == 'linux' %} -tags=purego{% endif %}"
+# -trimpath keeps the folder of the source out of what is compiled, so every
+# checkout of the repo shares one compiled copy of each package in Go's build cache.
+goflags = "-modcacherw -trimpath{% if os() == 'linux' %} -tags=purego{% endif %}"
 cgo = "{% if os() == 'linux' %}0{% endif %}"
 # For package:local: the folder of this machine's build, and how its app is built.
 host = "{% if os() == 'linux' %}linux{% else %}macos{% endif %}"
@@ -56,26 +58,26 @@ run = "go run ./cmd/brr-gui --serve 127.0.0.1:5175 --pages gui/frontend"
 [tasks.test]
 description = "Run the tests of the engine, the panels, the app and the CLI"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
-run = "go run ./tools/retry -- go test ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/..."
+run = "go run ./tools/retry -- go test ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/..."
 
 [tasks.lint]
 description = "Code analysis of the Go code, as built for macOS, Windows and Linux: unchecked errors, mistakes that compile, unused code. The rules are in .golangci.yml"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", GOLANGCI_LINT_CACHE = "{{config_root}}/.cache/golangci-lint" }
 run = [
-  "golangci-lint run ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
-  "GOOS=windows golangci-lint run ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/...",
-  "GOOS=linux CGO_ENABLED=0 golangci-lint run --build-tags purego ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+  "golangci-lint run ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+  "GOOS=windows golangci-lint run ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/...",
+  "GOOS=linux CGO_ENABLED=0 golangci-lint run --build-tags purego ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
 ]
 
 [tasks.check]
 description = "Formatting, vet and code analysis (lint) for macOS, Windows and Linux, and the licence rule (no GPL)"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
 run = [
-  'test -z "$(gofmt -l core ai panels gui platform cmd tools)" || { gofmt -l core ai panels gui platform cmd tools; echo "run: gofmt -w core ai panels gui platform cmd tools"; exit 1; }',
-  "go vet ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
-  "GOOS=windows go vet ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/...",
-  "GOOS=linux CGO_ENABLED=0 go vet -tags purego ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
-  "go run ./tools/licensecheck ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+  'test -z "$(gofmt -l core ai regexlib panels gui platform cmd tools)" || { gofmt -l core ai regexlib panels gui platform cmd tools; echo "run: gofmt -w core ai regexlib panels gui platform cmd tools"; exit 1; }',
+  "go vet ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+  "GOOS=windows go vet ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/...",
+  "GOOS=linux CGO_ENABLED=0 go vet -tags purego ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
+  "go run ./tools/licensecheck ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/... ./tools/...",
   { task = "lint" },
 ]
 
@@ -95,13 +97,18 @@ run = [
   "GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION)\" -o dist/linux-arm64/brr ./cmd/brr",
   "GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -tags production,purego -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.appID={{vars.bundle_id}}\" -o dist/linux-amd64/brr-gui ./cmd/brr-gui",
   "GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags production,purego -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.appID={{vars.bundle_id}}\" -o dist/linux-arm64/brr-gui ./cmd/brr-gui",
-  "go run ./tools/licensecheck -notices dist/THIRD-PARTY-NOTICES.txt ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... > /dev/null",
+  "go run ./tools/licensecheck -notices dist/THIRD-PARTY-NOTICES.txt ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/... > /dev/null",
 ]
 
 [tasks.messages]
 description = "Write gui/locales/en.reference.json again from the messages of the code: each id, its English words and what it is, for whoever translates. The app does not load it. Run it after a text changes"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0", BRR_MESSAGES = "write" }
 run = "go test ./gui/ -count=1 -run TestTheEnglishCatalogueIsCurrent"
+
+[tasks.regexes]
+description = "Write regexlib/library.json again, the library of the pattern editor, from the collections in regexlib/sources/. Run it after a collection is added or changed"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
+run = "go run ./tools/regexlib"
 
 [tasks.vendor]
 description = "Write vendor/ again from go.mod and go.sum. Run it after adding, removing or updating a dependency, and commit the folder with them"
@@ -143,7 +150,7 @@ env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root
 run = [
   "go build -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION)\" -o dist/{{vars.host}}-$(go env GOARCH)/brr ./cmd/brr",
   "CGO_ENABLED={{vars.app_cgo}} go build -tags {{vars.app_tags}} -trimpath -ldflags \"-s -w -X main.version=$(cat VERSION) -X main.built=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X main.appID={{vars.bundle_id}}\" -o dist/{{vars.host}}-$(go env GOARCH)/brr-gui ./cmd/brr-gui",
-  "go run ./tools/licensecheck -notices dist/THIRD-PARTY-NOTICES.txt ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/... > /dev/null",
+  "go run ./tools/licensecheck -notices dist/THIRD-PARTY-NOTICES.txt ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/... > /dev/null",
   "go run ./tools/pack -local -version \"$(cat VERSION)\" -id {{vars.bundle_id}}",
 ]
 
@@ -159,7 +166,7 @@ run = "go run ./tools/retry -- go test -count=1 -run '^TestVolumes$' ./core/ -vo
 
 [tasks."test:linux"]
 description = "Run the tests and the window's check on Ubuntu, in Docker. UBUNTU=24.04 picks another release"
-env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "-modcacherw" }
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "-modcacherw -trimpath" }
 run = "sh tools/linux/test.sh"
 
 [tasks."test:windows"]

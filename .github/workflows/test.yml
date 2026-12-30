@@ -110,7 +110,7 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           install_args: go
-      - run: mise exec -- go run ./tools/retry -- go test ./core/... ./ai/... ./panels/... ./gui/... ./platform/... ./cmd/...
+      - run: mise exec -- go run ./tools/retry -- go test ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/...
 
   # A folder of the runner, reached as \\localhost\brr: the path of a network
   # folder, and the system's code for one. The tests make their files in the

@@ -1,0 +1,7 @@
+Repository: https://github.com/logstash-plugins/logstash-patterns-core
+Commit: 74a4098582d3331a2b9b18c04d2446f2c0efb648
+Licence: Apache-2.0
+Files, and their paths in the repository:
+  LICENSE  LICENSE
+  NOTICE.TXT  NOTICE.TXT
+  grok-patterns  patterns/ecs-v1/grok-patterns

@@ -59,6 +59,7 @@ The choice is in **bold**. Open decisions are marked *open*.
 | D30 | Conditions inside a chain | **`only_if` and `within` on each action.** The chain stays flat and each panel stands alone. Alternative: a filter step that scopes the steps below it | [every action](reference/actions.md#every-action) |
 | D26 | Task runner | **mise tasks**: one command per job, and the GitHub workflows call the same tasks. Alternatives: Makefile, just | [local first](reference/tooling.md#local-first) |
 | D27 | Windows tests | **GitHub's Windows runners**, through the same tasks. Alternatives: a Windows 11 VM on the Mac, with tests cross-compiled and run over SSH, or a physical PC | [local first](reference/tooling.md#local-first) |
+| D35 | Go dependencies | **Vendored**, in `vendor/`: a build downloads nothing and can be repeated without the module proxy. Alternative: the module cache alone, pinned by `go.sum` | [local first](reference/tooling.md#local-first) |
 
 ## GUI (phase 4)
 

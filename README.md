@@ -18,7 +18,7 @@ Development is on macOS. Windows and Linux binaries are cross-built there. The d
    mise install
    ```
 
-`mise install` fetches Go and [resvg](https://github.com/linebender/resvg), which draws the icons. The first task run downloads the Go modules into `.cache/`. After that everything works offline.
+`mise install` fetches Go and [resvg](https://github.com/linebender/resvg), which draws the icons. The Go dependencies are in the repository, in [`vendor/`](vendor/), so nothing else is downloaded: after that everything works offline.
 
 ## Dev loop
 
@@ -71,6 +71,8 @@ The macOS programs need **macOS 13 or later**, the oldest that Go 1.27 runs on. 
 **App icon:** the artwork is one file, [`assets/icon/icon.svg`](assets/icon/icon.svg). After changing it, run `mise run icons`: it rebuilds the icon files for macOS, Windows and Linux, which are kept in the repo. Sizes of 32 px and less are drawn from the simpler [`icon-small.svg`](assets/icon/icon-small.svg). [Detail](docs/reference/tooling.md#icons)
 
 **Texts:** after adding or changing a text of the window, run `mise run messages` and give the text its words in each language's file in [`gui/locales/`](gui/locales/), under its id. A new language is one more file there and an entry in `gui.Languages`. [Detail](docs/architecture.md#gui)
+
+**Dependencies:** the Go modules that brr is built from are kept in [`vendor/`](vendor/). After adding, removing or updating one, run `mise run vendor` and commit the folder with `go.mod` and `go.sum`. [Detail](docs/reference/tooling.md#local-first)
 
 ## Distribute
 

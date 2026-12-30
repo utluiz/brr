@@ -30,7 +30,8 @@ app_tags = "production{% if os() == 'linux' %},purego{% endif %}"
 # Product tasks. The GUI prototypes (kept out of the repo) have their own
 # file: prototypes/mise.toml.
 # Everything runs locally; the workflows in .github/workflows/ call the same tasks.
-# Go caches live in .cache/ so a first run after cloning is the only download.
+# The Go dependencies are in vendor/, so no task downloads anything; Go's
+# build cache lives in .cache/.
 # The app is compiled for macOS 13 and later, the oldest that Go 1.27 runs on;
 # left alone, the C compiler would claim an older one.
 [tasks.dev]
@@ -87,6 +88,11 @@ run = [
 description = "Write gui/locales/en.reference.json again from the messages of the code: each id, its English words and what it is, for whoever translates. The app does not load it. Run it after a text changes"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0", BRR_MESSAGES = "write" }
 run = "go test ./gui/ -count=1 -run TestTheEnglishCatalogueIsCurrent"
+
+[tasks.vendor]
+description = "Write vendor/ again from go.mod and go.sum. Run it after adding, removing or updating a dependency, and commit the folder with them"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
+run = "go mod vendor"
 
 [tasks.icons]
 description = "Rebuild every icon file (macOS, Windows, Linux) from the artwork in assets/icon/. Run it after the artwork changes"

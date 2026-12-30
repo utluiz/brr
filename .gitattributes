@@ -1,3 +1,6 @@
 # Text files keep their line ends on every system. Without this, git on
 # Windows rewrites them, and the tests then read other bytes than on a Mac.
 * text=auto eol=lf
+
+# The Go dependencies are kept as their authors wrote them, byte for byte.
+/vendor/** -text

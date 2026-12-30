@@ -85,8 +85,14 @@ func main() {
 
 	worst := allowed
 	var texts strings.Builder
+	vendor := vendorDir()
 	for _, path := range paths {
 		version, dir := modules[path][0], modules[path][1]
+		if dir == "" {
+			// With a vendor folder, go list names no folder for a module:
+			// its files, the licence among them, are under vendor/.
+			dir = filepath.Join(vendor, filepath.FromSlash(path))
+		}
 		name, text, v := classify(dir)
 		mark := "ok"
 		switch v {
@@ -109,6 +115,15 @@ func main() {
 		fmt.Fprintln(os.Stderr, "licensecheck: a dependency has a licence that is not allowed, or none that could be recognised")
 		os.Exit(1)
 	}
+}
+
+// vendorDir is the vendor folder of the module the command runs in.
+func vendorDir() string {
+	out, err := exec.Command("go", "env", "GOMOD").Output()
+	if err != nil {
+		return "vendor"
+	}
+	return filepath.Join(filepath.Dir(strings.TrimSpace(string(out))), "vendor")
 }
 
 // classify reads a module's licence files.

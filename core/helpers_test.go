@@ -120,6 +120,13 @@ func actions(lines string) string {
 	return "version: 1\nactions:\n" + lines
 }
 
+// inYAML writes a text between single quotes, where YAML reads every
+// character as itself. Between double quotes the backslashes of a
+// Windows path would start an escape.
+func inYAML(text string) string {
+	return "'" + strings.ReplaceAll(text, "'", "''") + "'"
+}
+
 type renameCase struct {
 	name  string
 	chain string // the actions list, in YAML

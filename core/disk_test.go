@@ -365,7 +365,7 @@ var chainOfEveryAction = map[string]string{
 	"add_date":          `{type: add_date, format: "YYYY-MM-DD"}`,
 	"add_folder_name":   `{type: add_folder_name}`,
 	"template":          `{type: template, text: "{counter:3}_{name}"}`,
-	"names_from_list":   `{type: names_from_list, file: "LIST"}`,
+	"names_from_list":   `{type: names_from_list, file: LIST}`,
 	"rename_pairs":      `{type: rename_pairs, pairs: [["what?.txt", "why.txt"], ["Old Photos (copy)", "Photos"]]}`,
 }
 
@@ -378,11 +378,20 @@ func TestEveryActionRenamesRealFiles(t *testing.T) {
 			t.Errorf("%s has no chain in chainOfEveryAction", info.Type)
 		}
 	}
-	names := []string{"IMG_0042 (copy).JPG", "R\u00e9sum\u00e9 2024-03-15.pdf", "my  notes_final.v2.txt", "Track 07 - Song%20Name.mp3", "what?.txt", "Old Photos (copy)/"}
+	// Windows has no file with a ? in its name. There the file is made
+	// without it, and sanitize, left with no name to mend, is not run.
+	odd := "what?.txt"
+	if runtime.GOOS == "windows" {
+		odd = "what.txt"
+	}
+	names := []string{"IMG_0042 (copy).JPG", "R\u00e9sum\u00e9 2024-03-15.pdf", "my  notes_final.v2.txt", "Track 07 - Song%20Name.mp3", odd, "Old Photos (copy)/"}
 	for kind, step := range chainOfEveryAction {
 		t.Run(kind, func(t *testing.T) {
 			if _, ok := Lookup(kind); !ok {
 				t.Fatalf("there is no action called %s", kind)
+			}
+			if kind == "sanitize" && runtime.GOOS == "windows" {
+				t.Skip("Windows holds no name that this action would change")
 			}
 			dir := filepath.Join(t.TempDir(), "Trip 2024")
 			plant(t, dir, names...)
@@ -395,7 +404,8 @@ func TestEveryActionRenamesRealFiles(t *testing.T) {
 			if len(ps) > 0 || len(in.Files) != len(names) {
 				t.Fatalf("scan: %v, %d items", ps, len(in.Files))
 			}
-			plan := mustCompile(t, actions("  - "+strings.Replace(step, "LIST", list, 1))).Preview(in)
+			line := strings.NewReplacer("LIST", inYAML(list), "what?.txt", odd).Replace(step)
+			plan := mustCompile(t, actions("  - "+line)).Preview(in)
 			if got := errorsOf(plan); got != "" {
 				t.Fatalf("the preview: %s", got)
 			}

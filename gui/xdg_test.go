@@ -4,10 +4,22 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
+// notOnWindows skips a test of what a Linux system holds. Its paths start
+// with a slash and its mounted shares have a colon in their names, and
+// Windows has neither.
+func notOnWindows(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows cannot hold the paths and names of a Linux system")
+	}
+}
+
 func TestTheFoldersOfALinuxHome(t *testing.T) {
+	notOnWindows(t)
 	home := t.TempDir()
 	env := func(name string) string { return "" }
 	want := []string{}
@@ -48,6 +60,7 @@ XDG_VIDEOS_DIR=relative
 }
 
 func TestWhatIsMountedOnLinux(t *testing.T) {
+	notOnWindows(t)
 	media, shares := t.TempDir(), t.TempDir()
 	for _, path := range []string{filepath.Join(media, "USB DISK"), filepath.Join(media, ".hidden"), filepath.Join(shares, "smb-share:server=nas.local,share=photos")} {
 		if err := os.Mkdir(path, 0o755); err != nil {

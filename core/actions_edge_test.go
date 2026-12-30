@@ -90,7 +90,7 @@ func TestAListMustBeUTF8(t *testing.T) {
 	if err := os.WriteFile(list, []byte("caf\xe9\n"), 0o644); err != nil { // Windows-1252
 		t.Fatal(err)
 	}
-	p := mustLoad(t, actions(`- {type: names_from_list, file: "`+list+`"}`))
+	p := mustLoad(t, actions(`- {type: names_from_list, file: `+inYAML(list)+`}`))
 	if _, ps := Compile(p); !HasErrors(ps) {
 		t.Errorf("a list that is not UTF-8 was accepted")
 	}
@@ -133,7 +133,7 @@ func TestATableKeepsItsEmptyLines(t *testing.T) {
 	dir := t.TempDir()
 	list := filepath.Join(dir, "names.csv")
 	must(t, os.WriteFile(list, []byte("one\n\nthree\n"), 0o644))
-	if got := chainOut(`- {type: names_from_list, file: "`+list+`"}`, "a.txt", "b.txt", "c.txt"); got != "one.txt | b.txt | three.txt" {
+	if got := chainOut(`- {type: names_from_list, file: `+inYAML(list)+`}`, "a.txt", "b.txt", "c.txt"); got != "one.txt | b.txt | three.txt" {
 		t.Errorf("got %q, want one.txt | b.txt | three.txt", got)
 	}
 }

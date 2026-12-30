@@ -307,7 +307,7 @@ func TestWildcardsCanBeEscaped(t *testing.T) {
 // with the chain, not file by file.
 func TestColumnNeedsAListBeforeIt(t *testing.T) {
 	list := writeList(t, "names.csv", "one,1\ntwo,2\n")
-	from := `- {type: names_from_list, file: "` + list + `"}`
+	from := `- {type: names_from_list, file: ` + inYAML(list) + `}`
 	for chain, want := range map[string]string{
 		`- {type: add_suffix, text: "{column:2}"}`:                                "COMPILE token.step_missing@/actions/0/text",
 		`- {type: add_suffix, text: "{column:2}"}` + "\n" + from:                  "COMPILE token.step_missing@/actions/0/text",
@@ -317,7 +317,7 @@ func TestColumnNeedsAListBeforeIt(t *testing.T) {
 		from + "\n" + `- {type: add_suffix, text: "{column:2}"}`:                  "one1",
 		`- {type: add_suffix, text: "{{column:2}}"}`:                              "a{column:2}",
 	} {
-		chain = strings.Replace(chain, `"}, enabled`, `", enabled`, 1)
+		chain = strings.Replace(chain, `'}, enabled`, `', enabled`, 1)
 		if got := chainOut(chain, "a"); got != want {
 			t.Errorf("%s\n   got: %q\n  want: %q", chain, got, want)
 		}

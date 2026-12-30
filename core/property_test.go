@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -126,6 +127,14 @@ func makeFiles(t testing.TB, r *rand.Rand, dir string, nasty bool) []made {
 	n := 1 + r.Intn(8)
 	for i := 0; i < n; i++ {
 		name := randName(r, nasty)
+		if runtime.GOOS == "windows" {
+			// Windows drops the dots and spaces that end a name as it makes
+			// the file. The file is made under the name it will have, so
+			// that the path written here is the path of the file.
+			if name = strings.TrimRight(name, ". "); name == "" {
+				continue
+			}
+		}
 		path := filepath.Join(dir, name)
 		if _, err := os.Lstat(path); err == nil {
 			continue
@@ -208,16 +217,18 @@ func oracle(t testing.TB, base string, files []made, target map[string]string) (
 	return ok, snapshot(t, dir)
 }
 
-// formTwins reports whether two of the names, on disk or asked for, are
-// one name to the engine and two to a volume that keeps the Unicode forms
-// apart: they differ in the form they are written in.
-func formTwins(files []made, target map[string]string, caseSensitive bool) bool {
+// heldApart reports whether two of the names, on disk or asked for, are
+// one name to the engine and two to the volume. The volume is asked, with
+// apart, since no rule tells: NTFS ignores case and still holds the
+// angstrom sign (U+212B) and the letter Å (U+00C5) as two names, which
+// are one letter in either Unicode form and in either case.
+func heldApart(files []made, target map[string]string, caseSensitive bool, apart func(a, b string) bool) bool {
 	key := nameKeys(map[string]Folder{"": {CaseSensitive: caseSensitive}})
 	seen := map[string][]string{}
 	twin := func(name string) bool {
 		k := key("", name)
 		for _, other := range seen[k] {
-			if other != name && (caseSensitive || !strings.EqualFold(other, name)) {
+			if other != name && apart(other, name) {
 				return true
 			}
 		}
@@ -260,24 +271,29 @@ func TestApplyUndoProperty(t *testing.T) {
 // kind of disk. The journals stay on the local disk.
 func applyUndoProperty(t *testing.T, base string, runs int) {
 	stats := map[string]int{}
+	// apart asks the volume whether it holds two names as two files: it
+	// makes a file under the first and looks for it under the second.
+	apart := func(a, b string) bool {
+		probe, err := os.MkdirTemp(base, "probe")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer os.RemoveAll(probe)
+		if os.WriteFile(filepath.Join(probe, a), nil, 0o644) != nil {
+			return false // a name this volume refuses: nothing is known
+		}
+		_, err = os.Lstat(filepath.Join(probe, b))
+		return err != nil
+	}
 	// Cherokee has capitals and small letters only since 2015. A file
 	// system older than that holds Ꭰ and ꭰ as two names even where it
 	// ignores case; the engine takes them for one, which is stricter than
 	// such a volume and renames nothing.
-	probe, err := os.MkdirTemp(base, "probe")
-	if err != nil {
-		t.Fatal(err)
-	}
-	must(t, os.WriteFile(filepath.Join(probe, "\u13a0"), nil, 0o644))
-	_, err = os.Lstat(filepath.Join(probe, "\uab70"))
-	cherokeeApart := err != nil
+	cherokeeApart := apart("\u13a0", "\uab70")
 	// The file systems of Linux, and NTFS, hold é written as one code
 	// point and as two under two names. The engine takes them for one name
 	// on every system (see nameKeys), which is stricter than such a volume.
-	must(t, os.WriteFile(filepath.Join(probe, "e\u0301"), nil, 0o644))
-	_, err = os.Lstat(filepath.Join(probe, "\u00e9"))
-	formsApart := err != nil
-	os.RemoveAll(probe)
+	formsApart := apart("e\u0301", "\u00e9")
 	for run := 0; run < runs; run++ {
 		seed := *propSeed + int64(run)
 		r := rand.New(rand.NewSource(seed))
@@ -359,7 +375,7 @@ func applyUndoProperty(t *testing.T, base string, runs int) {
 			switch {
 			case oracleOK && len(collisions) > 0 && cherokeeApart && !in.Folders[dir].CaseSensitive && strings.ContainsAny(fmt.Sprint(files, pairs), "\u13a0\uab70"):
 				stats["stricter-than-the-volume"]++
-			case oracleOK && len(collisions) > 0 && formsApart && formTwins(files, target, in.Folders[dir].CaseSensitive):
+			case oracleOK && len(collisions) > 0 && formsApart && heldApart(files, target, in.Folders[dir].CaseSensitive, apart):
 				stats["stricter-than-the-volume"]++
 			case oracleOK && len(collisions) > 0:
 				stats["FALSE-CONFLICT"]++

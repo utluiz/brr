@@ -907,9 +907,14 @@ func (c *checker) nativeSteps(h *hands) []step {
 			// With no menu on the screen to take it, the web view sees the button let go.
 			t.rightClick(t.field("replace.on"), true)
 			t.noMenu("a right click on a checkbox")
-			t.rightClick(t.at(title("regex"), 0.5), true)
-			time.Sleep(400 * time.Millisecond)
-			menusSeen() // the word's Copy
+			// A right click on a title selects its word and asks for the
+			// word's Copy: the step waits for that menu, however long its
+			// answer takes, so that no later step finds it.
+			at := t.at(title("regex"), 0.5)
+			t.rightClick(at, true)
+			if got := t.menu("a right click on a title", at); got != "Copy" {
+				t.fail("the menu of a title holds: %s", got)
+			}
 			t.read(`(getSelection().removeAllRanges(), "")`)
 			if is := on(); is != was {
 				t.fail("the panels were %s; after two right clicks they are %s", was, is)

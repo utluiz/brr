@@ -106,7 +106,10 @@ func (h *hands) pagesStep() step {
 		t.read(fmt.Sprintf(`(mouse(rows()[%d], "mousedown"), mouse(rows()[%d], "mousedown", { shiftKey: true }), "")`, n, n+2))
 		t.expect("the scanned pages selected", `return [counted(3), document.querySelector("#counts").textContent];`)
 
-		// What the loader shows, while a reading waits for its turn.
+		// What the loader shows, while a reading waits for its turn. A window
+		// that is never on show has no size where GTK makes it, 0 by 0 on
+		// Linux: nothing has a place in it, so the loader's place is looked
+		// at where the window has a size.
 		const loader = `
 			const busy = document.querySelector("#busy"), card = busy?.querySelector(".busy-card"), mark = busy?.querySelector(".busy-mark");
 			const shown = !!busy && !busy.hidden;
@@ -115,11 +118,12 @@ func (h *hands) pagesStep() step {
 			const drawn = shown && mark.querySelectorAll(".file").length === 8 && !!mark.querySelector(".b") &&
 				getComputedStyle(mark.querySelector(".ground")).fill === "rgb(27, 65, 53)" && Math.round(size.width) === 56 && Math.round(size.height) === 56;
 			const turns = shown && getComputedStyle(mark.querySelector(".file")).animationName === "busy-turn";
-			const inside = shown && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight &&
-				Math.abs((box.left + box.right) / 2 - innerWidth / 2) < 2;
+			const sized = innerWidth > 0 && innerHeight > 0;
+			const inside = shown && (!sized || (box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight &&
+				Math.abs((box.left + box.right) / 2 - innerWidth / 2) < 2));
 			const stop = shown && !busy.querySelector("#busy-stop").hidden;
 			const seen = shown ? "the loader says " + JSON.stringify(says) + "; the mark is " + (drawn ? "drawn" : "not drawn") + " and " + (turns ? "turns" : "stands still") +
-				"; it is " + (inside ? "in the middle" : "out of place") + "; Stop is " + (stop ? "there" : "not there") : "no loader shows";`
+				"; it is " + (!sized ? "in a window with no size" : inside ? "in the middle" : "out of place") + "; Stop is " + (stop ? "there" : "not there") : "no loader shows";`
 
 		book.hold()
 		t.read(`(prefix().value = "{page.number} ", prefix().dispatchEvent(new Event("input", { bubbles: true })), "")`)

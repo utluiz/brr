@@ -660,12 +660,14 @@ func (h *hands) tidy() {
 }
 
 // picture saves what the hidden window shows, for a person or an agent to
-// look at, when --shots says where. What is worth a picture is worth a
-// look at its fields: each has a name that a screen reader can say, those
-// that a script made included.
+// look at, when --shots says where and the system gives a picture of its
+// window: macOS alone does, so a step that runs on every system asks for
+// one freely. What is worth a picture is worth a look at its fields: each
+// has a name that a screen reader can say, those that a script made
+// included.
 func (t *trial) picture(name string) {
 	t.expect("the fields on show for "+name, `const none = unnamed(); return [none.length === 0, "these have no name: " + none.join(", ")];`)
-	if *shots == "" {
+	if *shots == "" || !nativeInput {
 		return
 	}
 	dir, err := filepath.Abs(*shots)

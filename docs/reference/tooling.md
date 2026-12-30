@@ -66,7 +66,7 @@ Everything runs on a Mac through one entry point, `mise run <task>`; mise pins t
 | `gui` | App window from source | Built |
 | `gui:browser` | The pages in a browser, no window; an edit shows on reload | Built |
 | `test` | Engine, panels, app and CLI tests on this machine | Built |
-| `test:window` | The hidden app window, used as a person would: scripted pages, then real clicks, keys, context menus, menu bar and shortcuts; pictures in `dist/check/` | Built; real input on macOS only |
+| `test:window` | The hidden app window, used as a person would: scripted pages, then real clicks, keys, context menus, menu bar and shortcuts; pictures in `dist/check/` | Built; real input and pictures on macOS only |
 | `test:volumes` | The engine's renames on small disk images of other file systems: case-sensitive APFS, HFS+, exFAT, FAT32. Nothing shows on screen | Built; macOS only |
 | `test:linux` | The same tests and the window check on Ubuntu, in Docker: [Linux](#linux) | Built; needs Docker |
 | `test:windows` | The same tests built as Windows programs, to run on a Windows machine | Built; not run on Windows |

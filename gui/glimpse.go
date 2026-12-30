@@ -2,7 +2,6 @@ package gui
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 
 	"brr/core"
@@ -63,9 +62,11 @@ func (a *App) glimpse(raw json.RawMessage) Glimpse {
 		// of songs. A song whose tags are not there says so.
 		input.Selected, out.All = nil, true
 	} else {
-		// Only the selected songs are read, as for the list itself.
-		chain.Prepare(context.Background(), &input)
+		// Only the selected songs and scanned pages are read, as for the
+		// list itself.
+		a.prepare(chain, &input)
 		a.keepTags()
+		a.keepPages()
 	}
 	shown := make(map[int]string, len(a.plan.Items))
 	for i := range a.plan.Items {

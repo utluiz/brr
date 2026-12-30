@@ -193,8 +193,9 @@ func TestTheListOfTokensOfWhatIsInsideAFile(t *testing.T) {
 		groupVideo:    {"video.duration", "video.width", "video.height", "video.fps", "video.codec", "video.camera"},
 		groupDocument: {"document.title", "document.author", "document.created", "document.pages", "document.series", "document.series_number", "document.isbn"},
 		groupFont:     {"font.family", "font.style", "font.name", "font.version"},
+		groupPage:     {"page.number"},
 	}
-	kinds := map[string]bool{}
+	kinds := map[string]bool{ReadsPage: true} // the text of a picture, which the program's TextReader reads: page.go
 	for _, kind := range contentKinds {
 		kinds[kind.name] = true
 	}

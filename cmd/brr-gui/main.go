@@ -9,7 +9,8 @@
 //	brr-gui --pages DIR      development: read the pages from DIR, so an edit shows on reload
 //	brr-gui --version        print the version and when it was built
 //
-// --probe-icons is for --serve itself: see systemIcons.
+// --probe-icons is for --serve itself: see systemIcons. --read-text is for
+// the window itself: see text.go.
 package main
 
 import (
@@ -66,6 +67,7 @@ func main() {
 	check := flag.Bool("check", false, "try the pages in the system's web view, without showing a window, and report")
 	show := flag.Bool("version", false, "print the version")
 	probe := flag.Bool("probe-icons", false, "internal: exit with status 0 if the system hands out icons here")
+	reads := flag.Bool("read-text", false, "internal: read the text of the pictures asked for on the standard input, for the window")
 	flag.Parse()
 	if *show {
 		fmt.Printf("%s %s (built %s)\n", core.ProgramName, version, about().Built)
@@ -75,6 +77,10 @@ func main() {
 		if _, err := platform.Icon("txt", false, 16); err != nil {
 			os.Exit(1)
 		}
+		return
+	}
+	if *reads {
+		readTextFor(os.Stdin, os.Stdout)
 		return
 	}
 
@@ -221,6 +227,11 @@ func newShell(session *gui.App, pages fs.FS, hidden bool, wrap func(http.Handler
 	// keep, and the page where one is made opens in the user's browser.
 	session.Keys = platform.Keys{}
 	session.OpenURL = app.Browser.OpenURL
+	// The page number of a scanned page is read with the system's reader
+	// of text in pictures, where it has one: see text.go.
+	if platform.CanReadText() {
+		session.ReadText, session.ReadTextWell = textReader(false), textReader(true)
+	}
 	return s
 }
 

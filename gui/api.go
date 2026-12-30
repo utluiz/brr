@@ -125,7 +125,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 		return a.preview(false, in.OnlyChanges), 0
 	})
 	// The steps projection: the chain itself goes back and forth.
-	mux.HandleFunc("GET /api/actions", func(w http.ResponseWriter, r *http.Request) { reply(w, catalogue(), 0) })
+	mux.HandleFunc("GET /api/actions", func(w http.ResponseWriter, r *http.Request) { reply(w, a.catalogue(), 0) })
 	post(mux, "/api/chain", a, func(in struct {
 		Chain       json.RawMessage `json:"chain"`
 		OnlyChanges bool            `json:"only_changes"`
@@ -140,6 +140,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 	a.recipeRoutes(mux)
 	a.assistRoutes(mux)
 	a.updateRoutes(mux)
+	a.workingRoutes(mux)
 	post(mux, "/api/glimpse", a, func(in struct {
 		Chain json.RawMessage `json:"chain"`
 	}) (any, int) {
@@ -152,6 +153,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 	}) (any, int) {
 		if in.Rescan {
 			a.forgetTags() // Refresh reads everything again: see tags.go
+			a.forgetPages()
 		}
 		return a.preview(in.Rescan || in.Changed, in.OnlyChanges), 0
 	})

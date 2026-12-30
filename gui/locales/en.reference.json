@@ -2767,6 +2767,26 @@
     "defaultMessage": "roman numerals go from 1 to 3999, not {n}",
     "description": "Why a numbering rule fails on a file; {n} is the number the file would get."
   },
+  "reason.page.no_reader": {
+    "defaultMessage": "this program cannot read the text of a picture on this system",
+    "description": "Why a rule that uses the page number of a scanned page fails on a file: the program has no way to read text in a picture on this computer."
+  },
+  "reason.page.none": {
+    "defaultMessage": "no page number was found on the page",
+    "description": "Why a rule that uses the page number of a scanned page has no number for a file: the picture was read, and no number stands in its margins."
+  },
+  "reason.page.not_picture": {
+    "defaultMessage": "the file is not a picture whose text can be read",
+    "description": "Why a rule that uses the page number of a scanned page has no number for a file: the file is not a picture of a kind that is read, such as a JPEG, a PNG or a TIFF."
+  },
+  "reason.page.unread": {
+    "defaultMessage": "the page was not read",
+    "description": "Why a rule that uses the page number of a scanned page fails on a file: its picture has not been read, as when the reading was stopped."
+  },
+  "reason.page.unreadable": {
+    "defaultMessage": "the picture cannot be read: {error}",
+    "description": "Why a rule that uses the page number of a scanned page fails on a file; {error} is what the system said of the picture."
+  },
   "reason.pattern.failed": {
     "defaultMessage": "the pattern took too long or failed: {error}",
     "description": "Why a rule with a regular expression fails on a file; {error} is what the pattern engine said."
@@ -4507,6 +4527,34 @@
     "defaultMessage": "Version {version} · built {built}",
     "description": "Line of the About dialog; {version} is the app's version number, {built} the date and time of the build, in ISO digits."
   },
+  "shell.busy.pages": {
+    "defaultMessage": "Reading page numbers: {done} of {total}",
+    "description": "Shown under the loader while the pictures of scanned pages are read for the page number printed on each; {done} is how many are read, {total} how many there are."
+  },
+  "shell.busy.pages.again": {
+    "defaultMessage": "Reading unclear pages again, more carefully: {done} of {total}",
+    "description": "Shown under the loader while the scanned pages whose number was not clear are read a second time, by a slower and better reading; {done} is how many are read, {total} how many there are."
+  },
+  "shell.busy.rename": {
+    "defaultMessage": "Renaming…",
+    "description": "Shown under the loader while the files are renamed, before the first one is done."
+  },
+  "shell.busy.rename.count": {
+    "defaultMessage": "Renaming: {done} of {total}",
+    "description": "Shown under the loader while the files are renamed; {done} is how many are renamed, {total} how many there are."
+  },
+  "shell.busy.stop": {
+    "defaultMessage": "Stop",
+    "description": "Button of the loader that shows over the window while files are read; ends the reading before it is done."
+  },
+  "shell.busy.undo": {
+    "defaultMessage": "Putting the names back…",
+    "description": "Shown under the loader while Undo Rename gives the files their earlier names back."
+  },
+  "shell.busy.working": {
+    "defaultMessage": "Working…",
+    "description": "Shown under the loader while the window waits for the app and there is nothing more to say."
+  },
   "shell.dialog.close": {
     "defaultMessage": "Close",
     "description": "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog."
@@ -4779,6 +4827,10 @@
     "defaultMessage": "The current date",
     "description": "What the token {now} stands for, in the list that completes tokens in a text field."
   },
+  "token.page.number.help": {
+    "defaultMessage": "The page number printed on a scanned page, read from its picture",
+    "description": "What the token {page.number} stands for, in the list that completes tokens in a text field."
+  },
   "token.parent.help": {
     "defaultMessage": "The name of the folder the file is in",
     "description": "What the token {parent} stands for, in the list that completes tokens in a text field."
@@ -4917,6 +4969,10 @@
   },
   "token_group.random": {
     "defaultMessage": "Random",
+    "description": "Heading over a group of tokens in the list that completes tokens in a text field."
+  },
+  "token_group.scanned_pages": {
+    "defaultMessage": "Scanned pages",
     "description": "Heading over a group of tokens in the list that completes tokens in a text field."
   },
   "token_group.song_tags": {

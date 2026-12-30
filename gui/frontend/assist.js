@@ -117,6 +117,7 @@ const assist = (() => {
         <button id="assist-take" class="primary" hidden>${t({ id: "assist.take", defaultMessage: "Use These Rules", description: "Main button of the AI dialog once rules are proposed; makes them the rules of the window, in place of those set." })}</button>
       </div>`;
     document.body.append(dialog);
+    dialog.querySelector("#assist-working").prepend(shell.busyMark(), " "); // the app's mark at work, as in the loader
     for (const id of ["create", "take", "recheck", "key-page", "key-forget"]) $(id).textContent = cased($(id).textContent);
     $("address").placeholder = "http://localhost:11434/v1";
 

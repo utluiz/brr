@@ -44,17 +44,26 @@ const shell = (() => {
     list.style.transform = `translateX(max(${8 - left}px, min(0px, calc(100vw - ${left + 8}px - 100%))))`;
   }
 
-  /** Calls the engine. Resolves to the reply; a refusal carries .error or .problems. */
+  /**
+   * Calls the engine. Resolves to the reply; a refusal carries .error or
+   * .problems. A call that makes the list or changes the files shows the
+   * loader while its answer is long in coming: see waiting.
+   */
   async function api(path, body, more = {}) {
-    const response = await fetch(`/api/${path}`, body === undefined ? {} : {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      ...more,
-    });
-    const reply = await response.json();
-    if (!response.ok) reply.failed = true;
-    return reply;
+    const answered = waiting(path);
+    try {
+      const response = await fetch(`/api/${path}`, body === undefined ? {} : {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        ...more,
+      });
+      const reply = await response.json();
+      if (!response.ok) reply.failed = true;
+      return reply;
+    } finally {
+      answered();
+    }
   }
 
   // ------------------------------------------------------------------ layout --
@@ -167,6 +176,96 @@ const shell = (() => {
     return root;
   }
   localize();
+
+  // ------------------------------------------------------------------ loader --
+  // What takes a while shows the app's mark at work: the b in the middle and
+  // round it the files with their r, each one bright in its turn, so the ring
+  // turns the way it seems to in the icon (logo.svg). Under the mark the
+  // session says what it is busy with, and Stop ends what can be ended: see
+  // gui/working.go.
+  //
+  // The loader is for the calls that make the list or change the files. It
+  // waits a moment before it shows: an answer that comes at once shows nothing.
+
+  const SLOW = new Set(["state", "open", "panels", "chain", "preview", "select", "glimpse", "rename", "undo", "import", "reset"]);
+  const BUSY_AFTER = 400; // milliseconds without an answer before the loader shows
+  const BUSY_ASKS = 250;  // and between two questions about how far the session is
+  const FILE = `<path class="paper" d="M457 52H539L585 98V222a18 18 0 0 1 -18 18H457a18 18 0 0 1 -18 -18V70a18 18 0 0 1 18 -18Z"/>
+    <path class="fold" d="M539 52V87.2a10.8 10.8 0 0 0 10.8 10.8H585Z"/>
+    <path class="r" d="M488.2 119.3V195.3M488.2 146.3A27 27 0 0 1 535.8 128.9"/>`;
+  const MARK = `<svg viewBox="0 0 1024 1024" aria-hidden="true"><rect class="ground" width="1024" height="1024" rx="230"/>
+    ${[0, 1, 2, 3, 4, 5, 6, 7].map((n) => `<g class="file" style="--n: ${n}" transform="rotate(${45 * n} 512 512)">${FILE}</g>`).join("")}
+    <g class="b"><path d="M416 354V670"/><circle cx="512" cy="574" r="96"/></g></svg>`;
+
+  /** The mark at work, to put beside what waits: see .busy-mark in shell.css. */
+  function busyMark() {
+    const mark = el("span", "busy-mark");
+    mark.innerHTML = MARK;
+    return mark;
+  }
+
+  let loader;         // the loader, once it was needed
+  let unanswered = 0; // the slow calls that wait for their answer
+  let busyShows;      // the timer that shows the loader
+  let busyAsks;       // the timer of its next question
+
+  /** Notes a call that waits for its answer. What it returns is called once the answer is there. */
+  function waiting(path) {
+    if (!SLOW.has(path)) return () => {};
+    if (++unanswered === 1) busyShows = setTimeout(showBusy, BUSY_AFTER);
+    return () => {
+      if (--unanswered > 0) return;
+      clearTimeout(busyShows);
+      clearTimeout(busyAsks);
+      if (loader) loader.hidden = true;
+    };
+  }
+
+  function showBusy() {
+    if (!loader) {
+      loader = el("div", "busy");
+      loader.id = "busy";
+      loader.innerHTML = `<div class="busy-card" role="progressbar" aria-valuemin="0"><span id="busy-says"></span>
+        <button id="busy-stop" hidden>${t({ id: "shell.busy.stop", defaultMessage: "Stop", description: "Button of the loader that shows over the window while files are read; ends the reading before it is done." })}</button></div>`;
+      loader.firstChild.prepend(busyMark());
+      loader.querySelector("#busy-stop").onclick = () => fetch("/api/working/stop", { method: "POST" }).catch(() => {});
+    }
+    // A dialog in front covers the page: the loader then shows inside it.
+    (document.querySelector("dialog[open]") || document.body).append(loader);
+    busySays({});
+    loader.hidden = false;
+    const ask = async () => {
+      const now = await fetch("/api/working").then((response) => response.json()).catch(() => null);
+      if (!unanswered) return;
+      if (now) busySays(now);
+      busyAsks = setTimeout(ask, BUSY_ASKS);
+    };
+    ask();
+  }
+
+  /** Puts what the session is busy with under the mark: see Working in gui/working.go. */
+  function busySays(now) {
+    const text = {
+      "pages": () => t({ id: "shell.busy.pages", defaultMessage: "Reading page numbers: {done} of {total}", description: "Shown under the loader while the pictures of scanned pages are read for the page number printed on each; {done} is how many are read, {total} how many there are." }, now),
+      "pages.again": () => t({ id: "shell.busy.pages.again", defaultMessage: "Reading unclear pages again, more carefully: {done} of {total}", description: "Shown under the loader while the scanned pages whose number was not clear are read a second time, by a slower and better reading; {done} is how many are read, {total} how many there are." }, now),
+      "rename": () => (now.total
+        ? t({ id: "shell.busy.rename.count", defaultMessage: "Renaming: {done} of {total}", description: "Shown under the loader while the files are renamed; {done} is how many are renamed, {total} how many there are." }, now)
+        : t({ id: "shell.busy.rename", defaultMessage: "Renaming…", description: "Shown under the loader while the files are renamed, before the first one is done." })),
+      "undo": () => t({ id: "shell.busy.undo", defaultMessage: "Putting the names back…", description: "Shown under the loader while Undo Rename gives the files their earlier names back." }),
+    }[now.what] || (() => t({ id: "shell.busy.working", defaultMessage: "Working…", description: "Shown under the loader while the window waits for the app and there is nothing more to say." }));
+    const card = loader.firstChild;
+    const says = loader.querySelector("#busy-says");
+    if (says.textContent !== text()) says.textContent = text();
+    card.setAttribute("aria-label", says.textContent);
+    if (now.total) {
+      card.setAttribute("aria-valuemax", now.total);
+      card.setAttribute("aria-valuenow", now.done);
+    } else {
+      card.removeAttribute("aria-valuemax");
+      card.removeAttribute("aria-valuenow");
+    }
+    loader.querySelector("#busy-stop").hidden = !(now.what && now.can_stop);
+  }
 
   /**
    * Fills the mode switcher, in the order of the modes' keys. Choosing a
@@ -433,6 +532,6 @@ const shell = (() => {
 
   return {
     MAC, WIN, el, keepInside, api, lang, t, plural, label, cased, localize, untranslated,
-    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, branded, zoomKeys,
+    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, branded, zoomKeys, busyMark,
   };
 })();

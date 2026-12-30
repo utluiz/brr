@@ -119,8 +119,9 @@ func openPieces(path string) (file *pieces, done func()) {
 
 // Prepare reads from inside the files what the chain asks for and
 // Preview, which reads nothing, cannot get: the tags of a song, the date
-// a photo was taken, the title of a document. A chain that asks for none
-// of it makes Prepare do nothing.
+// a photo was taken, the title of a document, and the page number
+// printed on a scanned page (page.go). A chain that asks for none of it
+// makes Prepare do nothing.
 //
 // Only the selected files are read, each one once, a few at a time, and
 // only those whose name says they can hold what is asked. A file that
@@ -173,6 +174,7 @@ func (c *Chain) Prepare(ctx context.Context, in *Input) {
 	}
 	close(next)
 	readers.Wait()
+	c.preparePages(ctx, in)
 }
 
 // contentReader is an action that needs something from inside the files,

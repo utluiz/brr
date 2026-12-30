@@ -24,6 +24,11 @@ type FileEntry struct {
 	// Contents holds what was read from inside the file, once Chain.Prepare
 	// read it: the tags of a song, the date of a photo.
 	Contents
+	// Page holds what was read of a scanned page, once Chain.Prepare read
+	// its picture: see page.go.
+	Page *PageRead
+	// page is the page number that Chain.Prepare settled on, or nil.
+	page *pageCandidate
 }
 
 // Path is the item's full path.

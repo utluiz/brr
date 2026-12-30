@@ -93,7 +93,7 @@ linters:
           - gosec
           - noctx
       # cgo rewrites a call to C into an expression that seems compared with itself.
-      - path: platform/platform_darwin\.go
+      - path: platform/(platform|text)_darwin\.go
         text: dupSubExpr
       # A helper program runs to its end: nothing cancels it.
       - linters:

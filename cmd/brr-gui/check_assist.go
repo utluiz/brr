@@ -173,6 +173,10 @@ func (h *hands) assistStep(names, modes []string) step {
 			return [offered === "Stand-in | Stand-in to fetch (1.1 GB download) | Stand-in built in (not set up) | Google AI Studio (needs a key) | Another server (not set up)" && `+part("model")+`.value === "stand-in" && document.activeElement === `+part("text")+
 			` && `+part("create")+`.disabled && `+part("preview")+`.hidden && `+part("take")+`.hidden,
 				"the models: " + offered + "; the cursor is in " + (document.activeElement.id || document.activeElement.tagName) + "; " + `+seen+`];`)
+		// What says that a model works has the app's mark before it, as the loader has: eight files round the b.
+		t.expect("the mark beside Working…", `const mark = `+part("working")+`.querySelector(".busy-mark");
+			return [`+part("working")+`.hidden && mark?.querySelectorAll(".file").length === 8 && !!mark.querySelector(".b") && mark === `+part("working")+`.firstChild,
+				mark ? "a mark of " + mark.querySelectorAll(".file").length + " files" : "no mark"];`)
 
 		for _, ch := range "upper then _ai" {
 			t.press(keyPress{string(ch), 0, 0}, 0)

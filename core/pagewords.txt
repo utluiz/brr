@@ -1,0 +1,14 @@
+# The words that books print before a page number, one a line, in small
+# letters: "Page 12", "p. 12". A dot after the word is allowed for, and
+# capitals read the same. A line that starts with # is a note.
+#
+# These are words of the books, in whatever language a book is printed,
+# not texts of the app: they are not translated.
+page
+pg
+p
+página
+pagina
+pág
+pag
+seite

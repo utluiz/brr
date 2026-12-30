@@ -19,7 +19,7 @@ ai/claude/         Claude, through Anthropic's Go client
 
 1. **The chain is the single source of truth.** GUI state, CLI flags and config files are three notations for the same data model: see [Interoperability](#interoperability).
 2. **Preview is pure.** Computing and validating new names does no I/O, so the GUI can run it on every keystroke.
-3. **I/O only at the edges:** `Scan` reads the disk; `Prepare` reads what tokens need from inside the selected files (song tags, photo data, document titles); `Apply` writes the disk, through a journal.
+3. **I/O only at the edges:** `Scan` reads the disk; `Prepare` reads what tokens need from inside the selected files (song tags, photo data, document titles, the page numbers of scanned pages); `Apply` writes the disk, through a journal.
 4. **A new action is one file plus one registration line.** Decoding, schema and CLI flags are driven by that registry.
 5. **The engine is the only validator.** It returns every problem at once, each tied to the element of the model that caused it: see [Validation and errors](#validation-and-errors).
 
@@ -228,6 +228,8 @@ page (HTML, CSS, JS; no build step) ⇄ JSON over /api/ ⇄ gui.App (session) �
 - Import: paste a command (sh or PowerShell), YAML or JSON. Export: the same three.
 - A chain the panels cannot show opens as a read-only ordered list that still previews and applies. That list is the starting point for the Chain mode.
 - The list shows the first 3,000 rows; the counts and the rename cover every file.
+- **A scanned page takes its page number from its picture.** `{page.number}` makes `Prepare` read the selected pictures: every one with the system's quick reading, and the ones left in doubt with its careful one. Which number of the margins is the page number is the engine's to say ([page.go](../core/page.go)), and it makes none up. The session keeps what was read by path, size and date ([pages.go](../gui/pages.go)): a picture is read once, and again when its file changed, on Refresh, and after another folder was open. On macOS the reader is Vision ([text_darwin.go](../platform/text_darwin.go)), and its careful readings are made by a process of their own, `brr-gui --read-text` ([text.go](../cmd/brr-gui/text.go)). Where the system has no reader, the pages do not offer the token.
+- **What takes a while shows the loader:** the app's mark, its files lit one after the other. A call that makes the list or changes the files shows it once the answer is 0.4 seconds late. `/api/working` says what the session is busy with and how far it is, and `/api/working/stop` ends a reading of pictures; neither waits for the session ([working.go](../gui/working.go)).
 - **Rename is tied to the preview it was computed from:** a stale revision is refused.
 
 [API routes](../gui/api.go) · [dev loop](reference/tooling.md#local-first)

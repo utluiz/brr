@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -30,12 +31,16 @@ type TokenInfo struct {
 	After string
 
 	// reads names what the token needs from inside the file, such as
-	// "audio" for a song's tags: one or more of contentKinds. Chain.Prepare
-	// reads it before a preview.
+	// "audio" for a song's tags: one or more of contentKinds, or ReadsPage
+	// for the text of a picture. Chain.Prepare reads it before a preview.
 	reads []string
 	check func(option string) error
 	eval  func(ctx *FileCtx, option string) (string, error)
 }
+
+// Reads names what the token needs from inside the file, if anything:
+// "audio" for the tags of a song, ReadsPage for the text of a picture.
+func (t *TokenInfo) Reads() []string { return t.reads }
 
 // OptionExample is one way to write a token's option, and what it gives.
 type OptionExample struct{ Value, Help string }
@@ -51,6 +56,7 @@ const (
 	groupMore  = "Random"
 	groupList  = "List file"
 	groupSong  = "Song tags"
+	groupPage  = "Scanned pages"
 )
 
 var (
@@ -400,6 +406,13 @@ func (t *Template) write(ctx *FileCtx, g groups, e *edit) (string, error) {
 			e.add(p.text)
 		case partToken:
 			value, err := p.token.eval(ctx, p.option)
+			// A token with nothing to give for this file: its fallback
+			// stands in, and without one the reason is said.
+			if none := (*noValue)(nil); errors.As(err, &none) {
+				if value, err = "", none.why; t.after(i) > i+1 {
+					err = nil
+				}
+			}
 			if err != nil {
 				return "", because(Message{"reason.token.value", "{{token}}: {error}", "Why a rule fails on a file: a token has no value there; {token} is the token's name, {error} the reason."}, "token", p.token.Name, "error", err)
 			}
@@ -687,4 +700,5 @@ func init() {
 		})
 	registerAudioTokens()
 	registerContentTokens()
+	registerPageTokens()
 }

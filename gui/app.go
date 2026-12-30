@@ -218,6 +218,11 @@ type App struct {
 	// the address it sends on to. The tests and the window check set it.
 	// See update.go.
 	Releases func(ctx context.Context) (status int, location string, err error)
+	// ReadText, if set, reads the text printed in a picture, quickly, and
+	// ReadTextWell, if set, does so slower and better: the page numbers of
+	// scanned pages are read with them. Without ReadText the pages do not
+	// offer the tokens that need it. See pages.go.
+	ReadText, ReadTextWell core.TextReader
 
 	mu       sync.Mutex
 	stateDir string
@@ -243,6 +248,8 @@ type App struct {
 	scans        int    // how often the folder was read: the ids of rows hold for one reading
 	cancelScan   context.CancelFunc
 	tags         map[string]songTags // the tags of the songs read so far, by full path: see tags.go
+	pages        map[string]pageRead // what was read of the scanned pages so far, by full path: see pages.go
+	work         working             // what takes a while, for the loader of the pages: see working.go
 
 	// reading is held while the folder is read to see whether it changed, and
 	// while a rename or an undo changes it: see watch.go.
@@ -512,6 +519,7 @@ func (a *App) open(folder string, typed bool) (problem string) {
 	if folder != a.folder {
 		a.selected = nil // the selection belongs to the folder it was made in
 		a.spent = false
+		a.forgetPages() // and so do the pages that were read: see pages.go
 	}
 	a.folder = folder
 	a.saveSettings()
@@ -590,6 +598,7 @@ func (a *App) scan(force bool) {
 	a.scanned = key
 	a.scans++
 	a.giveTags()
+	a.givePages()
 }
 
 // markSelected tells the engine which files are selected, and forgets the
@@ -794,10 +803,11 @@ func (a *App) preview(rescan, onlyChanges bool) Preview {
 	a.planValid = chain != nil && len(a.invalid) == 0 && !core.HasErrors(a.unread)
 	if a.planValid {
 		// What tokens read from inside the selected files, such as a song's
-		// tags: read once for each file, and kept for the next reading of
-		// the folder.
-		chain.Prepare(context.Background(), &a.input)
+		// tags or the page number of a scanned page: read once for each
+		// file, and kept for the next reading of the folder.
+		a.prepare(chain, &a.input)
 		a.keepTags()
+		a.keepPages()
 		a.track(&a.input)
 		a.plan = chain.Preview(a.input)
 		for _, p := range a.plan.Warnings {
@@ -939,7 +949,7 @@ type State struct {
 func (a *App) state() State {
 	s := State{Mode: a.settings.Mode, Modes: modesSaid(), Platform: runtime.GOOS, Native: a.Browse != nil, Menus: a.Menu != nil,
 		Layout: a.settings.Layout, DateFormats: dateFormats(sampleDate(time.Now().Year())), Defaults: panels.Default(),
-		Tokens: tokenSpecs(), TokenFields: panels.TokenControls()}
+		Tokens: a.tokenSpecs(), TokenFields: panels.TokenControls()}
 	s.Zooms = a.ShowZoom != nil
 	// The page starts from the chain. What the page before it sent, and
 	// the chain could not take, is not on show any more.
@@ -971,7 +981,9 @@ func (a *App) rename(revision int) (core.ApplyReport, bool) {
 		return core.ApplyReport{}, false
 	}
 	defer a.alone()()
-	report := core.Apply(context.Background(), &a.plan, core.ApplyOptions{JournalDir: filepath.Join(a.stateDir, "history"), Progress: a.renaming})
+	a.work.say("rename", 0, 0)
+	defer a.work.idle()
+	report := core.Apply(context.Background(), &a.plan, core.ApplyOptions{JournalDir: filepath.Join(a.stateDir, "history"), Progress: a.work.renaming("rename", a.renaming)})
 	if report.Journal == "" || report.RolledBack {
 		return report, true // no name changed, or every one was put back
 	}
@@ -998,6 +1010,7 @@ func (a *App) rename(revision int) (core.ApplyReport, bool) {
 	a.renamed = append(a.renamed, back)
 	a.moveSelection(forward, false)
 	a.moveTags(forward, false)
+	a.movePages(forward, false)
 	if report.OK() {
 		a.spent = true
 	}
@@ -1014,6 +1027,8 @@ func (a *App) undo() (core.ApplyReport, bool) {
 	a.journals = a.journals[:len(a.journals)-1]
 	back := a.renamed[len(a.renamed)-1]
 	a.renamed = a.renamed[:len(a.renamed)-1]
+	a.work.say("undo", 0, 0)
+	defer a.work.idle()
 	report := core.Undo(context.Background(), last, core.ApplyOptions{})
 	a.spent = false
 	if !report.OK() {
@@ -1037,6 +1052,7 @@ func (a *App) undo() (core.ApplyReport, bool) {
 	}
 	a.moveSelection(back, true)
 	a.moveTags(back, true)
+	a.movePages(back, true)
 	return report, true
 }
 

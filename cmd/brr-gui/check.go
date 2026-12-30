@@ -442,6 +442,7 @@ func runCheck(pages fs.FS) int {
 	h := &hands{c: c, s: s, folder: folder, did: make(chan string, 16)}
 	steps = append(steps, h.watchStep())       // the folder changes on disk: check_watch.go
 	steps = append(steps, h.contentsStep())    // a photo's date and camera in its name: check_contents.go
+	steps = append(steps, h.pagesStep())       // scanned pages are named after their page numbers: check_pages.go
 	steps = append(steps, c.nativeSteps(h)...) // real clicks, keys and menus: check_native.go
 	if runtime.GOOS == "linux" {
 		steps = append(steps, linuxSteps(s)...) // what GTK is told: check_gtk.go

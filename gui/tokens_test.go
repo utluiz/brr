@@ -20,8 +20,8 @@ func TestTokenHelp(t *testing.T) {
 		t.Fatalf("status %d", status)
 	}
 
-	if len(state.Tokens) != len(core.Tokens()) {
-		t.Fatalf("%d tokens, the engine has %d", len(state.Tokens), len(core.Tokens()))
+	if len(state.Tokens) != tokensWithoutReader() {
+		t.Fatalf("%d tokens, the engine has %d", len(state.Tokens), tokensWithoutReader())
 	}
 	byName := map[string]TokenSpec{}
 	for _, token := range state.Tokens {

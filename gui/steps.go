@@ -3,6 +3,7 @@ package gui
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"brr/core"
@@ -75,7 +76,7 @@ var fieldKinds = map[core.FieldKind]string{
 	core.KindString: "text", core.KindInt: "number", core.KindBool: "switch", core.KindScalar: "value", core.KindPairs: "pairs",
 }
 
-func catalogue() Catalogue {
+func (a *App) catalogue() Catalogue {
 	out := Catalogue{Actions: []ActionSpec{}, Tokens: []TokenSpec{}}
 	for _, info := range core.Actions() {
 		spec := ActionSpec{Type: info.Type, Help: phrase(actionHelp(info)), Fields: []FieldSpec{}}
@@ -86,14 +87,19 @@ func catalogue() Catalogue {
 		}
 		out.Actions = append(out.Actions, spec)
 	}
-	out.Tokens = tokenSpecs()
+	out.Tokens = a.tokenSpecs()
 	return out
 }
 
-// tokenSpecs is the engine's tokens, as a page lists them.
-func tokenSpecs() []TokenSpec {
+// tokenSpecs is the engine's tokens, as a page lists them. A token that
+// reads the text of a picture is left out where this program was given
+// nothing that reads one: it could only fail.
+func (a *App) tokenSpecs() []TokenSpec {
 	out := []TokenSpec{}
 	for _, token := range core.Tokens() {
+		if slices.Contains(token.Reads(), core.ReadsPage) && a.ReadText == nil {
+			continue
+		}
 		spec := TokenSpec{Name: token.Name, Help: phrase(tokenHelp(token)), Group: phrase(tokenGroup(token.Group)), Option: phrase(tokenOption(token)),
 			OptionKind: token.OptionKind, After: token.After}
 		for _, eg := range token.Examples {

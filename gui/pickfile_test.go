@@ -39,7 +39,7 @@ func TestPickFile(t *testing.T) {
 
 	// The engine marks the fields; the pages do not know them by name.
 	paths := map[string]bool{}
-	for _, action := range catalogue().Actions {
+	for _, action := range (&App{}).catalogue().Actions {
 		for _, f := range action.Fields {
 			if f.Path {
 				paths[action.Type+"."+f.Name] = true

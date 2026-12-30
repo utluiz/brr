@@ -34,6 +34,16 @@ type Input struct {
 	// The others keep their names and take no number. They stay in the
 	// plan, so a new name that is already theirs is caught.
 	Selected []bool
+	// ReadText, if set, reads the text printed in a picture, quickly:
+	// Chain.Prepare reads the page numbers of scanned pages with it.
+	// ReadTextWell, if set, is a slower and better reading, for the pages
+	// the quick one leaves in doubt. Without ReadText a token that needs
+	// the text of a picture is a problem of each file: see page.go.
+	ReadText, ReadTextWell TextReader
+	// Reading, if set, is told how far the reading of the pictures is: how
+	// many are done, of how many. again says that it is the second reading
+	// of pages left in doubt, which counts from 0 once more.
+	Reading func(done, total int, again bool)
 }
 
 // PlanItem is the planned rename of one file.

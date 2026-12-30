@@ -21,15 +21,16 @@ func chainOf(steps stepList) chainRequest {
 }
 
 // The catalogue names every action and token of the engine, so a page can
-// offer them all without a list of its own.
+// offer them all without a list of its own. The tokens that read the text
+// of a picture are for a session with a reader: see pages_test.go.
 func TestCatalogue(t *testing.T) {
 	_, server, _, _ := session(t)
 	var got Catalogue
 	if status := call(t, server, "/api/actions", nil, &got); status != http.StatusOK {
 		t.Fatalf("status %d", status)
 	}
-	if len(got.Actions) != len(core.Actions()) || len(got.Tokens) != len(core.Tokens()) {
-		t.Fatalf("%d actions and %d tokens, the engine has %d and %d", len(got.Actions), len(got.Tokens), len(core.Actions()), len(core.Tokens()))
+	if len(got.Actions) != len(core.Actions()) || len(got.Tokens) != tokensWithoutReader() {
+		t.Fatalf("%d actions and %d tokens, the engine has %d and %d", len(got.Actions), len(got.Tokens), len(core.Actions()), tokensWithoutReader())
 	}
 	byType := map[string]ActionSpec{}
 	for _, action := range got.Actions {

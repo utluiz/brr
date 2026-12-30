@@ -225,7 +225,7 @@ func (a *App) propose(got *ai.Suggestion, model string) (Proposal, string) {
 	if len(a.selected) == 0 {
 		input.Selected, out.All = nil, true
 	}
-	chain.Prepare(context.Background(), &input)
+	a.prepare(chain, &input)
 	plan := chain.Preview(input)
 	for i, step := range p.Actions {
 		rule := Rule{Says: ai.Describe(step)}

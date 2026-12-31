@@ -112,14 +112,12 @@ jobs:
         with:
           install_args: go
       - run: mise exec -- go run ./tools/retry -- go test ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/...
-      # Windows keeps a window within the screen, and the screen of the machine
-      # is smaller than the smallest size of the app's window.
+      # Windows keeps a window within the screen, and the machine's screen, 1024
+      # by 768, is smaller than the smallest size of the app's window.
       - name: A screen that the app's window fits on
         if: inputs.thorough
         shell: pwsh
-        run: |
-          Get-DisplayResolution
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - if: inputs.thorough
         run: mise run test:window
       - name: Keep what the window check says of a step that failed

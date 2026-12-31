@@ -286,6 +286,97 @@ func TestAServerOfTheUsersOwn(t *testing.T) {
 	}
 }
 
+// A server of the user's own is saved with its key, or not at all: a key
+// that the server refuses leaves the address, the model and the key that
+// were saved before, in the session and in the settings.
+func TestAServerIsSavedWithItsKeyOrNotAtAll(t *testing.T) {
+	noKeysAround(t)
+	app, server, _, stateDir := session(t, "a.txt")
+	w := &wire{}
+	keys := memory{}
+	app.Models = ai.Remote(w.send, keys)
+	type own struct {
+		Model   string `json:"model"`
+		Name    string `json:"name"`
+		Address string `json:"address"`
+		Key     string `json:"key"`
+	}
+	const first, wrongKey = "https://models.example/v1", "sk-wrong"
+	var picker AssistState
+	var refused struct{ Error string }
+	saved := func(what string, want ServiceChoice, key string, stored int) {
+		t.Helper()
+		call(t, server, "/api/assist", nil, &picker)
+		if is := entry(t, picker, "server").Service; is.Address != want.Address || is.Model != want.Model || is.Key != key {
+			t.Errorf("%s: the server is %+v", what, is)
+		}
+		if len(keys) != stored {
+			t.Errorf("%s: the keys kept are %v", what, keys)
+		}
+		if again := New(stateDir); again.assist.choices["server"] != want {
+			t.Errorf("%s: the next run starts with %+v", what, again.assist.choices)
+		}
+	}
+
+	// What cannot be saved is said before the server is asked anything.
+	for _, c := range []struct{ name, address, says string }{
+		{"llama3", "", "Give the server's address first."},
+		{"", first, "Name the model to ask."},
+		{"llama3", "http://example.com/v1", "The address must start with https://, or with http:// for a server on this computer."},
+		{"llama3", "https://me:secret@example.com/v1", "Leave names, passwords, ? and # out of the address."},
+	} {
+		if status := call(t, server, "/api/assist/server", own{"server", c.name, c.address, goodKey}, &refused); status != http.StatusBadRequest || refused.Error != c.says {
+			t.Errorf("%q at %q: status %d, %q", c.name, c.address, status, refused.Error)
+		}
+	}
+	if status := call(t, server, "/api/assist/server", own{"groq", "llama3", first, goodKey}, &refused); status != http.StatusBadRequest {
+		t.Errorf("a service that is no server of the user's own: status %d, %q", status, refused.Error)
+	}
+	if asked := w.requests(); len(asked) != 0 {
+		t.Errorf("what could not be saved was asked about: %v", asked)
+	}
+	saved("before it is set", ServiceChoice{}, "", 0)
+
+	// A key that the server refuses saves nothing: not the server either.
+	if status := call(t, server, "/api/assist/server", own{"server", "llama3", first, wrongKey}, &refused); status != http.StatusBadGateway || refused.Error != "Another server did not accept the key. It says: Invalid API Key" {
+		t.Errorf("a key that the server refuses: status %d, %q", status, refused.Error)
+	}
+	if asked := w.requests(); len(asked) != 1 || asked[0] != "GET "+first+"/models Bearer "+wrongKey {
+		t.Errorf("the key was asked about with %v", asked)
+	}
+	saved("after a key that the server refused", ServiceChoice{}, "", 0)
+
+	// With a key that it takes, all three are saved.
+	if status := call(t, server, "/api/assist/server", own{"server", " llama3 ", first + "/", " " + goodKey + " "}, &picker); status != http.StatusOK {
+		t.Fatalf("status %d", status)
+	}
+	if is := entry(t, picker, "server"); is.State != ai.Ready || is.Service.Host != "models.example" {
+		t.Errorf("once it is set: %+v, %+v", is, is.Service)
+	}
+	saved("once it is set", ServiceChoice{Model: "llama3", Address: first}, "kept", 1)
+	for _, key := range keys {
+		if key != goodKey {
+			t.Errorf("the key kept is %q", key)
+		}
+	}
+
+	// Another server with a key that it refuses: the first one stays, and its key.
+	if status := call(t, server, "/api/assist/server", own{"server", "mistral", "https://other.example/v1", wrongKey}, &refused); status != http.StatusBadGateway {
+		t.Errorf("another server that refuses the key: status %d, %q", status, refused.Error)
+	}
+	if asked := w.requests(); asked[len(asked)-1] != "GET https://other.example/v1/models Bearer "+wrongKey {
+		t.Errorf("the key was asked about with %s", asked[len(asked)-1])
+	}
+	saved("after another server refused the key", ServiceChoice{Model: "llama3", Address: first}, "kept", 1)
+
+	// Without a key the server is asked nothing.
+	asked := len(w.requests())
+	if status := call(t, server, "/api/assist/server", own{"server", "mistral", "http://localhost:11434/v1", ""}, &picker); status != http.StatusOK || len(w.requests()) != asked {
+		t.Errorf("a server without a key: status %d, %d requests", status, len(w.requests())-asked)
+	}
+	saved("a server without a key", ServiceChoice{Model: "mistral", Address: "http://localhost:11434/v1"}, "", 1)
+}
+
 // The services of the app: each needs a key, none is a model on this
 // computer, and listing them asks nobody.
 func TestTheServicesOfTheApp(t *testing.T) {

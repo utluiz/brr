@@ -296,11 +296,14 @@ func TestARunFromTheWindowThatStopsAtASong(t *testing.T) {
 	if p.Updates != 3 || p.Changes != 3 || !p.CanRename {
 		t.Fatalf("the list: %d updates, %d changes, can rename %v", p.Updates, p.Changes, p.CanRename)
 	}
-	// The list is made, and then the last song is no song any more.
-	spoiled := []byte("not a song at all")
-	if err := os.WriteFile(filepath.Join(dir, "c.mp3"), spoiled, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	// The list is made, and then the last song is no song any more. What
+	// took its place is as long and has its date, so the check before the
+	// run cannot tell the two apart, and the run meets it at its own step.
+	was, err := os.Lstat(filepath.Join(dir, "c.mp3"))
+	must(t, err)
+	spoiled := bytes.Repeat([]byte("not a song at all "), int(was.Size())/18+1)[:was.Size()]
+	must(t, os.WriteFile(filepath.Join(dir, "c.mp3"), spoiled, 0o644))
+	must(t, os.Chtimes(filepath.Join(dir, "c.mp3"), time.Time{}, was.ModTime()))
 	var done struct {
 		Report struct {
 			Renamed    int  `json:"renamed"`
@@ -387,7 +390,7 @@ func TestUnreadableJournalKeepsTagUndoAvailable(t *testing.T) {
 	app.selectFiles(SelectRequest{Op: "all"})
 	var p Preview
 	call(t, server, "/api/chain", chainOf(stepList{{"type": "set_tag", "field": "audio.title", "text": "Updated"}}), &p)
-	report, ok := app.rename(p.Revision)
+	report, ok := app.rename(p.Revision, false)
 	if !ok || report.Updated != 1 {
 		t.Fatalf("update: %+v", report)
 	}

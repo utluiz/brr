@@ -17,6 +17,10 @@ Tests in [`core/`](../../core/).
 | A crash during a run | Each step is noted in the journal before it runs and confirmed after; the journal reaches the disk about once a second. Undo puts back the confirmed steps and looks in the folder for the one under way | `TestJournalNotesAStepBeforeItRuns`, `TestUndoAfterACrashChecksTheNotedSteps` |
 | A rollback that cannot finish | Undo puts back what is left | `TestUndoAfterAnUncleanRollback` |
 | Two runs at once, or Undo during a run | The second is refused: a lock file in the state folder | `TestARunInAnotherProgramHoldsTheLock` |
+| A file that another program replaced or edited after the preview | The run stops before it starts, names the file and renames nothing. Each item is compared with what the preview saw: its type, on macOS and Linux the number the disk knows it by, and for a file its size and date | `TestARunStopsAtAFileThatChangedSinceThePreview`, `TestTheCheckBeforeARunAsksTheFolderToo`, `TestRenameStopsAtAFileThatChangedSinceTheList` (`gui/`) |
+| A file that another program replaces while the run is under way | Each item is looked at again right before its step, and compared with what the disk said of it the last time the run asked. One that is another by now, or cannot be asked about, is not touched: the run stops there and puts back the names it had changed | `TestARunLooksAtEachFileBeforeItsStep`, `TestTheLookAtAnItemBeforeItsStep`, `TestTheLooksOfARunAtAnItem`, `TestARunOnADiskThatNumbersFilesByName` |
+| A file that is gone when the run begins, and another that takes its name before its step | What has the name is held to what the preview saw. Another file is not renamed for it, and the run is put back | `TestARunHoldsWhatTookTheNameOfAMissingFileToThePreview` |
+| A renamed file that another program replaces before the run is put back | A run puts back only what it renamed. The other file keeps the name, the run says so, and Undo is offered. The same holds for a name whose file was gone right after its step, or was not of the kind and size it had before: the run cannot tell what has the name later | `TestARunPutsBackOnlyWhatItRenamed`, `TestARunLeavesAloneWhatItLostSightOf` |
 | A macOS package (`.app`, `.photoslibrary`) in a scan of subfolders | One item, never entered | `TestScanTreatsAPackageAsOneItem` |
 | A link to a folder | Renamed as the item it is; never followed | `TestLinksAreRenamedAndNeverFollowed` |
 | A history folder with `[` or `*` in its name | Read as the folder it is, not as a pattern | `TestLastJournalUsesLiteralDirectory` |
@@ -86,6 +90,9 @@ Tests in [`core/`](../../core/) and [`gui/`](../../gui/).
 | A link to a song | Renamed as the item it is; its tags are neither read nor written | `TestTagsLeaveSymbolicLinksAlone` |
 | A song that another program changes while its tags are written | Left as that program made it | `TestAFileThatChangesWhileItIsCopiedIsLeftAlone` |
 | Undo of written tags while the journal cannot be read, or another run is under way | The run stays, to be undone later | `TestUnreadableJournalKeepsTagUndoAvailable` (`gui/`) |
+| Undo of a song that another program changed since its tags were written | The song is left as that program made it, and the undo says so | `TestAnUndoLeavesALaterEditAlone` |
+| Undo after what the run kept of a song was deleted | The undo says that the song cannot be restored, and the run stays | `TestAnUndoWithoutWhatWasKeptSaysSo` |
+| Undo of a run made by version 1.0 | What that version kept is read | `TestWhatBrr1KeptIsPutBack` |
 | The pointer on a token | Reads the selected songs only | `TestGlimpseReadsTheSelectedSongsOnly` (`gui/`) |
 
 ## File contents
@@ -119,6 +126,7 @@ Tests in [`gui/`](../../gui/).
 | The name of a recipe | 100 characters at most | `TestRecipeNameLength` |
 | A number field left empty | The panel's default, not 0 | Window check |
 | A long folder path in the list | Cut; the name beside it stays whole | Window check |
+| A subfolder that cannot be read, with Subfolders on | The rest is listed with its new names, the footer says what could not be read, and Rename asks first. The CLI stops | `TestAnIncompleteListIsRenamedOnTheUsersWord`, `TestAFolderThatCannotBeReadLeavesTheListIncomplete`, Window check |
 | A file made, renamed, edited or deleted by another program | The list shows it by itself: within a few seconds while the window is on show, at once when the window gets the keyboard, and not while it is out of sight | `TestTheFolderIsToldToHaveChangedOnDisk`, `TestAnotherCreationDateIsAChange`, window check |
 | The folder on show is deleted, or is back | The list says so once, and shows the folder again when it is back | `TestAFolderThatIsGoneOrBackIsAChange` |
 | The folder is read for changes while the app renames in it | They take turns: Windows does not rename a folder that is open. A rename by the app is no change of the folder | `TestTheFolderIsNotReadWhileTheAppRenames`, `TestAReadingDuringTheAppsOwnRenameIsNotAChange` |
@@ -129,11 +137,13 @@ Tests in [`gui/`](../../gui/).
 | A list that opens over the page (tokens, date formats) | Stays inside the window, also where it is wider once drawn: a scroll bar that takes room of its own. Nothing in it reaches into its padding, which the WebKit of macOS 15 and earlier turns into a sideways scroll | Window check |
 | The pages on macOS 13 | Plain colours; nothing newer than its web view | `TestThePagesNeedNoNewerWebViewThanMacOS13` |
 | `--serve`, the development server | Answers only local names, and only a browser that opened the address itself: a cookie per run. `/api/menu` needs a folder that exists | `TestServeNeedsTheToken`, `TestMenuOfAFolderThatIsNotThere`, `TestTheDevelopmentServerAnswersOnlyToLocalNames` (`cmd/brr-gui/`) |
-| Rename, Reset, Clear and Import ask for no confirmation; sorting the list writes `order_by`; "Show changes only" also hides unselected rows | By design | |
+| Rename asks only before it writes into files or renames a list that is not complete; Reset, Clear and Import ask for no confirmation; sorting the list writes `order_by`; "Show changes only" also hides unselected rows | By design | |
 
 ## Known limits
 
-- **A file is known by its path only:** one swapped between Rename and Undo is renamed all the same.
+- **On Windows a file is known by its path, type, size and date:** another file of the same size and date that takes its place is taken for it, after the preview and during a run. Windows tells the number of a file on every kind of disk only once the file is opened, and a folder is listed without opening its files. macOS and Linux also know a file by that number.
+- **A moment remains between the look at a file and its rename.** A file that another program puts under the name just then is renamed in its place. When it is of another kind or size, the run does not touch it again: it is not put back with the others.
+- **Undo puts the names back, whatever is under them:** a file that was replaced after the rename gets the old name too. An editor that saves by replacing the file makes it such a file, so an undo that held this against it would leave edited files with their new names.
 - **After a power cut**, steps of the last second have no note in the journal and stay renamed.
 - **Session lock:** scans and tag reading hold it, so cancel never fires and the window waits.
 - **Changes by another program:** one to an item that the filters leave out of the list is not seen, so a new subfolder shows in the tree at the next Refresh while only files are listed. When the list is read again, the keyboard's place in it goes back to the first selected item.

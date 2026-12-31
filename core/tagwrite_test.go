@@ -136,20 +136,20 @@ func TestTagsAreWrittenAndPutBack(t *testing.T) {
 		if _, err := os.Stat(none); !os.IsNotExist(err) {
 			t.Errorf("%s: writing what is there kept something for an undo: %v", name, err)
 		}
-		must(t, restoreTags(path, none))
+		must(t, restoreTags(path, none, tagStepDone))
 
 		// The undo, newest first, gives the bytes that were there.
-		must(t, restoreTags(path, undo2))
+		must(t, restoreTags(path, undo2, tagStepKept))
 		if back, _ := os.ReadFile(path); !bytes.Equal(back, written) {
 			t.Errorf("%s: the second change was not put back", name)
 		}
-		must(t, restoreTags(path, undo1))
+		must(t, restoreTags(path, undo1, tagStepKept))
 		if back, _ := os.ReadFile(path); !bytes.Equal(back, original) {
 			t.Errorf("%s: the file is not what it was: %d bytes, were %d", name, len(back), len(original))
 		}
 		// A file that was changed since is left alone.
 		must(t, os.WriteFile(path, append(bytes.Clone(original), 0), 0o640))
-		if err := restoreTags(path, undo1); err == nil || !strings.Contains(err.Error(), "changed since") {
+		if err := restoreTags(path, undo1, tagStepKept); err == nil || !strings.Contains(err.Error(), "changed since") {
 			t.Errorf("%s: an undo on a file that was changed since: %v", name, err)
 		}
 	}
@@ -400,7 +400,7 @@ func TestAnUndoThatWouldNotGiveTheFileBack(t *testing.T) {
 			t.Helper()
 			before, err := os.ReadFile(path)
 			must(t, err)
-			if err := restoreTags(path, undo); !errors.Is(err, errTagNotRestored) {
+			if err := restoreTags(path, undo, tagStepKept); !errors.Is(err, errTagNotRestored) {
 				t.Errorf("%s, %s: %v", name, what, err)
 			}
 			if after, _ := os.ReadFile(path); !bytes.Equal(after, before) {
@@ -427,7 +427,7 @@ func TestAnUndoThatWouldNotGiveTheFileBack(t *testing.T) {
 		refused("a sum that is another")
 		// Nothing wrong: the very file.
 		must(t, os.WriteFile(undo, kept, 0o600))
-		must(t, restoreTags(path, undo))
+		must(t, restoreTags(path, undo, tagStepKept))
 		if back, _ := os.ReadFile(path); sha256.Sum256(back) != sha256.Sum256(original) {
 			t.Errorf("%s: the file is not what it was", name)
 		}
@@ -446,7 +446,7 @@ func TestAnUndoThatWouldNotGiveTheFileBack(t *testing.T) {
 		if kept, err := os.Stat(undo); err != nil || kept.Size() > 64<<10 {
 			t.Errorf("%s: what is kept for the undo of a file of %d bytes: %v, %v", name, len(original), kept, err)
 		}
-		must(t, restoreTags(path, undo))
+		must(t, restoreTags(path, undo, tagStepKept))
 		if back, _ := os.ReadFile(path); !bytes.Equal(back, original) {
 			t.Errorf("%s: the long file is not what it was", name)
 		}

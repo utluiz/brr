@@ -340,7 +340,7 @@ func (h *hands) assistStep(names, modes []string) step {
 func (h *hands) assistKeyStep(names []string) step {
 	return h.step("A service on the internet in Create Rules with AI…: it is listed apart, under what it needs; before a key is saved the dialog says where the request and the names would go, and nothing is sent; "+
 		"Get a Key… asks the browser for the service's own page; a key that the service refuses is not kept; the right one is kept, off the page, and the dialog says where the names go while the service is chosen; "+
-		"Create Rules sends the request and shows the proposal; the service's models are offered; Forget Key takes the key away; a server of the user's own is set with its address and its model", func(t *trial) {
+		"Create Rules sends the request and shows the proposal; the service's models are offered; Forget Key takes the key away; a server of the user's own is set with its address and its model, and with a key that it refuses nothing of it is saved", func(t *trial) {
 		dialog := `document.querySelector("dialog.assist")`
 		part := func(id string) string { return `document.querySelector("#assist-` + id + `")` }
 		pick := func(id string) string {
@@ -509,6 +509,22 @@ func (h *hands) assistKeyStep(names []string) step {
 		t.picture("assist-server.png")
 		t.expect("an unsaved server address blocks requests", write("checkAssistUnsaved", "address", "https://other.example/v1")+
 			`return [`+part("create")+`.disabled && !`+part("key-save")+`.disabled, `+seen+`];`)
+
+		// A key that the other server refuses saves neither the key nor that server: the one that was saved stays.
+		server := func() string {
+			own := ai.Find(t.s.session.Models, "server").(ai.Keyed)
+			return own.Base() + " " + own.Model()
+		}
+		asked = len(assistWire.requests())
+		t.expect("a key for the other server", write("checkAssistOtherKey", "key", "bad-key")+`return [`+part("key")+`.value === "bad-key" && !`+part("key-save")+`.disabled, `+seen+`];`)
+		t.click(t.at(part("key-save"), 0.5), 0)
+		t.expect("a click on Save with a key the server refuses", `return [`+part("problem")+`.textContent.startsWith("Another server did not accept the key.")
+			&& `+part("address")+`.value === "https://other.example/v1" && `+part("key")+`.value === "bad-key" && `+part("create")+`.disabled && !`+part("key-save")+`.disabled, `+seen+`];`)
+		if got := assistWire.requests(); len(got) != asked+1 || !strings.HasPrefix(last(), "GET https://other.example/v1/models Bearer bad-key ") || keys() != "map[]" || server() != "http://localhost:11434/v1 llama3" {
+			t.fail("the refused key: the server was asked %v, the keys are %s and the server that is saved is %s", got[asked:], keys(), server())
+		}
+		t.expect("the saved server typed again", write("checkAssistSavedAgain", "address", "http://localhost:11434/v1")+write("checkAssistNoKey", "key", "")+
+			`return [!`+part("create")+`.disabled && `+part("note")+`.textContent.includes("are sent to localhost:11434"), `+seen+`];`)
 
 		t.click(t.at(part("close"), 0.5), 0)
 		t.expect("a click on Close", `return [!`+dialog+`.open, "it is still open"];`)

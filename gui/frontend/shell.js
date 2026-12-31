@@ -682,40 +682,41 @@ const shell = (() => {
   const tagName = (field) => TAGS[field] || field;
 
   /**
-   * Asks before a run that writes into the files: a name is put back by
-   * hand if need be, what a file held is not. It answers whether to go on.
-   * "Do not ask again" is kept with the layout, and only with a yes: see
-   * Layout in gui/app.go.
+   * Asks a yes or no before a run, in the dialog that the two questions
+   * below share, and answers whether to go on. skip, where it is given,
+   * runs when the yes comes with "Do not ask again" ticked: without it the
+   * dialog shows no such box. The keyboard starts on the yes, or with
+   * careful on the no: Return and Escape both leave things as they are then.
    */
   let confirmDialog;
-  function confirmUpdate(count) {
-    if (layout.skip_update_warning) return Promise.resolve(true);
+  function confirmRun({ title, says, yes, skip, careful }) {
     if (!confirmDialog) {
       confirmDialog = el("dialog", "confirm");
       confirmDialog.setAttribute("aria-labelledby", "confirm-title");
       confirmDialog.setAttribute("aria-describedby", "confirm-says");
       confirmDialog.innerHTML = `
         <h2 id="confirm-title"></h2>
-        <p id="confirm-says">${t({ id: "shell.confirm_update.says", defaultMessage: "This operation will update the content of the files. Make sure you have a backup.", description: "Warning in the dialog that asks before the rules write into the files themselves, as when they write the tags of songs; a backup is a copy of the files kept elsewhere." })}</p>
+        <p id="confirm-says"></p>
         <div class="line">
           <label><input type="checkbox" id="confirm-skip"><span>${t({ id: "shell.confirm_update.skip", defaultMessage: "Do not ask again", description: "Checkbox of the dialog that asks before the rules write into the files: ticked, the dialog is not shown the next times." })}</span></label>
           <span class="spacer"></span>
-          <button id="confirm-no">${t({ id: "shell.confirm_update.no", defaultMessage: "Cancel", description: "Button of the dialog that asks before the rules write into the files: closes it, and nothing is written or renamed." })}</button>
-          <button id="confirm-yes" class="primary">${label({ id: "shell.confirm_update.yes", defaultMessage: "Update", description: "Main button of the dialog that asks before the rules write into the files: goes on, so the files are written into and renamed (verb)." })}</button>
+          <button id="confirm-no">${t({ id: "shell.confirm_update.no", defaultMessage: "Cancel", description: "Button of the dialogs that ask before a rename, as when the rules write into the files or the list of files is not complete: closes the dialog, and nothing is written or renamed." })}</button>
+          <button id="confirm-yes" class="primary"></button>
         </div>`;
       document.body.append(confirmDialog);
     }
     const $ = (id) => confirmDialog.querySelector(`#${id}`);
-    $("confirm-title").textContent = plural(count,
-      { id: "shell.confirm_update.title.one", defaultMessage: "Update the content of {n} file?", description: "Singular of the title of the dialog that asks before the rules write into the files; {n} is the number of files written into, here 1." },
-      { id: "shell.confirm_update.title.many", defaultMessage: "Update the content of {n} files?", description: "Plural of the title of the dialog that asks before the rules write into the files; {n} is the number of files written into." });
+    $("confirm-title").textContent = title;
+    $("confirm-says").textContent = says;
+    $("confirm-yes").textContent = yes;
     $("confirm-skip").checked = false;
+    $("confirm-skip").closest("label").hidden = !skip;
     return new Promise((resolve) => {
       // A button answers at once. The dialog's close event is not waited
       // for: WebView2 sends it with the next picture it draws, and a window
       // that is out of sight draws none.
       const answer = (go) => {
-        if (go && $("confirm-skip").checked) keep({ skip_update_warning: true });
+        if (go && skip && $("confirm-skip").checked) skip();
         confirmDialog.close();
         resolve(go);
       };
@@ -725,7 +726,43 @@ const shell = (() => {
       // dialog is open is that of an earlier question.
       confirmDialog.onclose = () => { if (!confirmDialog.open) resolve(false); };
       confirmDialog.showModal();
-      $("confirm-yes").focus();
+      $(careful ? "confirm-no" : "confirm-yes").focus();
+    });
+  }
+
+  /**
+   * Asks before a run that writes into the files: a name is put back by
+   * hand if need be, what a file held is not. It answers whether to go on.
+   * "Do not ask again" is kept with the layout, and only with a yes: see
+   * Layout in gui/app.go.
+   */
+  function confirmUpdate(count) {
+    if (layout.skip_update_warning) return Promise.resolve(true);
+    return confirmRun({
+      title: plural(count,
+        { id: "shell.confirm_update.title.one", defaultMessage: "Update the content of {n} file?", description: "Singular of the title of the dialog that asks before the rules write into the files; {n} is the number of files written into, here 1." },
+        { id: "shell.confirm_update.title.many", defaultMessage: "Update the content of {n} files?", description: "Plural of the title of the dialog that asks before the rules write into the files; {n} is the number of files written into." }),
+      says: t({ id: "shell.confirm_update.says", defaultMessage: "This operation will update the content of the files. Make sure you have a backup.", description: "Warning in the dialog that asks before the rules write into the files themselves, as when they write the tags of songs; a backup is a copy of the files kept elsewhere." }),
+      yes: label({ id: "shell.confirm_update.yes", defaultMessage: "Update", description: "Main button of the dialog that asks before the rules write into the files: goes on, so the files are written into and renamed (verb)." }),
+      skip: () => keep({ skip_update_warning: true }),
+    });
+  }
+
+  /**
+   * Asks before a run over a list that is not whole: part of the folder
+   * could not be read, and reason says which. What is listed can be renamed
+   * all the same, but the items that are missing get no new name and take
+   * no number, so the names may not come out as the user means them. yes is
+   * what the button of the run reads. There is no "Do not ask again": each
+   * such list is asked about, and the keyboard starts on Cancel, so the key
+   * that asked for the rename does not also answer the question.
+   */
+  function confirmIncomplete(reason, yes) {
+    return confirmRun({
+      title: t({ id: "shell.confirm_incomplete.title", defaultMessage: "The list is not complete", description: "Title of the dialog that asks before a rename when a folder, or an item in one, could not be read, so that some items are missing from the list of files." }),
+      says: t({ id: "shell.confirm_incomplete.says", defaultMessage: "{reason}. Items that are not listed keep their names, and take no number.", description: "Text of the dialog that asks before a rename when the list of files is not complete; {reason} is a sentence without its full stop that says what could not be read, such as “Cannot read /music/album: permission denied”. Number: the counter that the rules put in the names." }, { reason }),
+      yes,
+      careful: true,
     });
   }
 
@@ -821,6 +858,6 @@ const shell = (() => {
 
   return {
     MAC, WIN, el, keepInside, api, lang, t, plural, label, cased, localize, untranslated,
-    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, cli, branded, zoomKeys, busyMark, tagName, TAGS, confirmUpdate, fileTags, unrestored,
+    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, cli, branded, zoomKeys, busyMark, tagName, TAGS, confirmUpdate, confirmIncomplete, fileTags, unrestored,
   };
 })();

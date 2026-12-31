@@ -105,13 +105,13 @@ func TestAWriteThatFailsLeavesTheFileAsItWas(t *testing.T) {
 
 		// The undo: a push that fails leaves the song as the write made it.
 		*on = true
-		if err := restoreTags(path, undo); err == nil || errors.Is(err, errTagNotRestored) {
+		if err := restoreTags(path, undo, tagStepKept); err == nil || errors.Is(err, errTagNotRestored) {
 			t.Errorf("%s: an undo whose push failed: %v", c.way, err)
 		}
 		holds(t, c.way+", the push of the undo's song failed", path, written)
 		nothingLeft(t, c.way, dir)
 		*on = false
-		must(t, restoreTags(path, undo))
+		must(t, restoreTags(path, undo, tagStepKept))
 		holds(t, c.way+", after the undo", path, original)
 		nothingLeft(t, c.way, dir)
 	}
@@ -154,14 +154,14 @@ func TestASongThatIsProtected(t *testing.T) {
 		}
 
 		protect(0o444)
-		if err := restoreTags(path, undo); !errors.Is(err, os.ErrPermission) {
+		if err := restoreTags(path, undo, tagStepKept); !errors.Is(err, os.ErrPermission) {
 			t.Errorf("%s: an undo of a song protected since: %v", c.way, err)
 		}
 		holds(t, c.way+", protected since", path, written)
 		nothingLeft(t, c.way, dir)
 
 		protect(0o600)
-		must(t, restoreTags(path, undo))
+		must(t, restoreTags(path, undo, tagStepKept))
 		holds(t, c.way+", after the undo", path, original)
 		if info, err := os.Stat(path); runtime.GOOS != "windows" && (err != nil || info.Mode().Perm() != 0o600) {
 			t.Errorf("%s: the song allows %v after the undo: %v", c.way, info.Mode().Perm(), err)
@@ -190,7 +190,7 @@ func TestASongInAFolderThatTakesNoNewFile(t *testing.T) {
 			if err != nil || tagsOf(c.name, mustRead(t, path)).Title != "A title" {
 				t.Errorf("in place: %v", err)
 			}
-			must(t, restoreTags(path, undo))
+			must(t, restoreTags(path, undo, tagStepKept))
 		default:
 			if !errors.Is(err, os.ErrPermission) {
 				t.Errorf("anew: %v", err)
@@ -262,7 +262,7 @@ func TestWhatWasKeptForAnUndoCannotBeRead(t *testing.T) {
 			"without its last byte": kept[:len(kept)-1],
 		} {
 			must(t, os.WriteFile(undo, data, 0o600))
-			if err := restoreTags(path, undo); !errors.Is(err, errTagUndoDamaged) {
+			if err := restoreTags(path, undo, tagStepKept); !errors.Is(err, errTagUndoDamaged) {
 				t.Errorf("%s, %s: %v", c.way, what, err)
 			}
 			if _, err := tagsWritten(path, undo); !errors.Is(err, errTagUndoDamaged) {
@@ -272,23 +272,119 @@ func TestWhatWasKeptForAnUndoCannotBeRead(t *testing.T) {
 			nothingLeft(t, c.way, dir)
 		}
 		// The start that was kept is that of another file: as long, and other bytes.
-		if len(kept) > len(tagUndoMark)+64 {
+		if len(kept) > len(tagUndoMark)+96 {
 			other := bytes.Clone(kept)
 			other[len(other)-1] ^= 0xFF
 			must(t, os.WriteFile(undo, other, 0o600))
-			if err := restoreTags(path, undo); !errors.Is(err, errTagNotRestored) {
+			if err := restoreTags(path, undo, tagStepKept); !errors.Is(err, errTagNotRestored) {
 				t.Errorf("%s, other bytes kept: %v", c.way, err)
 			}
 			holds(t, c.way+", other bytes kept", path, written)
 		}
-		// Nothing kept at all: the write changed nothing, and so does the undo.
+		// Nothing kept at all: a write that changed nothing kept nothing,
+		// and its undo changes nothing.
 		must(t, os.Remove(undo))
-		must(t, restoreTags(path, undo))
+		must(t, restoreTags(path, undo, tagStepDone))
 		holds(t, c.way+", nothing kept", path, written)
+		// A write that did keep what it replaced, and what it kept is gone:
+		// the undo says so, and does not pass for one that worked.
+		if err := restoreTags(path, undo, tagStepKept); !errors.Is(err, errTagUndoMissing) {
+			t.Errorf("%s, what was kept is gone: %v", c.way, err)
+		}
+		holds(t, c.way+", what was kept is gone", path, written)
 
 		must(t, os.WriteFile(undo, kept, 0o600))
-		must(t, restoreTags(path, undo))
+		must(t, restoreTags(path, undo, tagStepKept))
 		holds(t, c.way+", after the undo", path, original)
+	}
+}
+
+// What brr 1.0 kept for an undo has no sum of the bytes it wrote, and its
+// journal does not say that a step kept something: the song still gets
+// back what it held.
+func TestWhatBrr1KeptIsPutBack(t *testing.T) {
+	for _, c := range writeWays {
+		dir := t.TempDir()
+		path, original := songFile(t, dir, c.name, c.from)
+		undo := filepath.Join(dir, "kept", "undo")
+		must(t, writeTags(path, aTitle, undo))
+		kept := mustRead(t, undo)
+		const mark = len(tagUndoMark)
+		older := append([]byte(tagUndoMark1), kept[mark:mark+64]...)
+		must(t, os.WriteFile(undo, append(older, kept[mark+96:]...), 0o600))
+		if ran, err := tagsWritten(path, undo); !ran || err != nil {
+			t.Errorf("%s: asked whether the write ran: %v, %v", c.way, ran, err)
+		}
+		must(t, restoreTags(path, undo, tagStepDone))
+		holds(t, c.way+", after the undo", path, original)
+	}
+}
+
+// A song that another program wrote into after the app did is left alone
+// by the undo, also where the song is as long as the app left it: the
+// undo would take away what that program wrote. A write that was never
+// confirmed may have stopped half-way, and is put back all the same.
+func TestAnUndoLeavesALaterEditAlone(t *testing.T) {
+	for _, c := range writeWays {
+		dir := t.TempDir()
+		path, original := songFile(t, dir, c.name, c.from)
+		undo := filepath.Join(dir, "kept", "undo")
+		must(t, writeTags(path, aTitle, undo))
+		written := mustRead(t, path)
+		// The other program: a title as long as the one the app wrote.
+		must(t, writeTags(path, []TagChange{{Field: "audio.title", To: "B title"}}, filepath.Join(dir, "other")))
+		later := mustRead(t, path)
+		if len(later) != len(written) || bytes.Equal(later, written) {
+			t.Fatalf("%s: the later edit left %d bytes after %d", c.way, len(later), len(written))
+		}
+		for _, step := range []tagStep{tagStepDone, tagStepKept} {
+			if err := restoreTags(path, undo, step); !errors.Is(err, errTagChanged) {
+				t.Errorf("%s: an undo over a later edit: %v", c.way, err)
+			}
+			holds(t, c.way+", edited since", path, later)
+			nothingLeft(t, c.way, dir)
+		}
+		must(t, restoreTags(path, undo, tagStepOpen))
+		holds(t, c.way+", a write that was never confirmed", path, original)
+	}
+}
+
+// A run notes in its journal which steps kept what they replaced. When
+// what a step kept is deleted, the undo of the run says that the song
+// cannot be restored: it does not report a song as put back that still
+// holds what was written.
+func TestAnUndoWithoutWhatWasKeptSaysSo(t *testing.T) {
+	dir := t.TempDir()
+	path, _ := songFile(t, dir, "song.flac", "ffmpeg.flac")
+	in, problems := Scan(t.Context(), ScanOptions{Paths: []string{path}})
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	chain := mustCompile(t, actions(`  - {type: set_tag, field: audio.title, text: Title}`))
+	chain.Prepare(t.Context(), &in)
+	plan := chain.Preview(in)
+	report := Apply(t.Context(), &plan, ApplyOptions{JournalDir: filepath.Join(dir, "history")})
+	if !report.OK() || report.Updated != 1 {
+		t.Fatalf("the run: %+v", report)
+	}
+	written := mustRead(t, path)
+	kept := tagUndoFile(report.Journal, 0)
+	saved := mustRead(t, kept)
+	must(t, os.Remove(kept))
+
+	back := Undo(t.Context(), report.Journal, ApplyOptions{})
+	if back.OK() || back.Updated != 0 || len(back.Problems) != 1 || back.Problems[0].Code != "tags.unrestored" ||
+		back.Problems[0].Message != "Cannot restore song.flac: what was kept for its undo is no longer there" {
+		t.Errorf("an undo without what was kept: %+v", back)
+	}
+	holds(t, "what was kept is gone", path, written)
+	// The run stays to be undone: with what was kept back in its place, it is.
+	if LastJournal(filepath.Join(dir, "history")) != report.Journal {
+		t.Error("the run is no longer the one to undo")
+	}
+	must(t, os.WriteFile(kept, saved, 0o600))
+	if back := Undo(t.Context(), report.Journal, ApplyOptions{}); !back.OK() || back.Updated != 1 {
+		t.Errorf("the undo, once what was kept is back: %+v", back)
 	}
 }
 
@@ -316,13 +412,24 @@ func threeSongs(t *testing.T) (dir string, before map[string][]byte, plan Plan) 
 	return dir, before, plan
 }
 
+// spoilUnseen puts something that is no song in a song's place, as long as
+// the song and with its date: the check before a run cannot tell the two
+// apart (changed.go), so the run meets it at the song's own step.
+func spoilUnseen(t *testing.T, path string) {
+	t.Helper()
+	was, err := os.Lstat(path)
+	must(t, err)
+	must(t, os.WriteFile(path, bytes.Repeat([]byte("not a song at all "), int(was.Size())/18+1)[:was.Size()], 0o644))
+	must(t, os.Chtimes(path, time.Time{}, was.ModTime()))
+}
+
 // A run stops at a song that cannot be written into: it has changed since
 // the list was made, or it is protected. The songs written before it get
 // back what they held, no name changes, and nothing is left to undo.
 func TestARunThatCannotWriteATagPutsTheOthersBack(t *testing.T) {
 	spoil := map[string]func(t *testing.T, path string) (reason string){
 		"a song that is no song any more": func(t *testing.T, path string) string {
-			must(t, os.WriteFile(path, []byte("not a song at all"), 0o644))
+			spoilUnseen(t, path)
 			return "no MP3 sound at the start"
 		},
 		"a song that is gone": func(t *testing.T, path string) string {
@@ -377,7 +484,7 @@ func TestARunThatCannotWriteATagPutsTheOthersBack(t *testing.T) {
 func TestARunThatCannotPutASongBackIsLeftToUndo(t *testing.T) {
 	dir, before, plan := threeSongs(t)
 	history := t.TempDir()
-	must(t, os.WriteFile(filepath.Join(dir, "c.mp3"), []byte("not a song at all"), 0o644))
+	spoilUnseen(t, filepath.Join(dir, "c.mp3"))
 	// b.mp3 is written anew, and so is its undo: the second file written beside it is the one that puts it back.
 	anew := 0
 	on := failPushes(t, func(name string) bool {
@@ -515,7 +622,7 @@ func TestAFLACBehindTheTagOfAnMP3(t *testing.T) {
 		if !bytes.Equal(soundPart("song.flac", written[len(tag):]), soundPart("song.flac", flac)) {
 			t.Errorf("%s: the sound is not the same bytes", what)
 		}
-		must(t, restoreTags(path, undo))
+		must(t, restoreTags(path, undo, tagStepKept))
 		holds(t, what+", after the undo", path, original)
 	}
 	// A tag in front that says it is longer than the file is not written behind.
@@ -601,7 +708,7 @@ func TestTagsLeaveSymbolicLinksAlone(t *testing.T) {
 		}
 		must(t, writeTags(target, aTitle, undo))
 		written := mustRead(t, target)
-		if err := restoreTags(link, undo); !errors.Is(err, errTagLink) {
+		if err := restoreTags(link, undo, tagStepKept); !errors.Is(err, errTagLink) {
 			t.Errorf("an undo through a link: %v", err)
 		}
 		holds(t, c.way, target, written)

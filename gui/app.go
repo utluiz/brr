@@ -796,6 +796,12 @@ type Preview struct {
 	// Spent says that these rules and this selection were just used for a
 	// rename: renaming again waits for a change of either.
 	Spent bool `json:"spent"`
+	// Incomplete says why the list is not whole, where it is not: the
+	// first folder, or item in one, that could not be read, in the
+	// language the session speaks. What is listed can be renamed all the
+	// same, on the user's word: Rename asks first, since the items that
+	// are missing get no new name and take no number.
+	Incomplete string `json:"incomplete,omitempty"`
 
 	// Suggestions are steps that would tidy the names as they stand, for a
 	// mode that shows the chain as steps. See suggest.go.
@@ -830,6 +836,9 @@ func (a *App) preview(rescan, onlyChanges bool) Preview {
 	}
 	for _, p := range a.scanProblems {
 		out.Problems = append(out.Problems, Problem{Code: p.Code, Severity: string(p.Severity), Message: said(p)})
+		if out.Incomplete == "" && p.Severity == core.SeverityError {
+			out.Incomplete = said(p)
+		}
 	}
 	chain, problems := core.Compile(a.chain)
 	for _, p := range problems {
@@ -1027,9 +1036,11 @@ func (a *App) state() State {
 }
 
 // rename applies the plan the page last saw. revision guards against a
-// page that is a step behind.
-func (a *App) rename(revision int) (core.ApplyReport, bool) {
-	if revision != a.revision || !a.planValid {
+// page that is a step behind. A list that is not whole is renamed only
+// when incomplete says that the user was asked and said yes: a page that
+// did not ask saw a list that was whole, and is a step behind too.
+func (a *App) rename(revision int, incomplete bool) (core.ApplyReport, bool) {
+	if revision != a.revision || !a.planValid || (core.HasErrors(a.scanProblems) && !incomplete) {
 		return core.ApplyReport{}, false
 	}
 	defer a.alone()()

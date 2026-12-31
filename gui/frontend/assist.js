@@ -472,7 +472,7 @@ const assist = (() => {
     read(reply.failed ? await api("assist") : reply);
   }
 
-  /** Saves a key, or the address and the model of a server of the user's own. */
+  /** Saves a key, or a server of the user's own: its address, its model and its key in one request, which saves all of them or none. */
   async function saveService() {
     const model = chosen();
     if (!model?.service) return;
@@ -481,8 +481,9 @@ const assist = (() => {
     $("problem").textContent = "";
     show();
     try {
-      if (model.service.own) reply = await api("assist/choose", { model: model.id, name: $("engine-name").value, address: $("address").value });
-      if (!reply?.failed && $("key").value.trim()) reply = await api("assist/key", { model: model.id, key: $("key").value });
+      reply = model.service.own
+        ? await api("assist/server", { model: model.id, name: $("engine-name").value, address: $("address").value, key: $("key").value })
+        : await api("assist/key", { model: model.id, key: $("key").value });
     } catch (e) {
       reply = { failed: true, error: t({ id: "assist.problem.no_answer", defaultMessage: "The request did not get through.", description: "Shown in the AI dialog when a request to the app itself gets no answer at all." }) };
     }

@@ -32,6 +32,9 @@ type FileEntry struct {
 	Page *PageRead
 	// page is the page number that Chain.Prepare settled on, or nil.
 	page *pageCandidate
+	// id is what the system knows the item by, where Scan learnt it: a run
+	// tells with it whether the item of this name is still this one.
+	id fileIdentity
 }
 
 // Path is the item's full path.

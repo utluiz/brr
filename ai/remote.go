@@ -133,6 +133,16 @@ type Keyed interface {
 	Models(ctx context.Context) ([]string, error)
 }
 
+// Server is a provider at an address that the user gives: a server of
+// their own.
+type Server interface {
+	Keyed
+	// SetServer sets the address, the model and, where one is given, the
+	// key: all of them, or none. The server at the address is asked
+	// whether it takes the key before anything changes.
+	SetServer(ctx context.Context, model, base, key string) error
+}
+
 // KeyState is where a provider's key is.
 type KeyState struct {
 	Kept        bool `json:"kept"`
@@ -318,6 +328,40 @@ func (r *remote) Choose(model, base string) error {
 		r.key = r.keyAt(base)
 		r.learned = nil
 		r.base = base
+	}
+	return nil
+}
+
+func (r *remote) SetServer(ctx context.Context, model, base, key string) error {
+	model, base, key = strings.TrimSpace(model), strings.TrimRight(strings.TrimSpace(base), "/"), strings.TrimSpace(key)
+	if base == "" {
+		return ErrNoAddress
+	}
+	if err := ownAddress(base); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	holder := r.key
+	if r.base != base {
+		holder = r.keyAt(base)
+	}
+	r.mu.Unlock()
+	if key != "" {
+		// As SetKey asks, but at the address that is being set: the one
+		// before it never sees this key.
+		var failed *Failed
+		if _, err := r.list(ctx, base, key); errors.As(err, &failed) && (failed.Kind == KeyRefused || failed.Kind == Unreachable) {
+			return err
+		}
+		if err := holder.Keep(key); err != nil {
+			return err
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.model = model
+	if r.base != base {
+		r.key, r.learned, r.base = holder, nil, base
 	}
 	return nil
 }

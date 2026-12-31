@@ -2459,6 +2459,10 @@
     "defaultMessage": "Unknown setting {setting}",
     "description": "Rules read from YAML or JSON: a setting at the top is not one the app has; {setting} is its name, in quotes."
   },
+  "problem.file.changed": {
+    "defaultMessage": "{name} changed since the list was made, so nothing was renamed",
+    "description": "Shown when a rename does not start because another program replaced or edited a file after the list of names was made; {name} is the file's name. No file was renamed or written into."
+  },
   "problem.flag.config": {
     "defaultMessage": "A config file cannot be read here; paste its contents instead",
     "description": "Pasted command: it names a file of rules with -c or --config, which the window does not open."
@@ -2897,7 +2901,7 @@
   },
   "reason.tag.changed": {
     "defaultMessage": "the file was changed since its tags were written",
-    "description": "Why an undo cannot put the old tags of a file back: the file no longer has the size the app left it with."
+    "description": "Why an undo cannot put the old tags of a file back: the file no longer has the size the app left it with, or no longer holds the tags the app wrote."
   },
   "reason.tag.damaged": {
     "defaultMessage": "its tags are damaged",
@@ -2921,7 +2925,7 @@
   },
   "reason.tag.meanwhile": {
     "defaultMessage": "another program changed the file meanwhile",
-    "description": "Why a file is left as it is, after a colon: between the moment the app looked at the file and the moment it would write into it, something else changed or replaced the file."
+    "description": "Why a file is left as it is, after a colon: between the moment the app looked at the file and the moment it would write into it or rename it, something else changed or replaced the file."
   },
   "reason.tag.number": {
     "defaultMessage": "a track or a disc is a number, such as 3 or 3/12",
@@ -2930,6 +2934,10 @@
   "reason.tag.undo_damaged": {
     "defaultMessage": "what was kept for its undo cannot be read",
     "description": "Why an undo leaves a file as it is, after a colon: the app kept what the file held before its tags were written, and what it kept is damaged or was kept by an earlier version of the app."
+  },
+  "reason.tag.undo_missing": {
+    "defaultMessage": "what was kept for its undo is no longer there",
+    "description": "Why an undo leaves a file as it is, after a colon: the app kept what the file held before its tags were written, and that copy has been deleted since."
   },
   "reason.tag.unrestored": {
     "defaultMessage": "what it held before does not come out as it was",
@@ -5003,9 +5011,17 @@
     "defaultMessage": "{other} is not a link that brr made, so it is left as it is. To use the tool that came with this app, move that file away and choose Command Line Tool… again.",
     "description": "Sentences under the heading of the command line tool dialog when a file of another program has the tool's name; {other} is the full path of that file, brr the app's name, Command Line Tool… the entry of the menu."
   },
+  "shell.confirm_incomplete.says": {
+    "defaultMessage": "{reason}. Items that are not listed keep their names, and take no number.",
+    "description": "Text of the dialog that asks before a rename when the list of files is not complete; {reason} is a sentence without its full stop that says what could not be read, such as “Cannot read /music/album: permission denied”. Number: the counter that the rules put in the names."
+  },
+  "shell.confirm_incomplete.title": {
+    "defaultMessage": "The list is not complete",
+    "description": "Title of the dialog that asks before a rename when a folder, or an item in one, could not be read, so that some items are missing from the list of files."
+  },
   "shell.confirm_update.no": {
     "defaultMessage": "Cancel",
-    "description": "Button of the dialog that asks before the rules write into the files: closes it, and nothing is written or renamed."
+    "description": "Button of the dialogs that ask before a rename, as when the rules write into the files or the list of files is not complete: closes the dialog, and nothing is written or renamed."
   },
   "shell.confirm_update.says": {
     "defaultMessage": "This operation will update the content of the files. Make sure you have a backup.",

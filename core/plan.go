@@ -69,6 +69,8 @@ type PlanItem struct {
 	Source int `json:"-"`
 
 	fromKey, toKey string
+	// seen is what the preview knew of the file on disk: see changed.go.
+	seen seen
 	// apart says that the marks of the name hold without those of the
 	// extension, for a file that takes this one's name: see tracer.apart.
 	apart bool
@@ -233,7 +235,7 @@ func (c *Chain) Preview(in Input) Plan {
 			to = joinName(stem, ext)
 		}
 		item := &plan.Items[i]
-		*item = PlanItem{Dir: entry.Dir, From: entry.Name, To: to, IsDir: entry.IsDir, Issues: issues, Source: source}
+		*item = PlanItem{Dir: entry.Dir, From: entry.Name, To: to, IsDir: entry.IsDir, Issues: issues, Source: source, seen: seenOf(entry)}
 		item.apart = ctx.tr != nil && ctx.tr.apart
 		tags, unwritable := tagChanges(ctx)
 		item.Tags, item.Issues = tags, append(item.Issues, unwritable...)

@@ -306,9 +306,11 @@ const panelsUI = (() => {
     try {
       await settle();
       if ($("rename").disabled) return;
-      // Rules that write into the files ask first: see confirmUpdate in /shell.js.
+      // A list that is not whole asks first, and so do rules that write into the files: see confirmIncomplete and confirmUpdate in /shell.js.
+      const incomplete = preview.incomplete;
+      if (incomplete && !(await shell.confirmIncomplete(incomplete, $("rename").textContent))) return;
       if (preview.updates && !(await shell.confirmUpdate(preview.updates))) return;
-      const done = await ask("rename", { revision: preview.revision, only_changes: onlyChanges() }, (r) => r.preview, true);
+      const done = await ask("rename", { revision: preview.revision, only_changes: onlyChanges(), incomplete: !!incomplete }, (r) => r.preview, true);
       if (!done || done.failed) return;
       report(done.report, (n, updated) => (!updated ? plural(n,
         { id: "window.footer.renamed.one", defaultMessage: "Renamed {n} item.", description: "Singular of the footer message after a rename, followed by an Undo link; {n} is the number of items renamed, here 1." },

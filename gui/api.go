@@ -247,8 +247,11 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 	post(mux, "/api/rename", a, func(in struct {
 		Revision    int  `json:"revision"`
 		OnlyChanges bool `json:"only_changes"`
+		// Incomplete is the user's yes to renaming a list that is not
+		// whole: see Preview.Incomplete.
+		Incomplete bool `json:"incomplete"`
 	}) (any, int) {
-		report, ok := a.rename(in.Revision)
+		report, ok := a.rename(in.Revision, in.Incomplete)
 		if !ok {
 			return fail(say("session.rename.list_changed", "The list changed in the meantime. Check it and rename again", "Shown at the foot of the window when Rename is refused because the list of names changed after it was last shown.")), http.StatusConflict
 		}

@@ -59,7 +59,7 @@ func TestASongThatAnotherProgramHoldsOpen(t *testing.T) {
 		if got := tagsOf(c.name, mustRead(t, path)).Title; got != "A title" {
 			t.Errorf("%s, let go: the title is %q", c.way, got)
 		}
-		must(t, restoreTags(path, undo))
+		must(t, restoreTags(path, undo, tagStepKept))
 		holds(t, c.way+", after the undo", path, original)
 		nothingLeft(t, c.way, dir)
 	}

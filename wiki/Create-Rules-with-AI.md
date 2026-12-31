@@ -32,7 +32,7 @@ Small models on your computer are quick and private, and best at short, direct r
 
 - **A model on your computer:** nothing.
 - **A service:** your request and up to 20 of the names, sent to the service you chose with your key. The dialog says so before the key is saved.
-- **Another server:** the same, sent to the address you gave. Its key is kept for that address and goes to no other.
+- **Another server:** the same, sent to the address you gave. Its key is kept for that address and goes to no other. If the server refuses the key, nothing is saved.
 - **Your key** is kept in the system's password store (Keychain, Credential Manager or the desktop's keyring), never in brr's settings.
 
 While a service that bills its use is chosen, **Charges may apply** shows beside the model.

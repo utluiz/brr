@@ -23,6 +23,9 @@ Some things that look like problems are not, and brr handles them by itself: nam
 
 If a rename fails part-way, for instance on a file that another program holds open, brr stops and puts the names it had changed back.
 
+- **A file that changed since the list was made** stops the rename before it starts. brr reads the folder again, and you can rename once more.
+- **A subfolder that cannot be read** is named at the foot of the window, and Rename asks before it renames the rest.
+
 ## 3. Undo
 
 **Undo Rename** (⌘Z, or Ctrl+Z on Windows and Linux) puts every name of the last rename back. Press it again for the rename before that.

@@ -21,6 +21,11 @@ macOS behaviour is tested on an APFS volume. **Windows behaviour is from documen
 | Folder renamed together with its contents | Deepest items first | automatic |
 | Symlinks | Rename the link, never follow: what a link leads to is neither read for a token nor written into | error on a rule that writes a tag |
 | Two renames at once, or Undo during a rename | The second is refused: a lock file in the state folder | error |
+| A file replaced or edited after the preview | Before the run starts, compare each item with what the preview saw: its type, on macOS and Linux the number the disk knows it by, and for a file its size and date. Nothing is renamed | error |
+| A file replaced during the run | Look at each item again right before its step; stop, roll back, report | error |
+| A file gone at the start, with another under its name by its step | Hold what has the name to what the preview saw; stop, roll back, report | error |
+| A renamed file replaced before a rollback, or gone or swapped right after its step | Put back only what the run can tell it renamed; leave the rest, report, offer Undo | error |
+| A subfolder that cannot be read | List the rest and say what is missing. The app asks before it renames; the CLI stops | question in the app, error in the CLI |
 | Failure mid-batch (permissions, locked files) | Stop, roll back from the journal, report | error |
 | Crash mid-batch | The journal notes each step before it runs and confirms it after, and reaches the disk about once a second. Undo puts back the confirmed steps and looks in the folder for the one that was under way. After a power cut, steps of the last second can stay renamed | — |
 
@@ -32,8 +37,8 @@ Required: the app works in mounted network folders (SMB and NFS shares, mapped d
 |---|---|
 | The no-replace rename may be unsupported | Fall back to check, then rename. A short race remains |
 | Case rules and legal names are the server's | Probe each folder; names illegal on the other OS are warnings everywhere |
-| Listing and reading file details are slow | One directory read per folder; dates and sizes only when used; scan and apply report progress and can be cancelled |
-| Other people change the folder | The snapshot can be stale, so every rename still refuses to replace |
+| Listing and reading file details are slow | One directory read per folder; dates and sizes only when used; a run asks about each item before it starts, before its step and after it; scan and apply report progress and can be cancelled |
+| Other people change the folder | The snapshot can be stale, so every rename still refuses to replace, and a run stops before it starts at a file that changed since |
 | The connection drops mid-batch | Stop and roll back what can be reached. The journal is on the local disk, so undo works once the share is back |
 | Files locked or in use | Reported per file; the batch is rolled back |
 

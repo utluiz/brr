@@ -26,6 +26,7 @@ In [Recipe mode](Recipe-Mode), add a **Tags** step: **Write** a text **into the 
 
 - **The preview shows each tag** under the new name: what it holds now and what it will hold.
 - **The button reads Update** when the steps write into files, and **Undo Update** gives the files back what they held.
+- **A song that another program changed since** is left as it is, and Undo says so.
 - **Only where the name matches** takes the text out of the name: with `^(\d+) (.+)$`, write `$2` into Title and `$1` into Track.
 - An empty text takes the tag away.
 

@@ -503,14 +503,15 @@ func runCheck(pages fs.FS) int {
 	}
 
 	h := &hands{c: c, s: s, folder: folder, did: make(chan string, 16)}
-	steps = append(steps, h.arriveSteps()...)   // a folder is handed over from outside the window: check_arrive.go
-	steps = append(steps, h.watchStep())        // the folder changes on disk: check_watch.go
-	steps = append(steps, h.contentsStep())     // a photo's date and camera in its name: check_contents.go
-	steps = append(steps, h.tagsStep())         // a step that writes the tags of songs, and the question before it: check_tags.go
-	steps = append(steps, h.pagesStep())        // scanned pages are named after their page numbers: check_pages.go
-	steps = append(steps, h.cliPageStep())      // the command line tool's dialog, as each system has it: check_cli.go
-	steps = append(steps, h.explorerSteps()...) // on Windows, the entry of the File menu for Explorer's menu: check_explorer_windows.go
-	steps = append(steps, c.nativeSteps(h)...)  // real clicks, keys and menus: check_native.go
+	steps = append(steps, h.arriveSteps()...)     // a folder is handed over from outside the window: check_arrive.go
+	steps = append(steps, h.watchStep())          // the folder changes on disk: check_watch.go
+	steps = append(steps, h.contentsStep())       // a photo's date and camera in its name: check_contents.go
+	steps = append(steps, h.tagsStep())           // a step that writes the tags of songs, and the question before it: check_tags.go
+	steps = append(steps, h.incompleteSteps()...) // a subfolder that cannot be read, and the question before a rename: check_incomplete.go
+	steps = append(steps, h.pagesStep())          // scanned pages are named after their page numbers: check_pages.go
+	steps = append(steps, h.cliPageStep())        // the command line tool's dialog, as each system has it: check_cli.go
+	steps = append(steps, h.explorerSteps()...)   // on Windows, the entry of the File menu for Explorer's menu: check_explorer_windows.go
+	steps = append(steps, c.nativeSteps(h)...)    // real clicks, keys and menus: check_native.go
 	if runtime.GOOS == "linux" {
 		steps = append(steps, linuxSteps(s)...) // what GTK is told: check_gtk.go
 	}

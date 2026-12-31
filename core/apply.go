@@ -74,6 +74,7 @@ type journalLine struct {
 	Op         *Op       `json:"op,omitempty"`
 	Begin      *int      `json:"begin,omitempty"` // a step that is about to run
 	Done       *int      `json:"done,omitempty"`  // a step that ran
+	Kept       bool      `json:"kept,omitempty"`  // with done: the step wrote into a file, and kept what it replaced
 	Back       *int      `json:"back,omitempty"`  // a finished step that was put back, by a rollback or by Undo
 	Failed     *int      `json:"failed,omitempty"`
 	Error      string    `json:"error,omitempty"`
@@ -196,6 +197,18 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 		return report
 	}
 	defer release()
+	// A file that is no longer the one the preview showed stops the run
+	// before it starts: see changed.go. items keeps what the disk says of
+	// each item, for the looks at it during the run.
+	changed, items := theDisk.changedSince(plan)
+	for _, i := range changed {
+		report.Problems = append(report.Problems, problem("file.changed", "",
+			Message{"problem.file.changed", "{name} changed since the list was made, so nothing was renamed", "Shown when a rename does not start because another program replaced or edited a file after the list of names was made; {name} is the file's name. No file was renamed or written into."},
+			"name", plan.Items[i].From).with("from", plan.Items[i].From).forFile(i))
+	}
+	if len(report.Problems) > 0 {
+		return report
+	}
 	rename := opts.rename
 	if rename == nil {
 		rename = renameNoReplace
@@ -211,6 +224,7 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 	report.Journal = j.path
 
 	done := 0
+	kept := make([]bool, len(ops)) // the steps that kept what they replaced in a file
 	var failure error
 	for i := range ops {
 		if err := ctx.Err(); err != nil {
@@ -231,27 +245,41 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 				"error", err))
 			break
 		}
-		if ops[i].Tags != nil {
-			if err := writeTags(filepath.Join(ops[i].Dir, ops[i].From), ops[i].Tags, tagUndoFile(j.path, i)); err != nil {
-				failure = err
-				j.write(journalLine{Failed: &i, Error: err.Error()})
+		// The item is looked at once more, right before its step: a run
+		// takes its time, and another program may have put something else
+		// under the name since the run began. The step is not taken then.
+		path := filepath.Join(ops[i].Dir, ops[i].From)
+		err := items.look(ops[i].Item, path)
+		switch {
+		case err != nil:
+		case ops[i].Tags != nil:
+			if err = writeTags(path, ops[i].Tags, tagUndoFile(j.path, i)); err == nil {
+				kept[i] = keptTagUndo(tagUndoFile(j.path, i))
+				items.written(ops[i].Item, path)
+			}
+		default:
+			if err = doRename(rename, &ops[i]); err == nil {
+				items.renamed(ops[i].Item, filepath.Join(ops[i].Dir, ops[i].To))
+			}
+		}
+		if err != nil {
+			failure = err
+			j.write(journalLine{Failed: &i, Error: err.Error()})
+			if ops[i].Tags != nil {
 				report.Problems = append(report.Problems, problem("tags.failed", "",
 					Message{"problem.tags.failed.run", "Cannot write the tags of {name}: {reason}", "Shown when writing into a file's tags fails and the run stops; {name} is the file's name, {reason} the reason."},
 					"name", ops[i].From, "reason", reason(err)).
 					with("from", ops[i].From).forFile(ops[i].Item))
-				break
+			} else {
+				report.Problems = append(report.Problems, problem("rename.failed", "",
+					Message{"problem.rename.failed.run", "Cannot rename {from} to {to}: {reason}", "Shown when a rename fails on a file and stops; {from} is the file's name, {to} the new name, {reason} the reason."},
+					"from", ops[i].From, "to", ops[i].To, "reason", reason(err)).
+					with("from", ops[i].From).with("to", ops[i].To).forFile(ops[i].Item))
 			}
-		} else if err := doRename(rename, &ops[i]); err != nil {
-			failure = err
-			j.write(journalLine{Failed: &i, Error: err.Error()})
-			report.Problems = append(report.Problems, problem("rename.failed", "",
-				Message{"problem.rename.failed.run", "Cannot rename {from} to {to}: {reason}", "Shown when a rename fails on a file and stops; {from} is the file's name, {to} the new name, {reason} the reason."},
-				"from", ops[i].From, "to", ops[i].To, "reason", reason(err)).
-				with("from", ops[i].From).with("to", ops[i].To).forFile(ops[i].Item))
 			break
 		}
 		done++
-		j.write(journalLine{Done: &i})
+		j.write(journalLine{Done: &i, Kept: kept[i]})
 		if opts.Progress != nil {
 			opts.Progress(done, len(ops))
 		}
@@ -271,7 +299,22 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 	clean := true
 	for i := done - 1; i >= 0; i-- {
 		back := Op{Dir: ops[i].Dir, From: ops[i].To, To: ops[i].From, Item: ops[i].Item, SameFile: ops[i].SameFile}
-		if err := putBack(rename, &ops[i], &back, j.path, i); err != nil {
+		step := tagStepDone
+		if kept[i] {
+			step = tagStepKept
+		}
+		// The run puts back what it renamed, and nothing else: an item that
+		// another program replaced since its step, or that the run cannot
+		// tell is its own, keeps the name it has. A file that was written
+		// into is looked at as it is restored.
+		var err error
+		if ops[i].Tags == nil {
+			err = items.look(back.Item, filepath.Join(back.Dir, back.From))
+		}
+		if err == nil {
+			err = putBack(rename, &ops[i], &back, j.path, i, step)
+		}
+		if err != nil {
 			if clean = false; ops[i].Tags != nil {
 				report.Problems = append(report.Problems, unrestored(&ops[i], err))
 				continue
@@ -281,6 +324,9 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 				"old", back.To, "now", back.From, "reason", reason(err)).
 				with("from", back.From).with("to", back.To).forFile(back.Item))
 			continue
+		}
+		if ops[i].Tags == nil {
+			items.renamed(back.Item, filepath.Join(back.Dir, back.To))
 		}
 		j.write(journalLine{Back: &i})
 		_ = j.keep()
@@ -307,10 +353,10 @@ func tagUndoFile(journal string, i int) string {
 
 // putBack reverses a step that ran: back is its rename the other way
 // round, and a step that wrote into a file's tags gives the file the
-// bytes it replaced.
-func putBack(rename func(from, to string) error, op, back *Op, journal string, i int) error {
+// bytes it replaced. step is what the run knows of such a write.
+func putBack(rename func(from, to string) error, op, back *Op, journal string, i int, step tagStep) error {
 	if op.Tags != nil {
-		return restoreTags(filepath.Join(op.Dir, op.From), tagUndoFile(journal, i))
+		return restoreTags(filepath.Join(op.Dir, op.From), tagUndoFile(journal, i), step)
 	}
 	return doRename(rename, back)
 }
@@ -499,8 +545,15 @@ func Undo(ctx context.Context, journalPath string, opts ApplyOptions) ApplyRepor
 				continue
 			}
 		}
+		step := tagStepOpen
+		switch {
+		case run.kept[i]:
+			step = tagStepKept
+		case run.done[i]:
+			step = tagStepDone
+		}
 		back := Op{Dir: ops[i].Dir, From: ops[i].To, To: ops[i].From, Item: ops[i].Item, SameFile: ops[i].SameFile}
-		if err := putBack(rename, &ops[i], &back, journalPath, i); err != nil {
+		if err := putBack(rename, &ops[i], &back, journalPath, i, step); err != nil {
 			if clean = false; ops[i].Tags != nil {
 				report.Problems = append(report.Problems, unrestored(&ops[i], err))
 				continue
@@ -570,6 +623,9 @@ type journalRun struct {
 	// open holds the steps that were noted and never confirmed: the program
 	// died while one ran, and only the folder knows whether it did.
 	open map[int]bool
+	// kept holds the steps among done that wrote into a file and kept what
+	// they replaced. A journal of brr 1.0 names none.
+	kept map[int]bool
 	// rolledBack and undone say that nothing is left to put back.
 	rolledBack, undone bool
 }
@@ -581,7 +637,7 @@ func readJournal(path string) (*journalRun, error) {
 		return nil, err
 	}
 	defer file.Close()
-	run := &journalRun{done: map[int]bool{}, open: map[int]bool{}}
+	run := &journalRun{done: map[int]bool{}, open: map[int]bool{}, kept: map[int]bool{}}
 	scanner := bufio.NewScanner(file)
 	scanner.Buffer(make([]byte, 1<<20), 1<<24)
 	first := true
@@ -605,10 +661,14 @@ func readJournal(path string) (*journalRun, error) {
 			noted = true
 		case line.Done != nil:
 			run.done[*line.Done] = true
+			if line.Kept {
+				run.kept[*line.Done] = true
+			}
 			delete(run.open, *line.Done)
 			next = max(next, *line.Done+1)
 		case line.Back != nil:
 			delete(run.done, *line.Back)
+			delete(run.kept, *line.Back)
 			delete(run.open, *line.Back)
 		case line.Failed != nil:
 			// A step that was refused, or never tried, did not happen.

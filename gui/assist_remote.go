@@ -271,22 +271,77 @@ func (a *App) choose(id, model, address string) (any, int) {
 		return missing, http.StatusBadRequest
 	}
 	if keyed.Service().Own {
-		switch {
-		case strings.TrimSpace(address) == "":
-			return fail(say("session.assist.address.missing", "Give the server's address first.", "Error of AI assist when the user's own model server is saved or asked without its web address.")), http.StatusBadRequest
-		case strings.TrimSpace(model) == "":
-			return fail(say("session.assist.model.missing", "Name the model to ask.", "Error of AI assist when the user's own model server is saved without the name of a model.")), http.StatusBadRequest
-		}
-		if u, err := url.Parse(strings.TrimSpace(address)); err != nil || u.Host == "" || !safeAddress(u) {
-			return fail(say("session.assist.address.refused", "The address must start with https://, or with http:// for a server on this computer.", "Error of AI assist when the web address typed for the user's own model server is not allowed; https:// and http:// are typed as shown.")), http.StatusBadRequest
+		if problem := ownServer(model, address); problem != "" {
+			return fail(problem), http.StatusBadRequest
 		}
 	}
-	if err := keyed.Choose(model, address); errors.Is(err, ai.ErrAddressExtras) {
-		return fail(say("session.assist.address.extras", "Leave names, passwords, ? and # out of the address.", "Error of AI assist when the web address typed for the user's own model server carries a user name and a password, or anything after a question mark or a hash sign; ? and # are typed as shown.")), http.StatusBadRequest
-	} else if err != nil {
-		return fail(say("session.assist.address.refused", "The address must start with https://, or with http:// for a server on this computer.", "Error of AI assist when the web address typed for the user's own model server is not allowed; https:// and http:// are typed as shown.")), http.StatusBadRequest
+	if err := keyed.Choose(model, address); err != nil {
+		return fail(refusedAddress(err)), http.StatusBadRequest
 	}
-	choice := ServiceChoice{Model: strings.TrimSpace(model)}
+	return a.chosen(id, keyed, ServiceChoice{Model: strings.TrimSpace(model)}), 0
+}
+
+// setServer sets up a server of the user's own: its address, its model
+// and, where one is typed, its key. All of it is saved, or none of it: a
+// key that the server does not take leaves the server that was set up
+// before, with its key. The server is asked about the key, which takes a
+// moment, so the session is locked only to keep the choice.
+func (a *App) setServer(id, model, address, key string) (any, int) {
+	keyed, missing := a.keyed(id)
+	if keyed == nil {
+		return missing, http.StatusBadRequest
+	}
+	server, ok := keyed.(ai.Server)
+	if !ok || !keyed.Service().Own {
+		return fail(id + " is not a server of the user's own"), http.StatusBadRequest
+	}
+	if problem := ownServer(model, address); problem != "" {
+		return fail(problem), http.StatusBadRequest
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), keyTimeout)
+	defer cancel()
+	var failed *ai.Failed
+	var unkept *ai.KeyError
+	switch err := server.SetServer(ctx, model, address, key); {
+	case err == nil:
+	case errors.As(err, &failed), errors.As(err, &unkept), errors.Is(err, ai.ErrNoKeyStore), errors.Is(err, context.DeadlineExceeded):
+		return fail(whyNot(err)), http.StatusBadGateway
+	default:
+		return fail(refusedAddress(err)), http.StatusBadRequest
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.chosen(id, keyed, ServiceChoice{Model: keyed.Model()}), 0
+}
+
+// ownServer says what the address and the model typed for a server of the
+// user's own lack, or "" when they can be set.
+func ownServer(model, address string) string {
+	switch {
+	case strings.TrimSpace(address) == "":
+		return say("session.assist.address.missing", "Give the server's address first.", "Error of AI assist when the user's own model server is saved or asked without its web address.")
+	case strings.TrimSpace(model) == "":
+		return say("session.assist.model.missing", "Name the model to ask.", "Error of AI assist when the user's own model server is saved without the name of a model.")
+	}
+	if u, err := url.Parse(strings.TrimSpace(address)); err != nil || u.Host == "" || !safeAddress(u) {
+		return refusedAddress(err)
+	}
+	return ""
+}
+
+// refusedAddress says why the address of a server of the user's own was
+// not taken.
+func refusedAddress(err error) string {
+	if errors.Is(err, ai.ErrAddressExtras) {
+		return say("session.assist.address.extras", "Leave names, passwords, ? and # out of the address.", "Error of AI assist when the web address typed for the user's own model server carries a user name and a password, or anything after a question mark or a hash sign; ? and # are typed as shown.")
+	}
+	return say("session.assist.address.refused", "The address must start with https://, or with http:// for a server on this computer.", "Error of AI assist when the web address typed for the user's own model server is not allowed; https:// and http:// are typed as shown.")
+}
+
+// chosen keeps what was chosen for a service in the settings, with the
+// address of a server of the user's own, and gives the models as they are
+// then. The session is locked.
+func (a *App) chosen(id string, keyed ai.Keyed, choice ServiceChoice) AssistState {
 	if keyed.Service().Own {
 		choice.Address = keyed.Base()
 	}
@@ -297,7 +352,7 @@ func (a *App) choose(id, model, address string) (any, int) {
 		delete(a.settings.Services, id)
 	}
 	a.saveSettings()
-	return a.assistState(a.models(), a.settings.Assist), 0
+	return a.assistState(a.models(), a.settings.Assist)
 }
 
 func (a *App) remoteRoutes(mux *http.ServeMux) {
@@ -353,6 +408,22 @@ func (a *App) remoteRoutes(mux *http.ServeMux) {
 			return fail(say("session.assist.keys_page.failed", "The page could not be opened: {reason}", "Error of AI assist when the web page for making an API key cannot be opened in the browser; {reason} is what the system said.", "reason", err)), http.StatusInternalServerError
 		}
 		return map[string]string{"opened": address}, 0
+	})
+	// A server of the user's own, with its key: asked about the key like
+	// the ones above, and kept whole or not at all.
+	mux.HandleFunc("POST /api/assist/server", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Model   string `json:"model"`
+			Name    string `json:"name"`
+			Address string `json:"address"`
+			Key     string `json:"key"`
+		}
+		if err := decodeBody(r, &in); err != nil {
+			reply(w, fail("The request could not be read: "+err.Error()), http.StatusBadRequest)
+			return
+		}
+		value, status := a.setServer(in.Model, in.Name, in.Address, in.Key)
+		reply(w, value, status)
 	})
 	post(mux, "/api/assist/choose", a, func(in struct {
 		Model   string `json:"model"`

@@ -58,10 +58,28 @@ const (
 	// a cover picture among them.
 	maxTagHead = 64 << 20
 	// tagUndoMark starts the file that keeps what a write replaced.
-	tagUndoMark = "brrtags2"
+	tagUndoMark = "brrtags3"
+	// tagUndoMark1 starts such a file as brr 1.0 kept it: the same, less
+	// the sum of the bytes that the write put into the file.
+	tagUndoMark1 = "brrtags2"
 )
 
-// tagSum is the SHA-256 of a whole file.
+// tagStep is what a run knows of a step that wrote tags, when the step is
+// put back.
+type tagStep int
+
+const (
+	// tagStepOpen was noted and never confirmed: the program died while it
+	// ran, and the file may hold any part of what it wrote.
+	tagStepOpen tagStep = iota
+	// tagStepDone was confirmed. A journal of brr 1.0 says no more of it.
+	tagStepDone
+	// tagStepKept was confirmed, and kept what it replaced for its undo.
+	tagStepKept
+)
+
+// tagSum is the SHA-256 of a whole file, or of the bytes a write put into
+// one.
 type tagSum = [sha256.Size]byte
 
 // sumOf reads to the end and gives the sum of what it read.
@@ -248,11 +266,19 @@ var errTagLink = because(Message{"reason.tag.link", "tags are written into a fil
 // errTagMeanwhile says that what is under a name is no longer the file
 // that was looked at a moment before, or no longer as it was then: it is
 // left alone.
-var errTagMeanwhile = because(Message{"reason.tag.meanwhile", "another program changed the file meanwhile", "Why a file is left as it is, after a colon: between the moment the app looked at the file and the moment it would write into it, something else changed or replaced the file."})
+var errTagMeanwhile = because(Message{"reason.tag.meanwhile", "another program changed the file meanwhile", "Why a file is left as it is, after a colon: between the moment the app looked at the file and the moment it would write into it or rename it, something else changed or replaced the file."})
 
 // errTagUndoDamaged says that what was kept for the undo of a write is not
 // what the app keeps: it was cut short, or an earlier version kept it.
 var errTagUndoDamaged = because(Message{"reason.tag.undo_damaged", "what was kept for its undo cannot be read", "Why an undo leaves a file as it is, after a colon: the app kept what the file held before its tags were written, and what it kept is damaged or was kept by an earlier version of the app."})
+
+// errTagUndoMissing says that a write kept what it replaced, and that it
+// is no longer where it was kept: the file cannot get it back.
+var errTagUndoMissing = because(Message{"reason.tag.undo_missing", "what was kept for its undo is no longer there", "Why an undo leaves a file as it is, after a colon: the app kept what the file held before its tags were written, and that copy has been deleted since."})
+
+// errTagChanged says that a file is not as the write left it: an undo
+// would take away what was written into it since.
+var errTagChanged = because(Message{"reason.tag.changed", "the file was changed since its tags were written", "Why an undo cannot put the old tags of a file back: the file no longer has the size the app left it with, or no longer holds the tags the app wrote."})
 
 // errTagNotRestored says that an undo did not get the file that was there
 // before its tags were written: the file is left as the undo found it.
@@ -301,10 +327,27 @@ func writeTags(path string, changes []TagChange, undo string) error {
 	if err != nil {
 		return err
 	}
-	if err := keepTagUndo(undo, info.Size(), was, sum); err != nil {
+	if err := keepTagUndo(undo, info.Size(), was, sum, sumOfParts(edit.head, edit.tail)); err != nil {
 		return err
 	}
 	return edit.apply(path, file, info, nil)
+}
+
+// sumOfParts is the sum of the bytes at the start of a file and of those
+// at its end, read as one.
+func sumOfParts(head, tail []byte) (sum tagSum) {
+	hash := sha256.New()
+	hash.Write(head)
+	hash.Write(tail)
+	hash.Sum(sum[:0])
+	return sum
+}
+
+// keptTagUndo reports whether a write kept what it replaced: it keeps
+// nothing where the file holds the same bytes afterwards.
+func keptTagUndo(undo string) bool {
+	_, err := os.Lstat(undo)
+	return err == nil
 }
 
 // openSong opens a file to read its tags and to write them. The name is
@@ -342,9 +385,10 @@ func openSong(path string) (*os.File, os.FileInfo, error) {
 
 // keepTagUndo writes down what a write is about to replace: how long the
 // file is, how many bytes its new start has, the sum of the whole file,
-// and the bytes of its old start and of its old end. The file is on the
-// disk before the write starts.
-func keepTagUndo(path string, size int64, was tagEdit, sum tagSum) error {
+// the sum of the bytes the write puts at its start and at its end, and
+// the bytes of its old start and of its old end. The file is on the disk
+// before the write starts.
+func keepTagUndo(path string, size int64, was tagEdit, sum, written tagSum) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -358,6 +402,7 @@ func keepTagUndo(path string, size int64, was tagEdit, sum tagSum) error {
 	head = binary.BigEndian.AppendUint64(head, uint64(len(was.head)))
 	head = binary.BigEndian.AppendUint64(head, uint64(len(was.tail)))
 	head = append(head, sum[:]...)
+	head = append(head, written[:]...)
 	for _, part := range [][]byte{head, was.head, was.tail} {
 		if _, err := out.Write(part); err != nil {
 			out.Close()
@@ -371,27 +416,53 @@ func keepTagUndo(path string, size int64, was tagEdit, sum tagSum) error {
 	return out.Close()
 }
 
-// readTagUndo reads what keepTagUndo wrote: the size the file had, as an
-// edit what puts its old bytes back, and the sum the file had.
-func readTagUndo(path string) (size int64, back tagEdit, sum tagSum, err error) {
+// tagUndo is what was kept of a file before a write.
+type tagUndo struct {
+	size int64   // how long the file was
+	back tagEdit // puts its old bytes back
+	sum  tagSum  // of the whole file as it was
+	// written is the sum of the bytes the write put at the start of the
+	// file and at its end. It is nil in what brr 1.0 kept.
+	written *tagSum
+}
+
+// readTagUndo reads what keepTagUndo wrote.
+func readTagUndo(path string) (kept tagUndo, err error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return 0, back, sum, err
+		return kept, err
 	}
-	const head = len(tagUndoMark) + 32 + len(sum)
-	if len(data) < head || string(data[:len(tagUndoMark)]) != tagUndoMark {
-		return 0, back, sum, errTagUndoDamaged
+	const mark = len(tagUndoMark)
+	head := mark + 32 + 2*len(kept.sum)
+	switch {
+	case len(data) < mark:
+		return kept, errTagUndoDamaged
+	case string(data[:mark]) == tagUndoMark:
+		kept.written = new(tagSum)
+	case string(data[:mark]) == tagUndoMark1:
+		head -= len(kept.sum)
+	default:
+		return kept, errTagUndoDamaged
 	}
-	numbers := data[len(tagUndoMark):head]
-	size, back.old = int64(binary.BigEndian.Uint64(numbers)), int64(binary.BigEndian.Uint64(numbers[8:]))
+	if len(data) < head {
+		return kept, errTagUndoDamaged
+	}
+	numbers := data[mark:head]
+	kept.size, kept.back.old = int64(binary.BigEndian.Uint64(numbers)), int64(binary.BigEndian.Uint64(numbers[8:]))
 	first, last := binary.BigEndian.Uint64(numbers[16:]), binary.BigEndian.Uint64(numbers[24:])
 	if first > uint64(len(data)-head) || last != uint64(len(data)-head)-first {
-		return 0, back, sum, errTagUndoDamaged
+		return kept, errTagUndoDamaged
 	}
-	copy(sum[:], numbers[32:])
-	back.head, back.tail = data[head:head+int(first)], data[head+int(first):]
-	return size, back, sum, nil
+	copy(kept.sum[:], numbers[32:])
+	if kept.written != nil {
+		copy(kept.written[:], numbers[32+len(kept.sum):])
+	}
+	kept.back.head, kept.back.tail = data[head:head+int(first)], data[head+int(first):]
+	return kept, nil
 }
+
+// after is how long the file is once the write is made.
+func (u tagUndo) after() int64 { return u.size - int64(len(u.back.head)) + u.back.old }
 
 // tagsWritten reports whether a write that was noted and never confirmed
 // reached the file. It did not when nothing was kept for its undo: that
@@ -399,7 +470,7 @@ func readTagUndo(path string) (size int64, back tagEdit, sum tagSum, err error) 
 // file has its old size either way, and putting the old bytes back is
 // right in both cases.
 func tagsWritten(path, undo string) (bool, error) {
-	size, back, _, err := readTagUndo(undo)
+	kept, err := readTagUndo(undo)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
@@ -413,16 +484,25 @@ func tagsWritten(path, undo string) (bool, error) {
 	if !info.Mode().IsRegular() {
 		return false, errTagMeanwhile // a link or a folder has taken the name
 	}
-	return info.Size() == size-int64(len(back.head))+back.old, nil
+	return info.Size() == kept.after(), nil
 }
 
-// restoreTags puts back what a write replaced. A file that no longer has
-// the size the write left it with was changed since, and is left alone.
-// So is one that does not come out with the sum it had before the write:
-// see apply.
-func restoreTags(path, undo string) error {
-	size, back, sum, err := readTagUndo(undo)
+// restoreTags puts back what a write replaced. A file that is not as the
+// write left it was changed since, and is left alone: one of another
+// size, and one that holds other bytes where a confirmed write put its
+// own. A write that was never confirmed may have stopped half-way, so
+// those bytes say nothing of it. A file that does not come out with the
+// sum it had before the write is left alone too: see apply.
+//
+// A write keeps nothing where it changes nothing, so nothing kept is
+// nothing to put back. A step that did keep what it replaced, and lost
+// it since, cannot be put back, and says so.
+func restoreTags(path, undo string, step tagStep) error {
+	kept, err := readTagUndo(undo)
 	if errors.Is(err, os.ErrNotExist) {
+		if step == tagStepKept {
+			return errTagUndoMissing
+		}
 		return nil // the write changed nothing
 	}
 	if err != nil {
@@ -433,10 +513,23 @@ func restoreTags(path, undo string) error {
 		return err
 	}
 	defer file.Close()
-	if info.Size() != size-int64(len(back.head))+back.old {
-		return because(Message{"reason.tag.changed", "the file was changed since its tags were written", "Why an undo cannot put the old tags of a file back: the file no longer has the size the app left it with."})
+	back := kept.back
+	if info.Size() != kept.after() {
+		return errTagChanged
 	}
-	return back.apply(path, file, info, &sum)
+	if step != tagStepOpen && kept.written != nil {
+		head, tail := make([]byte, back.old), make([]byte, len(back.tail))
+		if _, err := file.ReadAt(head, 0); err != nil {
+			return err
+		}
+		if _, err := file.ReadAt(tail, info.Size()-int64(len(tail))); err != nil {
+			return err
+		}
+		if sumOfParts(head, tail) != *kept.written {
+			return errTagChanged
+		}
+	}
+	return back.apply(path, file, info, &kept.sum)
 }
 
 // apply makes the change. Where the new start is as long as the old one

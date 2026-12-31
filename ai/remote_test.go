@@ -442,3 +442,73 @@ func TestCustomAddressHoldsNoCredentials(t *testing.T) {
 		}
 	}
 }
+
+// A server of the user's own is set whole, or not at all: a key that the
+// new address refuses, or one that cannot be asked about, leaves the
+// address, the model and the key that were set before.
+func TestAServerIsSetWholeOrNotAtAll(t *testing.T) {
+	ctx := context.Background()
+	const first, second = "https://first.example/v1", "https://second.example/v1"
+	store := memory{}
+	listed := Reply{Status: 200, Body: []byte(`{"data":[{"id":"llama3"}]}`)}
+	w := &wire{t: t, replies: []Reply{listed}}
+	p := Find(Remote(w.send, store), "server").(Server)
+	if err := p.SetServer(ctx, "llama3", first+"/", " first-key "); err != nil {
+		t.Fatal(err)
+	}
+	if p.Base() != first || p.Model() != "llama3" || !p.Key().Kept || len(store) != 1 {
+		t.Fatalf("once it is set: %s, %s, key kept %v, the store %v", p.Base(), p.Model(), p.Key().Kept, store)
+	}
+	unchanged := func(what string, err error) {
+		t.Helper()
+		if p.Base() != first || p.Model() != "llama3" || !p.Key().Kept || len(store) != 1 {
+			t.Errorf("%s (%v) left %s, %s, key kept %v, the store %v", what, err, p.Base(), p.Model(), p.Key().Kept, store)
+		}
+	}
+
+	// The key is asked about at the address that is being set, not at the one before.
+	var failed *Failed
+	w.replies = []Reply{refusedWith(401, `{"error":{"message":"Invalid API Key"}}`)}
+	err := p.SetServer(ctx, "mistral", second, "wrong-key")
+	if !errors.As(err, &failed) || failed.Kind != KeyRefused {
+		t.Fatalf("a key that the server refuses: %v", err)
+	}
+	if got := w.asked[len(w.asked)-1]; got.address != second+"/models" || got.header["Authorization"] != "Bearer wrong-key" {
+		t.Errorf("the key was asked about with %s %v", got.address, got.header)
+	}
+	unchanged("a key that the server refuses", err)
+
+	w.replies = nil
+	if err = p.SetServer(ctx, "mistral", second, "any-key"); !errors.As(err, &failed) || failed.Kind != Unreachable {
+		t.Fatalf("a server that does not answer: %v", err)
+	}
+	unchanged("a server that does not answer", err)
+
+	asked := len(w.asked)
+	if err = p.SetServer(ctx, "mistral", "https://second.example/v1?key=secret", "any-key"); !errors.Is(err, ErrAddressExtras) || len(w.asked) != asked {
+		t.Errorf("an address with more than an address: %v, %d requests", err, len(w.asked)-asked)
+	}
+	unchanged("an address that is refused", err)
+	if err = p.SetServer(ctx, "mistral", " ", "any-key"); !errors.Is(err, ErrNoAddress) {
+		t.Errorf("no address: %v", err)
+	}
+	unchanged("no address", err)
+
+	// A new key for the same address takes the place of the one before.
+	w.replies = []Reply{listed, answered("ok")}
+	if err = p.SetServer(ctx, "mistral", first, "newer-key"); err != nil || p.Model() != "mistral" || len(store) != 1 {
+		t.Fatalf("a new key for the same server: %v, %s, the store %v", err, p.Model(), store)
+	}
+	if _, err = p.Complete(ctx, Prompt{}); err != nil || w.asked[len(w.asked)-1].header["Authorization"] != "Bearer newer-key" {
+		t.Errorf("the server is asked with %v (%v)", w.asked[len(w.asked)-1].header, err)
+	}
+
+	// Without a key the server is asked nothing, and the key of its address stays.
+	asked = len(w.asked)
+	if err = p.SetServer(ctx, "llama3", second, ""); err != nil || p.Base() != second || p.Key().Kept || len(w.asked) != asked {
+		t.Errorf("another server without a key: %v, %s, key kept %v, %d requests", err, p.Base(), p.Key().Kept, len(w.asked)-asked)
+	}
+	if err = p.SetServer(ctx, "llama3", first, ""); err != nil || !p.Key().Kept || len(store) != 1 {
+		t.Errorf("back at the first server: %v, key kept %v, the store %v", err, p.Key().Kept, store)
+	}
+}

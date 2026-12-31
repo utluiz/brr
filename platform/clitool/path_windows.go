@@ -30,6 +30,13 @@ func New(path string) *Tool {
 	return &Tool{Path: path, vars: &registryPath{key: "Environment", computer: systemPath, told: tellPrograms}}
 }
 
+// Under returns the tool at path with the user's Path variable kept under
+// another key of the user's part of the registry, and no program told of a
+// change. The window check uses it: the user's own variable stays as it is.
+func Under(path, key string) *Tool {
+	return &Tool{Path: path, vars: &registryPath{key: key}}
+}
+
 // inPath is the tool with its folder and the registry: path.go.
 func (t *Tool) inPath() inPath {
 	return inPath{tool: t.Path, folder: filepath.Dir(t.Path), vars: t.vars}

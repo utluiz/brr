@@ -1,6 +1,6 @@
 # Tooling and distribution
 
-Outside facts were checked in late December 2026. **Windows and Linux binaries are cross-built on a Mac. The Linux ones run in an Ubuntu container; nothing has run on Windows.**
+Outside facts were checked in late December 2026. **Windows and Linux binaries are cross-built on a Mac. The Linux ones run in an Ubuntu container. On Windows the tests and the window check run on GitHub's machines; no Windows machine has been used by hand.**
 
 ## Frameworks
 
@@ -93,7 +93,7 @@ Everything runs on a Mac through one entry point, `mise run <task>`; mise pins t
 | `gui` | App window from source, with the CLI built beside it | Built |
 | `gui:browser` | The pages in a browser, no window; an edit shows on reload | Built |
 | `test` | Engine, panels, app and CLI tests on this machine | Built |
-| `test:window` | The hidden app window, used as a person would: scripted pages, then real clicks, keys, context menus, menu bar and shortcuts; pictures in `dist/check/` | Built; real input and pictures on macOS only |
+| `test:window` | The hidden app window, used as a person would: scripted pages, then real clicks, keys, context menus, menu bar and shortcuts; pictures in `dist/check/` | Built; real input and pictures on macOS only; on Windows the menu bar is read and chosen in |
 | `test:volumes` | The engine's renames on small disk images of other file systems: case-sensitive APFS, HFS+, exFAT, FAT32. Nothing shows on screen | Built; macOS only |
 | `test:linux` | The same tests and the window check on Ubuntu, in Docker: [Linux](#linux) | Built; needs Docker |
 | `test:windows` | The same tests built as Windows programs, to run on a Windows machine | Built; not run on Windows |
@@ -109,8 +109,8 @@ Everything runs on a Mac through one entry point, `mise run <task>`; mise pins t
 
 Windows from a Mac:
 
-- **Build:** Go cross-compiles the CLI and the app; no C compiler is needed. *The Windows binaries build but have not run.* A Windows installer needs `makensis`.
-- **Test:** on GitHub's Windows machines, at every push: [workflows](../../README.md#on-github). By hand: `test:windows` builds the test programs; copy `dist/windows-tests/` to a Windows machine and run them.
+- **Build:** Go cross-compiles the CLI and the app; no C compiler is needed. *The cross-built binaries have not run:* the window check builds the app on the Windows machine. A Windows installer needs `makensis`.
+- **Test:** on GitHub's Windows machines, at every push: the tests and the window check ([workflows](../../README.md#on-github)). By hand: `test:windows` builds the test programs; copy `dist/windows-tests/` to a Windows machine and run them.
 - **Look and feel:** to be checked by hand on a Windows machine.
 
 ## Linux
@@ -173,8 +173,8 @@ No download but the `.deb` runs a step at install time: a disk image is dragged,
 - **What is not the app's is left alone.** A link to another copy of the CLI is pointed at this one when Install is chosen; a file of that name that is no link stays, and the dialog says so. On Windows only the app's own folder is added or removed, and the other entries of `Path` stay as written.
 - **An app on its disk image gets no link:** the dialog asks to move it into Applications first.
 - **No shell profile is edited.** Alternatives not used: a macOS `.pkg` or a Windows installer, which could do the step at install time (neither is built); a line in `~/.zshrc` or `~/.bashrc`, which changes a file of the user's and holds for one shell.
-- **Tested:** the link on macOS and Ubuntu, in a folder of the test's own; the steps on `Path` on every system, against a variable kept in memory, and on Windows against the registry, under a key of the test's own; the dialog in the window check on macOS and Linux, in the words of each system; the place of the CLI in each download, in the tests of `tools/pack`.
-- **Not verified:** the password dialog of macOS, which no test opens; whether macOS asks again before it runs the CLI of an app that was downloaded and is not notarised ([Signing](#signing)); the menu entry and the dialog on a Windows machine, where the window check does not run.
+- **Tested:** the link on macOS and Ubuntu, in a folder of the test's own; the steps on `Path` on every system, against a variable kept in memory, and on Windows against the registry, under a key of the test's own; the dialog in the window check on macOS, Linux and Windows, in the words of each system; on Windows the check also chooses Install and Remove, on a `Path` variable under a key of its own; the place of the CLI in each download, in the tests of `tools/pack`.
+- **Not verified:** the password dialog of macOS, which no test opens; whether macOS asks again before it runs the CLI of an app that was downloaded and is not notarised ([Signing](#signing)); on Windows, that a terminal opened after Install has the folder: the check's variable is its own, and no running program is told.
 
 ## Icons
 
@@ -219,10 +219,10 @@ Sources: [Apple: safely open apps](https://support.apple.com/en-us/102445), [Mic
 - **Pages have no build step.** `mise run gui:browser` serves them from disk against the real engine: edit, reload. It answers only a browser that opened the address itself (a cookie per run), so no other page can call it.
 - The app's API is tested without a window or a port (`gui/api_test.go`).
 - **The window is tested without showing it:** `brr-gui --check` loads the pages in a hidden web view and uses them on a temporary folder ([`check.go`](../../cmd/brr-gui/check.go)). A browser cannot stand in for this: the web view does not follow redirects, so a redirect leaves the window showing only "Found."
-- **On macOS the check also drives the real window:** mouse and key events are handed to the web view, and the shell's menus are caught before they are drawn and an entry chosen ([`check_native.go`](../../cmd/brr-gui/check_native.go), [`native_darwin.go`](../../cmd/brr-gui/native_darwin.go)). File menu entries get stand-in tools, so Finder and the clipboard are never touched. Windows needs its own `native_windows.go`. On Linux the check adds what the shell tells GTK ([`check_gtk.go`](../../cmd/brr-gui/check_gtk.go)).
+- **On macOS the check also drives the real window:** mouse and key events are handed to the web view, and the shell's menus are caught before they are drawn and an entry chosen ([`check_native.go`](../../cmd/brr-gui/check_native.go), [`native_darwin.go`](../../cmd/brr-gui/native_darwin.go)). File menu entries get stand-in tools, so Finder and the clipboard are never touched. On Windows the check reads the window's menu bar and chooses in it by the message that Windows sends for a click ([`native_windows.go`](../../cmd/brr-gui/native_windows.go)); it writes the entry of Explorer's right-click menu to the registry under a name of its own, starts the app as Explorer would for a folder, a file and the background, and takes the entry away ([`check_explorer_windows.go`](../../cmd/brr-gui/check_explorer_windows.go)). Clicks, keys and pictures are not made there. On Linux the check adds what the shell tells GTK ([`check_gtk.go`](../../cmd/brr-gui/check_gtk.go)).
 - **The check waits for the page, as a browser driver does.** Before a click, a key, a menu entry or a look, it waits until the page that answers is the one the app is on, has loaded, and has no request on its way (`settle`): a page that is being replaced still answers, and what is done to it is lost with it. What a step expects is looked at again until it shows, for up to ten seconds (`patience`); nothing is looked at once and judged. A slow machine makes the check longer, not red. A new step uses `expect`, `read`, `at` and `press`, never a fixed pause as its only wait. A step that uses the window while an answer is on its way keeps that answer back (`hold`), as a folder that is slow to read does.
-- **A step that fails says how it left the page.** The output gives what the step found, the last requests of the web view, and the page as it stands: the window's size, the room a scroll bar takes, where the keyboard is, and each thing that floats over the page with its place and what reaches out of it. `test:window` keeps the same words and a picture of the window in `dist/check/failed-step-NN.txt` and `.png`. After a failed step of real clicks and keys the check goes on, up to three failures, so one run reports all that is wrong on that machine.
-- **The web view is the system's, and the check's first line names it** (the version of WebKit, the folder it was loaded from, the version of macOS): a commit can pass on one macOS and fail on another. The check runs on another build of WebKit, such as an older one, when the folder that holds its `WebKit.framework` is named (the builds that Playwright downloads are such folders); `-AppleShowScrollBars Always` gives scroll bars that take room, as a Mac with a mouse and GitHub's machines have:
+- **A step that fails says how it left the page.** The output gives what the step found, the last requests of the web view, and the page as it stands: the window's size, the room a scroll bar takes, where the keyboard is, and each thing that floats over the page with its place and what reaches out of it. `test:window` keeps the same words and a picture of the window in `dist/check/failed-step-NN.txt` and `.png` (on Windows, the words only). After a failed step of real clicks and keys the check goes on, up to three failures, so one run reports all that is wrong on that machine.
+- **The web view is the system's, and the check's first line names it** (the version of WebKit, the folder it was loaded from, the version of macOS; on Windows, the versions of WebView2 and of Windows): a commit can pass on one macOS and fail on another. The check runs on another build of WebKit, such as an older one, when the folder that holds its `WebKit.framework` is named (the builds that Playwright downloads are such folders); `-AppleShowScrollBars Always` gives scroll bars that take room, as a Mac with a mouse and GitHub's machines have:
 
   ```sh
   W=/path/to/the/build

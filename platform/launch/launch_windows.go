@@ -70,6 +70,11 @@ func find(self string) (string, error) {
 // verb names the entry's keys. A test uses another, and leaves the app's alone.
 var verb = core.ProgramName
 
+// EntryNamed has the entry kept under another name in the registry than
+// the app's, from then on. The window check gives itself one, so that the
+// entry of an app on the machine stays as it is.
+func EntryNamed(name string) { verb = name }
+
 // clicked are the things the entry shows for, and how Explorer writes the
 // path of each in the command.
 var clicked = []struct{ class, path string }{

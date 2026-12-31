@@ -50,7 +50,7 @@ mise run test:windows                  # builds the tests as .exe files in dist/
 
 - Run `check` before sharing a change.
 - **Linux:** `test:linux` builds the programs here and runs them in an Ubuntu container, so it needs Docker. They also run [on GitHub](#on-github) at every push. [Detail](docs/reference/tooling.md#linux)
-- **Windows:** the tests run [on GitHub](#on-github) at every push. By hand: copy `dist/windows-tests/*.exe` to a Windows machine and run each one.
+- **Windows:** the tests and the window check run [on GitHub](#on-github) at every push. By hand: copy `dist/windows-tests/*.exe` to a Windows machine and run each one.
 - **`test:window` opens no window** and stays in the background. Run it after changing pages or the shell: the window's web view is stricter than a browser (for example, it does not follow redirects), so a page can work in `gui:browser` and fail in the app. On macOS it also sends real clicks and keys and uses the real menus. **Add a step for every GUI change** in [check_native.go](cmd/brr-gui/check_native.go) instead of testing by hand.
 
 ## Build
@@ -127,12 +127,12 @@ The workflows in [`.github/workflows/`](.github/workflows/) call the same tasks.
 
 | When | What runs |
 |---|---|
-| Push to the main branch, pull request | Every test: `check` and `test` on macOS, Windows and Linux; `test:window` and `test:volumes` on macOS 15 (Intel) and 26; the Windows tests on a network share; on Ubuntu 24.04 and 26.04 the `.deb`, installed, and `test:window`. A **snapshot**: the downloads of that commit, kept 14 days (Actions → the run → Artifacts) |
+| Push to the main branch, pull request | Every test: `check` and `test` on macOS, Windows and Linux; `test:window` and `test:volumes` on macOS 15 (Intel) and 26; `test:window` on Windows, and the Windows tests on a network share; on Ubuntu 24.04 and 26.04 the `.deb`, installed, and `test:window`. A **snapshot**: the downloads of that commit, kept 14 days (Actions → the run → Artifacts) |
 | By hand: Actions → **test** → Run workflow | Every test, on the chosen branch |
 | By hand: Actions → **release** → Run workflow | Every test, then the number in `VERSION` goes up (patch, minor or major, as chosen) or is set to the number typed, `package`, a commit and tag `v1.2.3`, and a GitHub release with the downloads |
 
 - **A test command that fails runs again on GitHub,** up to three times in all, and a run that passed only then carries a warning: [`tools/retry`](tools/retry/main.go). On a developer's machine it runs once; `BRR_TEST_ATTEMPTS=3 mise run test` does the same there.
-- **A window check that fails leaves its evidence:** Actions → the run → Artifacts → `window-check-<system>` holds the pictures of the steps and, for a step that failed, a picture of the window and the state of the page ([dev loop](docs/reference/tooling.md#dev-loop)).
+- **A window check that fails leaves its evidence:** Actions → the run → Artifacts → `window-check-<system>` holds the pictures of the steps and, for a step that failed, a picture of the window and the state of the page; on Windows, the state of the page alone ([dev loop](docs/reference/tooling.md#dev-loop)).
 - **A release publishes nothing if a step fails.** It runs on the main branch only; the "keep" option releases the number in `VERSION` unchanged.
 - **Release candidates:** a number typed in the form's version field takes the place of the choice, and one such as `1.2.0-rc.1` is a candidate, which GitHub shows as a pre-release. From a candidate, "patch" gives its release, `1.2.0`.
 - **Release notes:** the text of the form's notes field, then the commits made on the main branch since the last release, then GitHub's list of merged pull requests and contributors. For a release, the last release is the one before its candidates.

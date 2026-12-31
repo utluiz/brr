@@ -21,6 +21,33 @@ func ownInstance() func() {
 	return func() { _ = os.Remove(filepath.Join(os.TempDir(), name+".lock")) }
 }
 
+// folderShown waits for the window to show a folder: the tree marks it,
+// and the list shows what is in it. has says whether that is the folder of
+// the check, which holds notes.txt, or the one beside it, which does not.
+func (t *trial) folderShown(what, folder string, has bool) {
+	t.expect(what, fmt.Sprintf(`return [marked() === %q && files().includes("notes.txt") === %t, "the tree marks " + marked() + ", and the list shows " + rows().length + " items"];`, folder, has))
+}
+
+// ends starts the program again, to hand its folder to the app that is
+// open, and waits for that start to end by itself. The check's name among
+// the programs that run and its folder of settings go with it.
+func (t *trial) ends(start *exec.Cmd) {
+	if err := start.Start(); err != nil {
+		t.fail("the program does not start again: %v", err)
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- start.Wait() }()
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.fail("the second start ended badly: %v", err)
+		}
+	case <-time.After(30 * time.Second):
+		_ = start.Process.Kill()
+		t.fail("the second start did not end: it did not find the app that is open")
+	}
+}
+
 // arriveSteps hand the window a folder from outside it, in each way there
 // is, and look at what the window then shows. A file stands for the folder
 // that holds it. See arrive.go.
@@ -28,12 +55,8 @@ func (h *hands) arriveSteps() []step {
 	s := h.s
 	other := filepath.Join(filepath.Dir(h.folder), "other")
 	file := filepath.Join(h.folder, "notes.txt")
-	// The tree marks the folder that is open, and the list shows what is in it.
-	shows := func(t *trial, what, folder string, has bool) {
-		t.expect(what, fmt.Sprintf(`return [marked() === %q && files().includes("notes.txt") === %t, "the tree marks " + marked() + ", and the list shows " + rows().length + " items"];`, folder, has))
-	}
-	away := func(t *trial, what string) { shows(t, what, other, false) }
-	back := func(t *trial, what string) { shows(t, what, h.folder, true) }
+	away := func(t *trial, what string) { t.folderShown(what, other, false) }
+	back := func(t *trial, what string) { t.folderShown(what, h.folder, true) }
 
 	steps := []step{
 		h.step("A folder handed to the app is the one the window shows, and a file stands for the folder that holds it", func(t *trial) {
@@ -51,21 +74,7 @@ func (h *hands) arriveSteps() []step {
 				if err != nil {
 					t.fail("the program does not know where it is: %v", err)
 				}
-				start := exec.Command(self, path) // the check's name and its folder of settings go with it
-				if err := start.Start(); err != nil {
-					t.fail("the program does not start again: %v", err)
-				}
-				ended := make(chan error, 1)
-				go func() { ended <- start.Wait() }()
-				select {
-				case err := <-ended:
-					if err != nil {
-						t.fail("the second start ended badly: %v", err)
-					}
-				case <-time.After(30 * time.Second):
-					_ = start.Process.Kill()
-					t.fail("the second start did not end: it did not find the app that is open")
-				}
+				t.ends(exec.Command(self, path))
 			}
 			again(other)
 			away(t, "after the program was started again with a folder")

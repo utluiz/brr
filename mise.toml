@@ -21,11 +21,12 @@ windows-arm64 = { url = "https://github.com/linebender/resvg/releases/download/v
 # and the Linux desktop entry, by which the desktop matches the window with its icon.
 bundle_id = "br.com.didache.brr"
 # On a Linux machine the app is built without a C compiler: Wails' purego build
-# loads GTK 4 and WebKitGTK when the app starts. Elsewhere these leave Go's defaults.
+# loads GTK 4 and WebKitGTK when the app starts. On a Windows machine it is built
+# without one too, as the Windows downloads are. On a Mac these leave Go's defaults.
 # -trimpath keeps the folder of the source out of what is compiled, so every
 # checkout of the repo shares one compiled copy of each package in Go's build cache.
 goflags = "-modcacherw -trimpath{% if os() == 'linux' %} -tags=purego{% endif %}"
-cgo = "{% if os() == 'linux' %}0{% endif %}"
+cgo = "{% if os() == 'linux' or os() == 'windows' %}0{% endif %}"
 # For package:local: the folder of this machine's build, and how its app is built.
 host = "{% if os() == 'linux' %}linux{% else %}macos{% endif %}"
 app_cgo = "{% if os() == 'linux' %}0{% else %}1{% endif %}"
@@ -157,7 +158,7 @@ run = [
 ]
 
 [tasks."test:window"]
-description = "Use the app's hidden window as a person would: real clicks, keys and menus on macOS; pictures in dist/check/. No window opens. On Linux, under xvfb-run"
+description = "Use the app's hidden window as a person would: real clicks, keys and menus on macOS; pictures in dist/check/. No window opens. On Linux, under xvfb-run. On Windows, with the menu bar and Explorer's entry"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
 run = "go run ./tools/retry -- go run ./cmd/brr-gui --check --shots dist/check"
 

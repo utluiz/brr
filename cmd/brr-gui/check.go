@@ -225,8 +225,9 @@ func runCheck(pages fs.FS) int {
 	session.Keys, session.OpenURL = nil, assistPages.open // the check keeps no key and opens no browser: check_assist.go
 	session.Releases = checkReleases.answer               // nor does it ask GitHub for the latest release: check_update.go
 	if checkCLI = newCheckTool(filepath.Join(dir, "tool")); checkCLI != nil {
-		session.CLI = checkCLI // and the command line tool is linked in the check's own folder: check_cli.go
+		session.CLI = checkCLI // and the command line tool is made known in a place of the check's own: check_cli.go
 	}
+	s.checkBar() // on Windows the window has its menu bar from the start: check_explorer_windows.go
 	// The menus are built as in the window, but not opened: a menu on the
 	// screen would be in the user's way.
 	session.Menu = func(req gui.MenuRequest) { c.menus <- req }
@@ -502,13 +503,14 @@ func runCheck(pages fs.FS) int {
 	}
 
 	h := &hands{c: c, s: s, folder: folder, did: make(chan string, 16)}
-	steps = append(steps, h.arriveSteps()...)  // a folder is handed over from outside the window: check_arrive.go
-	steps = append(steps, h.watchStep())       // the folder changes on disk: check_watch.go
-	steps = append(steps, h.contentsStep())    // a photo's date and camera in its name: check_contents.go
-	steps = append(steps, h.tagsStep())        // a step that writes the tags of songs, and the question before it: check_tags.go
-	steps = append(steps, h.pagesStep())       // scanned pages are named after their page numbers: check_pages.go
-	steps = append(steps, h.cliPageStep())     // the command line tool's dialog, as each system has it: check_cli.go
-	steps = append(steps, c.nativeSteps(h)...) // real clicks, keys and menus: check_native.go
+	steps = append(steps, h.arriveSteps()...)   // a folder is handed over from outside the window: check_arrive.go
+	steps = append(steps, h.watchStep())        // the folder changes on disk: check_watch.go
+	steps = append(steps, h.contentsStep())     // a photo's date and camera in its name: check_contents.go
+	steps = append(steps, h.tagsStep())         // a step that writes the tags of songs, and the question before it: check_tags.go
+	steps = append(steps, h.pagesStep())        // scanned pages are named after their page numbers: check_pages.go
+	steps = append(steps, h.cliPageStep())      // the command line tool's dialog, as each system has it: check_cli.go
+	steps = append(steps, h.explorerSteps()...) // on Windows, the entry of the File menu for Explorer's menu: check_explorer_windows.go
+	steps = append(steps, c.nativeSteps(h)...)  // real clicks, keys and menus: check_native.go
 	if runtime.GOOS == "linux" {
 		steps = append(steps, linuxSteps(s)...) // what GTK is told: check_gtk.go
 	}

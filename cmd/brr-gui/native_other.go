@@ -1,11 +1,12 @@
-//go:build !darwin
+//go:build !darwin && !windows
 
 package main
 
 import "github.com/wailsapp/wails/v3/pkg/application"
 
 // The check uses the window itself on macOS only: see native_darwin.go.
-// Here nothing below is ever called.
+// Here nothing below is ever called. Windows has its menu bar to read and
+// to choose in: native_windows.go.
 const nativeInput = false
 
 func nativeMouse(*application.WebviewWindow, int, point, uint, int)  {}

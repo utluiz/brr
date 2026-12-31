@@ -4,9 +4,9 @@
 #
 #   quick:    formatting, vet and the unit tests, on macOS, Windows and Linux
 #   thorough: also the window check and the disk images, on two versions of
-#             macOS; the Windows tests with their files on a network share;
-#             the Linux package, installed, and the window check, on two
-#             versions of Ubuntu
+#             macOS; the window check on Windows, and the Windows tests with
+#             their files on a network share; the Linux package, installed,
+#             and the window check, on two versions of Ubuntu
 name: test
 
 on:
@@ -102,7 +102,7 @@ jobs:
   windows:
     name: Windows
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       CGO_ENABLED: "0" # as the Windows programs are built
     steps:
@@ -111,6 +111,24 @@ jobs:
         with:
           install_args: go
       - run: mise exec -- go run ./tools/retry -- go test ./core/... ./ai/... ./regexlib/... ./panels/... ./gui/... ./platform/... ./cmd/...
+      # Windows keeps a window within the screen, and the screen of the machine
+      # is smaller than the smallest size of the app's window.
+      - name: A screen that the app's window fits on
+        if: inputs.thorough
+        shell: pwsh
+        run: |
+          Get-DisplayResolution
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - if: inputs.thorough
+        run: mise run test:window
+      - name: Keep what the window check says of a step that failed
+        if: inputs.thorough && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-check-windows
+          path: dist/check/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # A folder of the runner, reached as \\localhost\brr: the path of a network
   # folder, and the system's code for one. The tests make their files in the

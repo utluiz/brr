@@ -2,7 +2,7 @@
 
 **brr** (Bulk Rename Repeat) is a bulk file renamer: a core that applies a **chain of actions** to file names, driven by a CLI, a config file, or a GUI that only builds the chain. Based on the [requirements](requirements.md).
 
-**Stack: Go for everything, with a Wails v3 GUI** (decisions D1 and D13). **Phases 0–4 and the actions of phase 5 are built; nothing has run on Windows:** see [Status](#status).
+**Stack: Go for everything, with a Wails v3 GUI** (decisions D1 and D13). **Phases 0–4 and the actions of phase 5 are built; on Windows only GitHub's machines have run them, in the tests and the window check:** see [Status](#status).
 
 | # | Phase | Delivers | Done when | Needs |
 |---|---|---|---|---|
@@ -22,7 +22,7 @@ D-numbers are in [decisions.md](decisions.md). Phase 7 can start any time after 
 
 | Phase | State |
 |---|---|
-| 0 Setup | Done: `mise run dev`, `gui`, `gui:browser`, `test`, `test:window`, `check`, `build`, `package`, `test:windows`, `test:linux`, `version`. The [GitHub workflows](../README.md#on-github) run the tests on macOS, Windows and Linux |
+| 0 Setup | Done: `mise run dev`, `gui`, `gui:browser`, `test`, `test:window`, `check`, `build`, `package`, `test:windows`, `test:linux`, `version`. The [GitHub workflows](../README.md#on-github) run the tests and the window check on macOS, Windows and Linux |
 | 1 Protocol | Done |
 | 2 Engine | Done and tested on local macOS folders. Open: Windows, real network folders |
 | 3 CLI | Done: `brr`, with `actions` and `schema` |
@@ -36,7 +36,7 @@ D-numbers are in [decisions.md](decisions.md). Phase 7 can start any time after 
 **Not yet verified:**
 
 - **The app window.** `mise run test:window` uses the hidden window on macOS as a person would: real clicks and keys, the context menus and the menu bar (opened unseen, entries chosen), shortcuts, pictures in `dist/check/`. Not automated, so checked by hand: the folder dialog, Cut/Copy/Paste, what Finder does after a menu entry, and Finder's own listing of [the app's service](architecture.md#from-outside-the-window): the check sends the app what Finder sends.
-- **Windows.** Binaries and test programs are cross-built; none has run. That includes all of [`platform_windows.go`](../platform/platform_windows.go): icons, Explorer, clipboard, Properties; and the entry in Explorer's menu ([`launch_windows.go`](../platform/launch/launch_windows.go)).
+- **Windows.** No Windows machine has been used by hand, and the cross-built binaries have not run. GitHub's Windows machines run the tests and the [window check](reference/tooling.md#dev-loop): the pages in WebView2, the menu bar, a second start that hands its folder to the open window, Command Line Tool…, and the entry in Explorer's menu ([`launch_windows.go`](../platform/launch/launch_windows.go)), written to the registry and started as Explorer starts it. Not run: Explorer showing the entry, real clicks and keys, and, of [`platform_windows.go`](../platform/platform_windows.go), Explorer, the clipboard and Properties.
 - **AI assist.** Verified on a Mac: the download of the helper and the small model (414 MB) through the app's own code, checked, unpacked and asked for rules ([how](reference/ai.md#results)); Apple's model, once its terms are accepted. Not verified: Windows; Linux, beyond the helper starting on Ubuntu; the Download button itself in the real window (the check uses a stand-in); the GPU (times are CPU times); macOS signing rules for a downloaded helper; the services on the internet with a real key, except OpenAI, which answers through the app's client ([how](reference/ai.md#services-on-the-internet)); the tests and the check answer in their place; the system's own key store.
 - **Linux.** The tests and the window check pass on Ubuntu 26.04 in a container (`mise run test:linux`). The script for the menu of Files is tried with the bindings of Ubuntu 24.04 and 26.04. Not verified: a real desktop (Wayland, KDE), the package's AppArmor profile, the folder dialog, the entry in the menu of Files on a screen. [Linux](reference/tooling.md#linux)
 - **Network folders.** Handled by design ([how](reference/safety.md#network-folders)); not tried on a real share.
@@ -67,7 +67,7 @@ Tokens (`{date}`, `{counter}`) work in every text field. The syntax and `{name}`
 - **Wails is the choice**, out of five stacks compared with prototypes (kept out of this repo). Two of them are Go: Qt 6 (miqt) and the web UI in a Wails shell. Wails gives about 1.5 s rebuilds, hot reload, Windows builds from the Mac, and no C toolchain. Its controls are web-drawn; native menus and dialogs remain.
 - If OS-drawn controls prove necessary, Qt (Go) or wxDragon (Rust) are the fallbacks. The core is unaffected either way.
 - **UI modes:** Classic shows every rule in a panel on one screen and Recipe builds the chain one step at a time; users switch between them, and further modes plug in the same way. [How](architecture.md#ui-modes)
-- Nothing has run on Windows; D13 depends on that run.
+- On Windows the window has run only hidden, in the window check on GitHub's machines; D13 depends on a run by hand.
 
 ## Read next
 

@@ -15,17 +15,20 @@ import (
 )
 
 // The check of Command Line Tool… (gui/cli.go). The tool is a file of the
-// check's own, and its link goes in a folder of the check's own, so the
-// folders of the system that terminals search stay as they are. Two steps
-// use it: one with the page alone, wherever the check runs, which also
-// shows the dialog as each system has it; one with the menu bar and real
-// clicks, on macOS.
+// check's own, and what makes a terminal find it is the check's own too: a
+// link in a folder of the check (check_cli_link.go), or on Windows a Path
+// variable under a key of the check in the registry (check_cli_windows.go).
+// So the folders that terminals search, and the user's variable, stay as
+// they are. Two steps use it: one with the page alone, wherever the check
+// runs, which also shows the dialog as each system has it; one with the
+// menu bar and real clicks, on macOS.
 
 // checkTool is the command line tool of the check: where it is, and where
-// its link goes. For the dialog of another system, or of a state that the
-// check cannot bring about, it says that it stands as it is told to.
+// its link goes on a system that links it. For the dialog of another
+// system, or of a state that the check cannot bring about, it says that it
+// stands as it is told to.
 type checkTool struct {
-	gui.CLI    // the link in the check's own folder
+	gui.CLI    // the link, or the Path variable, of the check's own
 	path, link string
 
 	mu sync.Mutex
@@ -38,11 +41,11 @@ type checkTool struct {
 
 // checkCLI stands in for the tool that comes with the app, for the whole
 // check: the check runs from the source, or from a build folder. It is nil
-// where the check makes no tool: see check_cli_windows.go.
+// when the check could not make the tool's file.
 var checkCLI *checkTool
 
 // as has the tool stand as status says, and Install and Remove give
-// answer, until as(nil, nil): then it is the link on the disk again.
+// answer, until as(nil, nil): then it is the tool of the check again.
 func (c *checkTool) as(status *clitool.Status, answer error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -80,8 +83,8 @@ func (c *checkTool) Remove(why string) error {
 	return c.step("remove: "+why, clitool.Absent, func() error { return c.CLI.Remove(why) })
 }
 
-// step does a step on the disk, or, for a tool that pretends, notes it
-// and has the tool stand as the step would leave it.
+// step does a step for real, or, for a tool that pretends, notes it and
+// has the tool stand as the step would leave it.
 func (c *checkTool) step(asked string, leaves clitool.State, onDisk func() error) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -169,25 +172,24 @@ func (t *trial) cliShows(what string, want cliLooks) {
 
 // cliPageStep opens the dialog as the entry of the menu does and uses it
 // with the page alone, no click and no key of the system, so it is tried
-// wherever the check runs. On this system the link is made and taken away
-// on the disk. The dialog of the other systems, and of what the check
-// cannot bring about, is shown for a tool that is said to stand so.
+// wherever the check runs. On this system Install and Remove do their work
+// for real, in a place of the check's own: cliHere. The dialog of the other
+// systems, and of what the check cannot bring about, is shown for a tool
+// that is said to stand so.
 func (h *hands) cliPageStep() step {
-	return h.step("Command Line Tool… as each system has it: here Install makes the link on the disk and Remove takes it away, and nothing changes before; "+
+	return h.step("Command Line Tool… as each system has it: here Install makes the tool known to a terminal in a place of the check's own and Remove takes that away, and nothing changes before; "+
 		"for the Path variable of Windows the dialog names the folder and how to add it by hand, and says what Remove could not do; a tool that a package installed needs nothing; "+
 		"a folder that no terminal searches gets the line for the shell's file; a folder of the system gets the word that macOS asks for a password, "+
 		"a question turned down says nothing and a refusal is shown; a link of another copy is pointed here; an app on its disk image is told to move first", func(t *trial) {
 		tool := checkCLI
 		if tool == nil {
-			t.note("not tried: the check makes no command line tool on this system")
+			t.note("not tried: the check could make no command line tool of its own")
 			return
 		}
-		folder := strings.TrimSuffix(tool.link, string(os.PathSeparator)+core.ProgramName)
-		// The step leaves the tool, the folder and the page as it found them, also when it fails.
+		// The step leaves the tool, what Install made and the page as it found them, also when it fails.
 		defer func() {
 			tool.as(nil, nil)
-			_ = os.Remove(tool.link)
-			_ = os.Remove(folder) // made by Install; the step with the menu bar starts without it
+			tool.tidy() // check_cli_link.go, check_cli_windows.go
 			t.s.window.ExecJS(cliDialog + `?.close();`)
 		}()
 		open := func() { t.s.app.Event.Emit("cli") } // what the entry of the menu does
@@ -195,23 +197,6 @@ func (h *hands) cliPageStep() step {
 		closes := func() {
 			click("close")
 			t.expect("Close", `return [!`+cliDialog+`.open, "the dialog is still open"];`)
-		}
-		// linked waits for the disk to hold this where the link goes.
-		linked := func(what, want string) {
-			for deadline := time.Now().Add(patience); ; time.Sleep(20 * time.Millisecond) {
-				got := cliMissing
-				if target, err := os.Readlink(tool.link); err == nil {
-					got = target
-				} else if _, missing := os.Lstat(tool.link); missing == nil {
-					got = "a file of its own"
-				}
-				if got == want {
-					return
-				}
-				if time.Now().After(deadline) {
-					t.fail("%s: %s holds %s, want %s", what, tool.link, got, want)
-				}
-			}
 		}
 		// asked waits for the tool that pretends to have been asked this, and no
 		// more: each step, and where want says so, what the system would tell the user.
@@ -231,29 +216,8 @@ func (h *hands) cliPageStep() step {
 			}
 		}
 
-		// This system: nothing answers to the name yet, and looking changes nothing.
-		command := "ln -sfn " + tool.path + " " + tool.link
-		offers := cliLooks{Title: cliOffer, Says: fmt.Sprintf(cliToLink, tool.link), Over: []string{cliByHand}, Lines: []string{"mkdir -p " + folder + " && " + command}, Install: true}
-		linked("before the dialog", cliMissing)
-		open()
-		t.cliShows("the dialog, on this system", offers)
-		t.expect("the path in the sentence", `const path = `+cliPart("says")+`.querySelector("code");
-			return [path?.textContent === `+fmt.Sprintf("%q", tool.link)+` && path.getAttribute("translate") === "no", "it sets apart " + JSON.stringify(path?.textContent ?? "")];`)
-		linked("with the dialog open", cliMissing)
-		click("install")
-		t.cliShows("Install, on this system", cliLooks{Title: cliReady, Says: fmt.Sprintf(cliLinked, tool.link), Remove: true})
-		linked("after Install", tool.path)
-		closes()
-		open() // asked again, the app reads the disk
-		t.cliShows("the dialog, once the link is made", cliLooks{Title: cliReady, Says: fmt.Sprintf(cliLinked, tool.link), Remove: true})
-		click("remove")
-		offers.Lines = []string{command} // the folder is there by now
-		t.cliShows("Remove, on this system", offers)
-		linked("after Remove", cliMissing)
-		if _, err := os.Stat(tool.path); err != nil {
-			t.fail("after Remove the tool is gone: %v", err)
-		}
-		closes()
+		// This system, for real: check_cli_link.go, check_cli_windows.go.
+		here := t.cliHere(tool, open, click, closes)
 
 		// Windows: the folder of the tool goes in the Path variable of the account.
 		const bin = `C:\Users\Ana Maria\AppData\Local\Programs\brr\bin`
@@ -342,7 +306,7 @@ func (h *hands) cliPageStep() step {
 			t.fail("an app on its disk image: the tool was asked %q", got)
 		}
 		closes()
-		t.note("the link was made and taken away in the check's own folder, %s; the other systems were shown for a tool that stands in", folder)
+		t.note("%s; the other systems were shown for a tool that stands in", here)
 	})
 }
 

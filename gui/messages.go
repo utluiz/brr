@@ -64,6 +64,12 @@ func tokenHelp(info *core.TokenInfo) Message {
 		"What the token {"+info.Name+"} stands for, in the list that completes tokens in a text field.")
 }
 
+// tokenLabel is what a token reads from inside a file, in a word or two.
+func tokenLabel(info *core.TokenInfo) Message {
+	return message("token."+parts(info.Name)+".label", info.Label(),
+		"Short name of what the token {"+info.Name+"} reads from inside a file, in the dialog that lists the tags of a file, beside the value: "+info.Help+".")
+}
+
 func tokenOption(info *core.TokenInfo) Message {
 	owner := shared()[sharedText{"option", "", info.Option}]
 	if owner == "" {
@@ -172,7 +178,7 @@ func listMessages() []Message {
 		}
 	}
 	for _, info := range core.Tokens() {
-		add(tokenHelp(info), tokenOption(info), tokenGroup(info.Group))
+		add(tokenHelp(info), tokenLabel(info), tokenOption(info), tokenGroup(info.Group))
 		for _, example := range info.Examples {
 			add(tokenExample(info, example))
 		}

@@ -262,3 +262,53 @@ func TestPiecesBeyondTheFile(t *testing.T) {
 		t.Errorf("the last ten bytes: %d, %v", len(got), file.err)
 	}
 }
+
+// From real files to names: a video, sound files and documents that other
+// programs wrote go through the reading of the folder, the reading of the
+// files and the tokens. The readers have tests of their own for what each
+// file holds; here the whole way is gone once.
+func TestTokensOfRealSoundVideoAndDocuments(t *testing.T) {
+	// A Matroska file says when it was made in UTC: the name gets the time of this computer's clock.
+	old := time.Local
+	time.Local = time.FixedZone("", -3*3600)
+	t.Cleanup(func() { time.Local = old })
+	dir := t.TempDir()
+	for from, to := range map[string]string{
+		"video/apple-keys.mov": "a.mov", "video/h264.mkv": "b.mkv", "audio/ffmpeg.opus": "c.opus", "audio/ffmpeg-bpm.mp3": "d.mp3",
+		"document/libreoffice.docx": "e.docx", "document/libreoffice.epub": "f.epub", "document/libreoffice.pdf": "g.pdf",
+	} {
+		data, err := os.ReadFile(filepath.Join("testdata", filepath.FromSlash(from)))
+		must(t, err)
+		must(t, os.WriteFile(filepath.Join(dir, to), data, 0o644))
+	}
+	must(t, os.WriteFile(filepath.Join(dir, "h.txt"), []byte("ftypisom no video, %PDF no document"), 0o644))
+	names := func(text string, selected ...bool) (string, Input) {
+		chain := mustCompile(t, actions(`  - {type: template, text: "`+text+`"}`))
+		in, ps := Scan(context.Background(), ScanOptions{In: []string{dir}})
+		if len(ps) > 0 || len(in.Files) != 8 {
+			t.Fatalf("scan: %d files, %v", len(in.Files), ps)
+		}
+		if selected != nil {
+			in.Selected = selected
+		}
+		chain.Prepare(context.Background(), &in)
+		return planNames(chain, in), in
+	}
+	for text, want := range map[string]string{
+		"{video.width}x{video.height} {video.codec|-} {video.fps|-} {video.duration:s|-} {video.camera|-} {taken:YYYYMMDD-hhmmss|-}": "64x36 h264 25 0 iPhone 11 Pro 20190517-140305.mov | " +
+			"64x36 h264 25 1 - 20190517-090305.mkv | x - - - - -.opus | x - - - - -.mp3 | x - - - - -.docx | x - - - - -.epub | x - - - - -.pdf | x - - - - -.txt",
+		"{audio.title|-} {audio.bpm|-} {audio.bitrate|-} {audio.duration:s|-}": "- - - -.mov | - - - -.mkv | Für Elise _ Live 128 6 0.opus | 夜に駆ける 128 8 0.mp3 | " +
+			"- - - -.docx | - - - -.epub | - - - -.pdf | - - - -.txt",
+		"{document.title|-} {document.author|-} {document.pages|-} {document.created:YYYY-MM-DD|-}": "- - - -.mov | - - - -.mkv | - - - -.opus | - - - -.mp3 | " +
+			"Für Elise _ Notes Clara Schumann 1 2019-05-17.docx | Für Elise _ Notes Clara Schumann - -.epub | Für Elise _ Notes Clara Schumann 1 2026-12-30.pdf | - - - -.txt",
+	} {
+		if got, _ := names(text); got != want {
+			t.Errorf("%s:\n got %s\nwant %s", text, got, want)
+		}
+	}
+	// Only what a rule asks for is read, and only from the selected files.
+	_, in := names("{video.codec}", true, true, true, false, false, false, false, false)
+	if in.Files[0].Video == nil || in.Files[1].Video == nil || in.Files[2].Video != nil || in.Files[2].Sound != nil || in.Files[4].Document != nil {
+		t.Errorf("read for {video.codec}: %+v", in.Files[:5])
+	}
+}

@@ -66,7 +66,7 @@ func TestSoundOfFilesWrittenByOtherPrograms(t *testing.T) {
 			t.Errorf("%s: %v at %d kbps, want %d millionths of a second at %d kbps (%v)", name, got.Duration, got.Bitrate, want.micros, want.kbps, file.err)
 		}
 	}
-	listed, _ := filepath.Glob(filepath.Join("testdata", "audio", "*"))
+	listed, _ := filepath.Glob(filepath.Join("testdata", "audio", "[^.]*")) // not what a file manager leaves behind, such as .DS_Store
 	if len(listed) != 33 {
 		t.Errorf("%d files in testdata/audio, 33 of them tried here", len(listed))
 	}

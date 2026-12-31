@@ -312,6 +312,21 @@ func (s *saying) sentence() string {
 			"accessed": "the date the file was last opened", "now": "today's date",
 			"taken": "the date the photo or video was taken"}[s.text("source")]
 		return "Add " + when + ", written as " + s.text("format") + ", " + s.added() + "."
+	case "set_tag":
+		tag := map[string]string{"audio.title": "title", "audio.artist": "artist", "audio.album": "album", "audio.album_artist": "album artist",
+			"audio.composer": "composer", "audio.genre": "genre", "audio.year": "year", "audio.track": "track number",
+			"audio.disc": "disc number", "audio.bpm": "beats a minute"}[s.text("field")]
+		if tag == "" {
+			tag = "chosen"
+		}
+		out := "Write " + quote(s.text("text")) + " into the " + tag + " tag of each song"
+		if s.text("text") == "" {
+			out = "Take the " + tag + " tag out of each song"
+		}
+		if match := s.text("match"); match != "" {
+			out += " whose name matches " + quote(match) + "; $1 is what its first brackets found"
+		}
+		return out + ". This changes the files themselves, not their names."
 	case "add_folder_name":
 		what := "the name of the folder the file is in"
 		if n := s.number("levels"); n > 1 {

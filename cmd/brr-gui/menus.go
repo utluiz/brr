@@ -37,6 +37,9 @@ type fileTools struct {
 	// chooseApp lets the user pick the app: the "Other…" of a Mac, the
 	// "Open with" dialog of Windows, the app chooser of a Linux desktop.
 	chooseApp func(paths []string) error
+	// tags has the window list what the file holds inside, such as the
+	// tags of a song. It is nil where the menu is not about one file.
+	tags func() error
 }
 
 // maxApps keeps the Open With menu from filling the screen.
@@ -88,8 +91,15 @@ func fileMenu(goos string, paths []string, folder bool, t fileTools) []entry {
 		if one && !folder {
 			out = append(out, entry{label: with, do: on(t.chooseApp)})
 		}
+		out = append(out, entry{label: reveal, do: on(t.reveal)})
+		if one && !folder && t.tags != nil {
+			label := tr("menu.context.show_tags.windows", "Show file tags", "Entry of a single file's context menu on Windows; opens a dialog of the window that lists what the file holds inside and the app reads, such as the tags of a song or what a camera wrote in a photo.")
+			if goos == "linux" {
+				label = tr("menu.context.show_tags", "Show File Tags", "Entry of a single file's context menu on a Mac and on Linux; opens a dialog of the window that lists what the file holds inside and the app reads, such as the tags of a song or what a camera wrote in a photo.")
+			}
+			out = append(out, entry{label: label, do: t.tags})
+		}
 		return append(out,
-			entry{label: reveal, do: on(t.reveal)},
 			sep,
 			entry{label: tr("menu.context.cut_files", "Cut", "Entry of a file's or folder's context menu on Windows and Linux; marks the selected items to be moved where they are pasted."), do: func() error { return t.copyFiles(paths, true) }},
 			entry{label: tr("menu.context.copy_files", "Copy", "Entry of a file's or folder's context menu; puts the selected items on the clipboard, to paste them in the file manager."), do: func() error { return t.copyFiles(paths, false) }},
@@ -126,8 +136,11 @@ func fileMenu(goos string, paths []string, folder bool, t fileTools) []entry {
 	if !folder {
 		out = append(out, entry{label: tr("menu.context.quick_look", "Quick Look", "Entry of a file's context menu on a Mac; shows the file in Quick Look, the system's preview window, without opening an app."), do: on(t.look)})
 	}
+	out = append(out, entry{label: tr("menu.context.get_info", "Get Info", "Entry of a file's or folder's context menu on a Mac; opens the system's window of details about the item."), do: on(t.info)})
+	if one && !folder && t.tags != nil {
+		out = append(out, entry{label: tr("menu.context.show_tags", "Show File Tags", "Entry of a single file's context menu on a Mac and on Linux; opens a dialog of the window that lists what the file holds inside and the app reads, such as the tags of a song or what a camera wrote in a photo."), do: t.tags})
+	}
 	return append(out,
-		entry{label: tr("menu.context.get_info", "Get Info", "Entry of a file's or folder's context menu on a Mac; opens the system's window of details about the item."), do: on(t.info)},
 		sep,
 		entry{label: tr("menu.context.copy_files", "Copy", "Entry of a file's or folder's context menu; puts the selected items on the clipboard, to paste them in the file manager."), do: func() error { return t.copyFiles(paths, false) }},
 		entry{label: plural(
@@ -212,6 +225,13 @@ func (m *menus) fill(req gui.MenuRequest) bool {
 		tools := m.tools()
 		if m.instead != nil {
 			tools = *m.instead
+		}
+		if req.Tags {
+			// The page shows them: the tags of the file that it has selected.
+			tools.tags = func() error {
+				m.app.Event.Emit("show-tags")
+				return nil
+			}
 		}
 		entries := fileMenu(m.goos, req.Paths, req.Kind != "files", tools)
 		if req.Kind != "folder" {

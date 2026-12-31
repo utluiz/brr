@@ -177,6 +177,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 		switch req.Kind {
 		case "files":
 			req.Paths = a.selectedPaths()
+			_, req.Tags = a.selectedFile()
 		case "folder":
 			// The page names the folder. The tree sends a full path that it
 			// was given; anything else is not taken to the system.
@@ -198,6 +199,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 		go a.Menu(req)
 		return map[string]bool{"shown": true}, 0
 	})
+	post(mux, "/api/tags", a, func(struct{}) (any, int) { return a.fileTags() }) // what the selected file holds: filetags.go
 	post(mux, "/api/zoom", a, func(in struct {
 		Change string `json:"change"` // in, out or reset
 	}) (any, int) {
@@ -249,7 +251,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 		if !ok {
 			return fail(say("session.rename.list_changed", "The list changed in the meantime. Check it and rename again", "Shown at the foot of the window when Rename is refused because the list of names changed after it was last shown.")), http.StatusConflict
 		}
-		return map[string]any{"report": reported(report), "preview": a.preview(true, in.OnlyChanges)}, 0
+		return map[string]any{"report": reported(report), "unrestored": unrestoredFiles(report), "preview": a.preview(true, in.OnlyChanges)}, 0
 	})
 	post(mux, "/api/undo", a, func(in struct {
 		OnlyChanges bool `json:"only_changes"`
@@ -258,7 +260,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 		if !ok {
 			return fail(say("session.undo.nothing", "There is nothing to undo", "Shown at the foot of the window when Undo Rename is asked and no rename is left to take back.")), http.StatusConflict
 		}
-		return map[string]any{"report": reported(report), "preview": a.preview(true, in.OnlyChanges)}, 0
+		return map[string]any{"report": reported(report), "unrestored": unrestoredFiles(report), "preview": a.preview(true, in.OnlyChanges)}, 0
 	})
 	return plainPaths(sameOrigin(mux))
 }
@@ -375,6 +377,28 @@ func reported(report core.ApplyReport) core.ApplyReport {
 		report.Problems[i].Message = said(report.Problems[i])
 	}
 	return report
+}
+
+// Unrestored is a file that did not get back what it held before a run
+// wrote into it: it is as the undo found it.
+type Unrestored struct {
+	Name string `json:"name"`
+	// Reason is why, in the language the session speaks: the end of a
+	// sentence, as after a colon.
+	Reason string `json:"reason"`
+}
+
+// unrestoredFiles lists such files of a run or of its undo, for the dialog
+// that names them.
+func unrestoredFiles(report core.ApplyReport) []Unrestored {
+	files := []Unrestored{}
+	for _, p := range report.Problems {
+		if p.Code == "tags.unrestored" {
+			words := wordsOf(speaking())
+			files = append(files, Unrestored{Name: p.Value(words, "name"), Reason: p.Value(words, "reason")})
+		}
+	}
+	return files
 }
 
 func reply(w http.ResponseWriter, value any, status int) {

@@ -587,6 +587,26 @@
     "defaultMessage": "What to put in place of a character that is not allowed; leave it empty to remove the character",
     "description": "What the value with of the rule sanitize is, as a hint beside its field; other rules with the same value say the same."
   },
+  "action.set_tag": {
+    "defaultMessage": "set tag",
+    "description": "Name of the rule set_tag, in lower case, at the start of the one-line summary of a step; the step's main value follows it in quotes."
+  },
+  "action.set_tag.field.help": {
+    "defaultMessage": "The tag to write, named as the token that reads it",
+    "description": "What the value field of the rule set_tag is, as a hint beside its field; other rules with the same value say the same."
+  },
+  "action.set_tag.help": {
+    "defaultMessage": "Write a text into a tag of the file",
+    "description": "What the rule set_tag does, in one sentence, where rules are listed and beside a step of that type."
+  },
+  "action.set_tag.match.help": {
+    "defaultMessage": "Regular expression on the name as the steps before left it: the tag is written where it matches",
+    "description": "What the value match of the rule set_tag is, as a hint beside its field; other rules with the same value say the same."
+  },
+  "action.set_tag.text.help": {
+    "defaultMessage": "What to write; with match, $1 is a group of it. Empty takes the tag away",
+    "description": "What the value text of the rule set_tag is, as a hint beside its field; other rules with the same value say the same."
+  },
   "action.strip": {
     "defaultMessage": "strip",
     "description": "Name of the rule strip, in lower case, at the start of the one-line summary of a step; the step's main value follows it in quotes."
@@ -1879,6 +1899,10 @@
     "defaultMessage": "Undo Rename",
     "description": "Entry of the Actions menu; gives the items back the names they had before the last rename."
   },
+  "menu.actions.undo_update": {
+    "defaultMessage": "Undo Update",
+    "description": "Entry of the Actions menu, in place of Undo Rename, when the last run wrote into the files themselves, as when it wrote the tags of songs; gives the files back what they held and the names they had before it. Update is a noun here."
+  },
   "menu.app.about": {
     "defaultMessage": "About brr",
     "description": "Entry of the app's own menu on a Mac, of the Help menu elsewhere; opens the About dialog; brr is the app's name."
@@ -2002,6 +2026,14 @@
   "menu.context.select_all_text": {
     "defaultMessage": "Select All",
     "description": "Entry of a text field's context menu; selects all the text of that field."
+  },
+  "menu.context.show_tags": {
+    "defaultMessage": "Show File Tags",
+    "description": "Entry of a single file's context menu on a Mac and on Linux; opens a dialog of the window that lists what the file holds inside and the app reads, such as the tags of a song or what a camera wrote in a photo."
+  },
+  "menu.context.show_tags.windows": {
+    "defaultMessage": "Show file tags",
+    "description": "Entry of a single file's context menu on Windows; opens a dialog of the window that lists what the file holds inside and the app reads, such as the tags of a song or what a camera wrote in a photo."
   },
   "menu.edit": {
     "defaultMessage": "Edit",
@@ -2595,6 +2627,18 @@
     "defaultMessage": "Cannot read {path}: {error}",
     "description": "A file or folder being listed cannot be read; {path} is its path, {error} the reason."
   },
+  "problem.tags.failed.run": {
+    "defaultMessage": "Cannot write the tags of {name}: {reason}",
+    "description": "Shown when writing into a file's tags fails and the run stops; {name} is the file's name, {reason} the reason."
+  },
+  "problem.tags.unrestored": {
+    "defaultMessage": "Cannot restore {name}: {reason}",
+    "description": "Shown when an undo cannot give a file back what it held before the rules wrote into it, such as the tags of a song; {name} is the file's name, {reason} the reason. The file is left as it is."
+  },
+  "problem.tags.unwritable": {
+    "defaultMessage": "{error}",
+    "description": "Shown on a file whose tags a rule cannot write; {error} is the whole sentence that says why."
+  },
   "problem.token.option.none": {
     "defaultMessage": "{{token}} takes no option",
     "description": "Text field where a token is written with : and an option it does not have; {token} is the token's name, such as size."
@@ -2838,6 +2882,38 @@
   "reason.skip.too_long": {
     "defaultMessage": "skip takes numbers of up to 15 digits",
     "description": "Why the numbers to skip of a numbering rule cannot be read: one is too long; skip is the field's name, kept in English."
+  },
+  "reason.tag.bpm": {
+    "defaultMessage": "the beats a minute are a whole number, such as 128",
+    "description": "Why a rule cannot write the beats a minute into a file's tags: the text it was given is no whole number."
+  },
+  "reason.tag.changed": {
+    "defaultMessage": "the file was changed since its tags were written",
+    "description": "Why an undo cannot put the old tags of a file back: the file no longer has the size the app left it with."
+  },
+  "reason.tag.damaged": {
+    "defaultMessage": "its tags are damaged",
+    "description": "Why the tags of a file cannot be written: what the file holds before its sound does not add up."
+  },
+  "reason.tag.form": {
+    "defaultMessage": "its tags are written in a way that is not written here: {what}",
+    "description": "Why the tags of a file cannot be written; {what} names the way they are stored, in English, such as ID3 version 2.2."
+  },
+  "reason.tag.kind": {
+    "defaultMessage": "tags can be written into MP3 and FLAC files only",
+    "description": "Why a rule that writes a tag fails on a file: the file is of another kind, or a folder."
+  },
+  "reason.tag.long": {
+    "defaultMessage": "the text is too long for a tag",
+    "description": "Why a rule cannot write a text into a file's tags: it is far longer than any title or name."
+  },
+  "reason.tag.number": {
+    "defaultMessage": "a track or a disc is a number, such as 3 or 3/12",
+    "description": "Why a rule cannot write the number of a track or of a disc into a file's tags: the text it was given is no such number. 3/12 is the third of twelve."
+  },
+  "reason.tag.unrestored": {
+    "defaultMessage": "what it held before does not come out as it was",
+    "description": "Why an undo leaves a file as it is, after a colon: the app put together what the file held before its tags were written, and the result is not that file, byte for byte. It is unexpected."
   },
   "reason.tags.unread": {
     "defaultMessage": "the file's tags were not read",
@@ -3111,6 +3187,14 @@
     "defaultMessage": "Set",
     "description": "Set: give a value (a verb); label of a field of the step that changes a number in the name: the number written instead."
   },
+  "recipe.field.set_tag.field": {
+    "defaultMessage": "Tag",
+    "description": "Name that screen readers give to the list of tags (Title, Artist, Track…) in the Tags step: the tag of the music file that is written."
+  },
+  "recipe.field.set_tag.match": {
+    "defaultMessage": "Only where the name matches",
+    "description": "Label of a field of the Tags step; a regular expression follows it: the tag is written only into files whose name matches it, and $1 in the text is what its first brackets found."
+  },
   "recipe.field.shift": {
     "defaultMessage": "Move the date by",
     "description": "Label of a field of the Rewrite a date step; an amount of time follows it, such as +1d: the date is moved by that much before it is written."
@@ -3370,6 +3454,10 @@
   "recipe.group.replace": {
     "defaultMessage": "Replace",
     "description": "Name of the palette's group of actions that find a text in a name and put another in its place (a verb): a button and a caption."
+  },
+  "recipe.group.tags": {
+    "defaultMessage": "Tags",
+    "description": "Name of the palette's action that writes into the tags of music files (title, artist, track…): a button that adds such a step, and a caption in it."
   },
   "recipe.kind.add_date": {
     "defaultMessage": "Add a date",
@@ -4071,6 +4159,10 @@
     "defaultMessage": "Make the name safe for {for}, with {with} for what is not allowed",
     "description": "Sentence of the Safe characters step; {for} is a list of systems (Windows, macOS or both), {with} the field for the replacement character."
   },
+  "recipe.sentence.set_tag": {
+    "defaultMessage": "Write {text} into the tag {field}",
+    "description": "Sentence of the Tags step, which writes into the tags of music files; {text} is the field for what is written, which may hold tokens, {field} a list of tags (Title, Artist, Track…)."
+  },
   "recipe.sentence.strip": {
     "defaultMessage": "Remove all {class}",
     "description": "Sentence of a Remove step; {class} is a row of buttons, each a kind of character: digits, letters, symbols, spaces and so on."
@@ -4178,6 +4270,22 @@
   "recipe.step.result.unselected.tip": {
     "defaultMessage": "Select items to see what this step changes",
     "description": "Tooltip at the end of a step's line when no item is selected, so that the step has nothing to show."
+  },
+  "recipe.step.result.unwritten.tip": {
+    "defaultMessage": "This step writes nothing: the selected files hold this text in the tag already",
+    "description": "Tooltip of “no change” at the end of the line of the Tags step, when it has nothing to write into the selected files."
+  },
+  "recipe.step.result.updated": {
+    "defaultMessage": "{n} updated",
+    "description": "Shown at the end of the line of a step that writes into files, as the Tags step does; {n} is the number of files it writes into."
+  },
+  "recipe.step.result.updated.tip.many": {
+    "defaultMessage": "This step writes into {n} files",
+    "description": "Plural of the tooltip of the count at the end of the line of a step that writes into files, as the Tags step does; {n} is the number of files."
+  },
+  "recipe.step.result.updated.tip.one": {
+    "defaultMessage": "This step writes into {n} file",
+    "description": "Singular of the tooltip of the count at the end of the line of a step that writes into files, as the Tags step does; {n} is the number of files, here 1."
   },
   "recipe.step.result.waiting": {
     "defaultMessage": "not used yet",
@@ -4711,6 +4819,14 @@
     "defaultMessage": "Numbers with {digits} digits",
     "description": "Suggested step, a button in the Recipe mode; a click adds a step that pads numbers with zeros; {digits} is the number of digits."
   },
+  "session.tags.one_file": {
+    "defaultMessage": "Select one file to see its tags",
+    "description": "Answer when the tags of a file are asked for and the selection is not one file."
+  },
+  "session.tags.unreadable": {
+    "defaultMessage": "The file cannot be read: {reason}",
+    "description": "Shown in place of the tags of a file that cannot be opened; {reason} is the system's reason, in English."
+  },
   "session.undo.nothing": {
     "defaultMessage": "There is nothing to undo",
     "description": "Shown at the foot of the window when Undo Rename is asked and no rename is left to take back."
@@ -4771,6 +4887,30 @@
     "defaultMessage": "Working…",
     "description": "Shown under the loader while the window waits for the app and there is nothing more to say."
   },
+  "shell.confirm_update.no": {
+    "defaultMessage": "Cancel",
+    "description": "Button of the dialog that asks before the rules write into the files: closes it, and nothing is written or renamed."
+  },
+  "shell.confirm_update.says": {
+    "defaultMessage": "This operation will update the content of the files. Make sure you have a backup.",
+    "description": "Warning in the dialog that asks before the rules write into the files themselves, as when they write the tags of songs; a backup is a copy of the files kept elsewhere."
+  },
+  "shell.confirm_update.skip": {
+    "defaultMessage": "Do not ask again",
+    "description": "Checkbox of the dialog that asks before the rules write into the files: ticked, the dialog is not shown the next times."
+  },
+  "shell.confirm_update.title.many": {
+    "defaultMessage": "Update the content of {n} files?",
+    "description": "Plural of the title of the dialog that asks before the rules write into the files; {n} is the number of files written into."
+  },
+  "shell.confirm_update.title.one": {
+    "defaultMessage": "Update the content of {n} file?",
+    "description": "Singular of the title of the dialog that asks before the rules write into the files; {n} is the number of files written into, here 1."
+  },
+  "shell.confirm_update.yes": {
+    "defaultMessage": "Update",
+    "description": "Main button of the dialog that asks before the rules write into the files: goes on, so the files are written into and renamed (verb)."
+  },
   "shell.dialog.close": {
     "defaultMessage": "Close",
     "description": "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog."
@@ -4778,6 +4918,26 @@
   "shell.dialog.copy": {
     "defaultMessage": "Copy",
     "description": "Button of the import/export dialog and of the AI dialog; copies the rules shown in the text box to the clipboard."
+  },
+  "shell.file_tags.none": {
+    "defaultMessage": "No supported tags were found in this file.",
+    "description": "Shown in the dialog that lists the tags of a file when the app reads nothing from inside the file: it is of a kind it does not read, or it holds no tags."
+  },
+  "shell.file_tags.says": {
+    "defaultMessage": "Only supported tags are shown.",
+    "description": "Line under the title of the dialog that lists the tags of a file, such as the title and the artist of a song: the file may hold other tags, which the app does not read."
+  },
+  "shell.file_tags.title": {
+    "defaultMessage": "Tags of {name}",
+    "description": "Title of the dialog that lists the tags of a file; {name} is the name of the file."
+  },
+  "shell.file_tags.title.none": {
+    "defaultMessage": "File tags",
+    "description": "Title of the dialog that lists the tags of a file, when the file could not be read."
+  },
+  "shell.file_tags.token": {
+    "defaultMessage": "The token that reads this tag in a rule",
+    "description": "Tooltip of the token in braces shown beside each tag in the dialog that lists the tags of a file: typed into a rule, it stands for the tag's value."
   },
   "shell.mode.aria": {
     "defaultMessage": "Mode",
@@ -4819,6 +4979,18 @@
     "defaultMessage": "Rules as text",
     "description": "Title of the import/export dialog, and the name of its text box for screen readers."
   },
+  "shell.unrestored.says.many": {
+    "defaultMessage": "Some files could not be restored to their original state and were left as they are.",
+    "description": "Plural of the sentence under the title of the dialog that names the files an undo could not give back what they held before the rules wrote into them; the list of the files follows. They still hold what was written into them."
+  },
+  "shell.unrestored.says.one": {
+    "defaultMessage": "A file could not be restored to its original state and was left as it is.",
+    "description": "Singular of the sentence under the title of the dialog that names the files an undo could not give back what they held before the rules wrote into them; the file follows. It still holds what was written into it."
+  },
+  "shell.unrestored.title": {
+    "defaultMessage": "Something went wrong",
+    "description": "Title of the dialog shown after an undo, or after a run that failed, could not give some files back what they held before the rules wrote into them: an error that is not expected."
+  },
   "shell.updates.checking": {
     "defaultMessage": "Checking for updates…",
     "description": "Heading of the update dialog, which Check for Updates… of the menu opens, while the app asks GitHub whether a later version has been released."
@@ -4847,6 +5019,46 @@
     "defaultMessage": "Open Release Page",
     "description": "Button of the update dialog; opens the web page of the latest release in the browser, where the new version is downloaded."
   },
+  "tag.album": {
+    "defaultMessage": "Album",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the album the song is on."
+  },
+  "tag.album_artist": {
+    "defaultMessage": "Album artist",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the artist of the whole album."
+  },
+  "tag.artist": {
+    "defaultMessage": "Artist",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: who performs the song."
+  },
+  "tag.bpm": {
+    "defaultMessage": "Beats per minute",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the tempo of the song (BPM)."
+  },
+  "tag.composer": {
+    "defaultMessage": "Composer",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: who wrote the music."
+  },
+  "tag.disc": {
+    "defaultMessage": "Disc",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the number of the disc of an album of several."
+  },
+  "tag.genre": {
+    "defaultMessage": "Genre",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the kind of music, such as Rock."
+  },
+  "tag.title": {
+    "defaultMessage": "Title",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file (Title: old → new) and in the list of tags of the step that writes one: the title of the song."
+  },
+  "tag.track": {
+    "defaultMessage": "Track",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the number of the song on its album, as in 3 or 3/12."
+  },
+  "tag.year": {
+    "defaultMessage": "Year",
+    "description": "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the year the song came out."
+  },
   "theme.dark": {
     "defaultMessage": "Dark",
     "description": "Entry of the View → Theme menu: an appearance of the window."
@@ -4867,29 +5079,57 @@
     "defaultMessage": "The album a song is on, from its tags",
     "description": "What the token {audio.album} stands for, in the list that completes tokens in a text field."
   },
+  "token.audio.album.label": {
+    "defaultMessage": "Album",
+    "description": "Short name of what the token {audio.album} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The album a song is on, from its tags."
+  },
   "token.audio.album_artist.help": {
     "defaultMessage": "The artist of the whole album, from a song's tags",
     "description": "What the token {audio.album_artist} stands for, in the list that completes tokens in a text field."
+  },
+  "token.audio.album_artist.label": {
+    "defaultMessage": "Album artist",
+    "description": "Short name of what the token {audio.album_artist} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The artist of the whole album, from a song's tags."
   },
   "token.audio.artist.help": {
     "defaultMessage": "The artist of a song, from its tags",
     "description": "What the token {audio.artist} stands for, in the list that completes tokens in a text field."
   },
+  "token.audio.artist.label": {
+    "defaultMessage": "Artist",
+    "description": "Short name of what the token {audio.artist} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The artist of a song, from its tags."
+  },
   "token.audio.bitrate.help": {
     "defaultMessage": "The kilobits a second of a song's sound, such as 320",
     "description": "What the token {audio.bitrate} stands for, in the list that completes tokens in a text field."
+  },
+  "token.audio.bitrate.label": {
+    "defaultMessage": "Bit rate (kbps)",
+    "description": "Short name of what the token {audio.bitrate} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The kilobits a second of a song's sound, such as 320."
   },
   "token.audio.bpm.help": {
     "defaultMessage": "The beats a minute of a song, from its tags",
     "description": "What the token {audio.bpm} stands for, in the list that completes tokens in a text field."
   },
+  "token.audio.bpm.label": {
+    "defaultMessage": "Beats per minute",
+    "description": "Short name of what the token {audio.bpm} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The beats a minute of a song, from its tags."
+  },
   "token.audio.composer.help": {
     "defaultMessage": "The composer of a song, from its tags",
     "description": "What the token {audio.composer} stands for, in the list that completes tokens in a text field."
   },
+  "token.audio.composer.label": {
+    "defaultMessage": "Composer",
+    "description": "Short name of what the token {audio.composer} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The composer of a song, from its tags."
+  },
   "token.audio.disc.help": {
     "defaultMessage": "The number of the disc a song is on, from its tags",
     "description": "What the token {audio.disc} stands for, in the list that completes tokens in a text field."
+  },
+  "token.audio.disc.label": {
+    "defaultMessage": "Disc",
+    "description": "Short name of what the token {audio.disc} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The number of the disc a song is on, from its tags."
   },
   "token.audio.duration.example.s": {
     "defaultMessage": "In seconds: 205 for 3m25s",
@@ -4899,6 +5139,10 @@
     "defaultMessage": "How long a song plays, such as 3m25s",
     "description": "What the token {audio.duration} stands for, in the list that completes tokens in a text field."
   },
+  "token.audio.duration.label": {
+    "defaultMessage": "Duration",
+    "description": "Short name of what the token {audio.duration} reads from inside a file, in the dialog that lists the tags of a file, beside the value: How long a song plays, such as 3m25s."
+  },
   "token.audio.duration.option": {
     "defaultMessage": "s for the number of seconds",
     "description": "What may follow the colon in {audio.duration:…}, in the list that completes tokens; other tokens with the same option say the same."
@@ -4907,13 +5151,25 @@
     "defaultMessage": "The genre of a song, from its tags",
     "description": "What the token {audio.genre} stands for, in the list that completes tokens in a text field."
   },
+  "token.audio.genre.label": {
+    "defaultMessage": "Genre",
+    "description": "Short name of what the token {audio.genre} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The genre of a song, from its tags."
+  },
   "token.audio.title.help": {
     "defaultMessage": "The title of a song, from the tags of an MP3, M4A, FLAC, Ogg, WAV, AIFF or WMA file",
     "description": "What the token {audio.title} stands for, in the list that completes tokens in a text field."
   },
+  "token.audio.title.label": {
+    "defaultMessage": "Title",
+    "description": "Short name of what the token {audio.title} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The title of a song, from the tags of an MP3, M4A, FLAC, Ogg, WAV, AIFF or WMA file."
+  },
   "token.audio.track.help": {
     "defaultMessage": "The number of a song on its album, from its tags",
     "description": "What the token {audio.track} stands for, in the list that completes tokens in a text field."
+  },
+  "token.audio.track.label": {
+    "defaultMessage": "Track",
+    "description": "Short name of what the token {audio.track} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The number of a song on its album, from its tags."
   },
   "token.audio.track.option": {
     "defaultMessage": "number of digits, such as 2",
@@ -4922,6 +5178,10 @@
   "token.audio.year.help": {
     "defaultMessage": "The year of a song, from its tags",
     "description": "What the token {audio.year} stands for, in the list that completes tokens in a text field."
+  },
+  "token.audio.year.label": {
+    "defaultMessage": "Year",
+    "description": "Short name of what the token {audio.year} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The year of a song, from its tags."
   },
   "token.column.help": {
     "defaultMessage": "A column of the file's line in the list file, such as the 2nd of a CSV file",
@@ -4959,29 +5219,57 @@
     "defaultMessage": "The author of a document or a book, from inside the file",
     "description": "What the token {document.author} stands for, in the list that completes tokens in a text field."
   },
+  "token.document.author.label": {
+    "defaultMessage": "Author",
+    "description": "Short name of what the token {document.author} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The author of a document or a book, from inside the file."
+  },
   "token.document.created.help": {
     "defaultMessage": "The date a document says it was written, or a book published",
     "description": "What the token {document.created} stands for, in the list that completes tokens in a text field."
+  },
+  "token.document.created.label": {
+    "defaultMessage": "Date",
+    "description": "Short name of what the token {document.created} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The date a document says it was written, or a book published."
   },
   "token.document.isbn.help": {
     "defaultMessage": "The ISBN of a book",
     "description": "What the token {document.isbn} stands for, in the list that completes tokens in a text field."
   },
+  "token.document.isbn.label": {
+    "defaultMessage": "ISBN",
+    "description": "Short name of what the token {document.isbn} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The ISBN of a book."
+  },
   "token.document.pages.help": {
     "defaultMessage": "The number of pages of a document, or of slides of a presentation",
     "description": "What the token {document.pages} stands for, in the list that completes tokens in a text field."
+  },
+  "token.document.pages.label": {
+    "defaultMessage": "Pages",
+    "description": "Short name of what the token {document.pages} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The number of pages of a document, or of slides of a presentation."
   },
   "token.document.series.help": {
     "defaultMessage": "The series a book belongs to",
     "description": "What the token {document.series} stands for, in the list that completes tokens in a text field."
   },
+  "token.document.series.label": {
+    "defaultMessage": "Series",
+    "description": "Short name of what the token {document.series} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The series a book belongs to."
+  },
   "token.document.series_number.help": {
     "defaultMessage": "The place of a book in its series, such as 3",
     "description": "What the token {document.series_number} stands for, in the list that completes tokens in a text field."
   },
+  "token.document.series_number.label": {
+    "defaultMessage": "Number in the series",
+    "description": "Short name of what the token {document.series_number} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The place of a book in its series, such as 3."
+  },
   "token.document.title.help": {
     "defaultMessage": "The title of a document or a book, from inside a PDF, Word, Excel, PowerPoint, OpenDocument or EPUB file",
     "description": "What the token {document.title} stands for, in the list that completes tokens in a text field."
+  },
+  "token.document.title.label": {
+    "defaultMessage": "Title",
+    "description": "Short name of what the token {document.title} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The title of a document or a book, from inside a PDF, Word, Excel, PowerPoint, OpenDocument or EPUB file."
   },
   "token.ext.help": {
     "defaultMessage": "The original extension, without the dot",
@@ -4991,25 +5279,49 @@
     "defaultMessage": "The family of a font, such as Fira Sans",
     "description": "What the token {font.family} stands for, in the list that completes tokens in a text field."
   },
+  "token.font.family.label": {
+    "defaultMessage": "Family",
+    "description": "Short name of what the token {font.family} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The family of a font, such as Fira Sans."
+  },
   "token.font.name.help": {
     "defaultMessage": "The full name of a font, such as Fira Sans Bold Italic",
     "description": "What the token {font.name} stands for, in the list that completes tokens in a text field."
+  },
+  "token.font.name.label": {
+    "defaultMessage": "Full name",
+    "description": "Short name of what the token {font.name} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The full name of a font, such as Fira Sans Bold Italic."
   },
   "token.font.style.help": {
     "defaultMessage": "The style of a font, such as Bold Italic",
     "description": "What the token {font.style} stands for, in the list that completes tokens in a text field."
   },
+  "token.font.style.label": {
+    "defaultMessage": "Style",
+    "description": "Short name of what the token {font.style} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The style of a font, such as Bold Italic."
+  },
   "token.font.version.help": {
     "defaultMessage": "The version of a font, such as 1.002",
     "description": "What the token {font.version} stands for, in the list that completes tokens in a text field."
+  },
+  "token.font.version.label": {
+    "defaultMessage": "Version",
+    "description": "Short name of what the token {font.version} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The version of a font, such as 1.002."
   },
   "token.image.height.help": {
     "defaultMessage": "The height of a picture, in pixels",
     "description": "What the token {image.height} stands for, in the list that completes tokens in a text field."
   },
+  "token.image.height.label": {
+    "defaultMessage": "Height (pixels)",
+    "description": "Short name of what the token {image.height} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The height of a picture, in pixels."
+  },
   "token.image.width.help": {
     "defaultMessage": "The width of a picture, in pixels",
     "description": "What the token {image.width} stands for, in the list that completes tokens in a text field."
+  },
+  "token.image.width.label": {
+    "defaultMessage": "Width (pixels)",
+    "description": "Short name of what the token {image.width} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The width of a picture, in pixels."
   },
   "token.name.example.2_colon": {
     "defaultMessage": "All but the first 2",
@@ -5059,53 +5371,105 @@
     "defaultMessage": "The aperture a photo was taken at, such as 2.8",
     "description": "What the token {photo.aperture} stands for, in the list that completes tokens in a text field."
   },
+  "token.photo.aperture.label": {
+    "defaultMessage": "Aperture",
+    "description": "Short name of what the token {photo.aperture} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The aperture a photo was taken at, such as 2.8."
+  },
   "token.photo.author.help": {
     "defaultMessage": "The photographer, as the camera or a photo program wrote the name in a photo",
     "description": "What the token {photo.author} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.author.label": {
+    "defaultMessage": "Photographer",
+    "description": "Short name of what the token {photo.author} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The photographer, as the camera or a photo program wrote the name in a photo."
   },
   "token.photo.camera.help": {
     "defaultMessage": "The camera a photo was taken with, such as iPhone 15 Pro",
     "description": "What the token {photo.camera} stands for, in the list that completes tokens in a text field."
   },
+  "token.photo.camera.label": {
+    "defaultMessage": "Camera",
+    "description": "Short name of what the token {photo.camera} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The camera a photo was taken with, such as iPhone 15 Pro."
+  },
   "token.photo.focal.help": {
     "defaultMessage": "The focal length a photo was taken at, in millimetres, such as 50",
     "description": "What the token {photo.focal} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.focal.label": {
+    "defaultMessage": "Focal length (mm)",
+    "description": "Short name of what the token {photo.focal} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The focal length a photo was taken at, in millimetres, such as 50."
   },
   "token.photo.iso.help": {
     "defaultMessage": "The ISO speed a photo was taken at, such as 400",
     "description": "What the token {photo.iso} stands for, in the list that completes tokens in a text field."
   },
+  "token.photo.iso.label": {
+    "defaultMessage": "ISO speed",
+    "description": "Short name of what the token {photo.iso} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The ISO speed a photo was taken at, such as 400."
+  },
   "token.photo.keywords.help": {
     "defaultMessage": "The keywords given to a photo, with commas between them",
     "description": "What the token {photo.keywords} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.keywords.label": {
+    "defaultMessage": "Keywords",
+    "description": "Short name of what the token {photo.keywords} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The keywords given to a photo, with commas between them."
   },
   "token.photo.latitude.help": {
     "defaultMessage": "The latitude of the place a photo was taken at, in degrees, such as -23.55052",
     "description": "What the token {photo.latitude} stands for, in the list that completes tokens in a text field."
   },
+  "token.photo.latitude.label": {
+    "defaultMessage": "Latitude",
+    "description": "Short name of what the token {photo.latitude} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The latitude of the place a photo was taken at, in degrees, such as -23.55052."
+  },
   "token.photo.lens.help": {
     "defaultMessage": "The lens a photo was taken with",
     "description": "What the token {photo.lens} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.lens.label": {
+    "defaultMessage": "Lens",
+    "description": "Short name of what the token {photo.lens} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The lens a photo was taken with."
   },
   "token.photo.longitude.help": {
     "defaultMessage": "The longitude of the place a photo was taken at, in degrees, such as -46.63331",
     "description": "What the token {photo.longitude} stands for, in the list that completes tokens in a text field."
   },
+  "token.photo.longitude.label": {
+    "defaultMessage": "Longitude",
+    "description": "Short name of what the token {photo.longitude} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The longitude of the place a photo was taken at, in degrees, such as -46.63331."
+  },
   "token.photo.make.help": {
     "defaultMessage": "The maker of the camera a photo was taken with, such as Canon",
     "description": "What the token {photo.make} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.make.label": {
+    "defaultMessage": "Camera maker",
+    "description": "Short name of what the token {photo.make} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The maker of the camera a photo was taken with, such as Canon."
   },
   "token.photo.rating.help": {
     "defaultMessage": "The stars given to a photo, from 1 to 5",
     "description": "What the token {photo.rating} stands for, in the list that completes tokens in a text field."
   },
+  "token.photo.rating.label": {
+    "defaultMessage": "Rating",
+    "description": "Short name of what the token {photo.rating} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The stars given to a photo, from 1 to 5."
+  },
   "token.photo.shutter.help": {
     "defaultMessage": "The exposure time of a photo: 1-250 for 1/250 of a second",
     "description": "What the token {photo.shutter} stands for, in the list that completes tokens in a text field."
   },
+  "token.photo.shutter.label": {
+    "defaultMessage": "Exposure time",
+    "description": "Short name of what the token {photo.shutter} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The exposure time of a photo: 1-250 for 1/250 of a second."
+  },
   "token.photo.title.help": {
     "defaultMessage": "The title given to a photo in a photo program",
     "description": "What the token {photo.title} stands for, in the list that completes tokens in a text field."
+  },
+  "token.photo.title.label": {
+    "defaultMessage": "Title",
+    "description": "Short name of what the token {photo.title} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The title given to a photo in a photo program."
   },
   "token.random.number.help": {
     "defaultMessage": "A random number of 6 digits, different for every file",
@@ -5131,29 +5495,57 @@
     "defaultMessage": "The date a photo or a video was taken, from inside the file",
     "description": "What the token {taken} stands for, in the list that completes tokens in a text field."
   },
+  "token.taken.label": {
+    "defaultMessage": "Date taken",
+    "description": "Short name of what the token {taken} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The date a photo or a video was taken, from inside the file."
+  },
   "token.video.camera.help": {
     "defaultMessage": "The camera or the phone a video was recorded with",
     "description": "What the token {video.camera} stands for, in the list that completes tokens in a text field."
+  },
+  "token.video.camera.label": {
+    "defaultMessage": "Camera",
+    "description": "Short name of what the token {video.camera} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The camera or the phone a video was recorded with."
   },
   "token.video.codec.help": {
     "defaultMessage": "The way a video's picture is compressed, such as h264",
     "description": "What the token {video.codec} stands for, in the list that completes tokens in a text field."
   },
+  "token.video.codec.label": {
+    "defaultMessage": "Codec",
+    "description": "Short name of what the token {video.codec} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The way a video's picture is compressed, such as h264."
+  },
   "token.video.duration.help": {
     "defaultMessage": "How long a video plays, such as 3m25s",
     "description": "What the token {video.duration} stands for, in the list that completes tokens in a text field."
+  },
+  "token.video.duration.label": {
+    "defaultMessage": "Duration",
+    "description": "Short name of what the token {video.duration} reads from inside a file, in the dialog that lists the tags of a file, beside the value: How long a video plays, such as 3m25s."
   },
   "token.video.fps.help": {
     "defaultMessage": "The pictures a second a video shows, such as 29.97",
     "description": "What the token {video.fps} stands for, in the list that completes tokens in a text field."
   },
+  "token.video.fps.label": {
+    "defaultMessage": "Frames per second",
+    "description": "Short name of what the token {video.fps} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The pictures a second a video shows, such as 29.97."
+  },
   "token.video.height.help": {
     "defaultMessage": "The height of a video's picture, in pixels, such as 1080",
     "description": "What the token {video.height} stands for, in the list that completes tokens in a text field."
   },
+  "token.video.height.label": {
+    "defaultMessage": "Height (pixels)",
+    "description": "Short name of what the token {video.height} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The height of a video's picture, in pixels, such as 1080."
+  },
   "token.video.width.help": {
     "defaultMessage": "The width of a video's picture, in pixels",
     "description": "What the token {video.width} stands for, in the list that completes tokens in a text field."
+  },
+  "token.video.width.label": {
+    "defaultMessage": "Width (pixels)",
+    "description": "Short name of what the token {video.width} reads from inside a file, in the dialog that lists the tags of a file, beside the value: The width of a video's picture, in pixels."
   },
   "token_group.counting": {
     "defaultMessage": "Counting",
@@ -5319,6 +5711,10 @@
     "defaultMessage": "showing the first {n}",
     "description": "Part of the footer's counts when the list is cut short; {n} is the number of items it shows."
   },
+  "window.counts.updates": {
+    "defaultMessage": "{n} to update",
+    "description": "Part of the footer's counts when the rules write into files, as when they write the tags of songs: {n} is the number of selected files written into, 1 or more."
+  },
   "window.footer.dropped.many": {
     "defaultMessage": "{n} selected items are no longer in the list.",
     "description": "Plural of the footer message when selected items left the list, as when a filter hides them; {n} is their number."
@@ -5347,6 +5743,10 @@
     "defaultMessage": "Undo",
     "description": "Link beside the footer message after a rename: gives the items their old names back (verb)."
   },
+  "window.footer.renamed_updated": {
+    "defaultMessage": "Renamed {renamed}, updated {updated}.",
+    "description": "Footer message after the rules renamed items and wrote into files, followed by an Undo link; {renamed} is the number of items renamed, {updated} the number of files written into."
+  },
   "window.footer.rolled_back": {
     "defaultMessage": "Nothing was changed.",
     "description": "Sentence added after an error in the footer when a rename failed and every name is as it was before."
@@ -5370,6 +5770,18 @@
   "window.footer.undone": {
     "defaultMessage": "Rename undone. The old names are back.",
     "description": "Footer message after Undo Rename worked; Rename is a noun here."
+  },
+  "window.footer.undone.updated": {
+    "defaultMessage": "Undone. The files are as they were.",
+    "description": "Footer message after Undo Rename took back a run that wrote into files: their content and their names are what they were before it."
+  },
+  "window.footer.updated.many": {
+    "defaultMessage": "Updated {n} files.",
+    "description": "Plural of the footer message after the rules wrote into files and renamed none, followed by an Undo link; {n} is the number of files written into."
+  },
+  "window.footer.updated.one": {
+    "defaultMessage": "Updated {n} file.",
+    "description": "Singular of the footer message after the rules wrote into files and renamed none, followed by an Undo link; {n} is the number of files written into, here 1."
   },
   "window.imported.clear": {
     "defaultMessage": "Clear and Use the Panels",
@@ -5487,6 +5899,10 @@
     "defaultMessage": "→ Rename ⚠︎",
     "description": "Status in the Status column of an item that gets a new name with a warning, which its tooltip explains."
   },
+  "window.status.rename_update": {
+    "defaultMessage": "→ Rename, update",
+    "description": "Status in the Status column of a file that the rules give a new name and write into, as when they write the tags of a song (two verbs)."
+  },
   "window.status.tried.bad": {
     "defaultMessage": "⚠︎ Would not work",
     "description": "Status in the Status column while rules are only tried out: the item's new name would have a problem."
@@ -5498,6 +5914,14 @@
   "window.status.tried.same": {
     "defaultMessage": "Would not change",
     "description": "Status in the Status column while rules are only tried out: these rules would leave the item's name as it is."
+  },
+  "window.status.update": {
+    "defaultMessage": "→ Update",
+    "description": "Status in the Status column of a file that the rules write into and do not rename, as when they write the tags of a song (verb)."
+  },
+  "window.tags.none": {
+    "defaultMessage": "empty",
+    "description": "Shown in the list in place of the value of a tag that holds nothing, or that a rule empties, as in Title: empty → My Song."
   },
   "window.tokens.tip": {
     "defaultMessage": "Type { for a list of tokens.",
@@ -5546,5 +5970,25 @@
   "window.undo.tip": {
     "defaultMessage": "Put back the names from before the last rename ({keys})",
     "description": "Tooltip of the Undo Rename button; {keys} is its keyboard shortcut, ⌘Z or Ctrl+Z; rename is a noun here."
+  },
+  "window.undo.update": {
+    "defaultMessage": "Undo Update",
+    "description": "Text of the Undo Rename button at the bottom of the window after the rules wrote into the files themselves, as when they wrote the tags of songs: it gives the files back what they held and the names they had before that run. Update is a noun here."
+  },
+  "window.undo.update.tip": {
+    "defaultMessage": "Put the files back as they were before the last update ({keys})",
+    "description": "Tooltip of the Undo Update button, which Undo Rename becomes after the rules wrote into the files, as when they wrote the tags of songs: it gives the files back what they held and their names; {keys} is its keyboard shortcut, ⌘Z or Ctrl+Z; update is a noun here."
+  },
+  "window.update.items.many": {
+    "defaultMessage": "Update {n} Items",
+    "description": "Plural of the main button's text, in place of Rename, when the rules write into the files themselves, as when they write the tags of songs; {n} is the number of items written into or renamed."
+  },
+  "window.update.items.one": {
+    "defaultMessage": "Update {n} Item",
+    "description": "Singular of the main button's text, in place of Rename, when the rules write into the files themselves, as when they write the tags of songs; {n} is the number of items written into or renamed, here 1."
+  },
+  "window.update.tip.ready": {
+    "defaultMessage": "Write into the files and rename them now ({keys}). The files themselves change: keep a backup",
+    "description": "Tooltip of the main button when it says Update: the rules write into the files, as when they write the tags of songs; {keys} is its keyboard shortcut, ⌘↩ or Ctrl+Enter; a backup is a copy of the files kept elsewhere."
   }
 }

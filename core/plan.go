@@ -58,6 +58,9 @@ type PlanItem struct {
 	// form the steps see them (NFC).
 	FromMarks []Mark `json:"from_marks,omitempty"`
 	ToMarks   []Mark `json:"to_marks,omitempty"`
+	// Tags are the values written into the file's tags. They change what
+	// the file holds, which a new name does not.
+	Tags []TagChange `json:"tags,omitempty"`
 	// Issues are this file's problems: a collision, an illegal name, or an
 	// action that failed on it.
 	Issues []Problem `json:"issues,omitempty"`
@@ -73,6 +76,9 @@ type PlanItem struct {
 
 // Changed reports whether the item gets a new name.
 func (it *PlanItem) Changed() bool { return it.From != it.To }
+
+// Updated reports whether something is written into the file itself.
+func (it *PlanItem) Updated() bool { return len(it.Tags) > 0 }
 
 // Plan is the result of a preview: one item per input file, in the order
 // the files are numbered.
@@ -100,6 +106,17 @@ func (p *Plan) Changes() int {
 	n := 0
 	for i := range p.Items {
 		if p.Items[i].Changed() {
+			n++
+		}
+	}
+	return n
+}
+
+// Updates counts the items that something is written into.
+func (p *Plan) Updates() int {
+	n := 0
+	for i := range p.Items {
+		if p.Items[i].Updated() {
 			n++
 		}
 	}
@@ -218,6 +235,8 @@ func (c *Chain) Preview(in Input) Plan {
 		item := &plan.Items[i]
 		*item = PlanItem{Dir: entry.Dir, From: entry.Name, To: to, IsDir: entry.IsDir, Issues: issues, Source: source}
 		item.apart = ctx.tr != nil && ctx.tr.apart
+		tags, unwritable := tagChanges(ctx)
+		item.Tags, item.Issues = tags, append(item.Issues, unwritable...)
 		if item.Changed() && run.track {
 			item.FromMarks, item.ToMarks = fromMarks, toMarks
 			if marked++; marked == in.TrackLimit {

@@ -472,23 +472,26 @@ func (t *AudioTags) readID3v1(file *pieces) {
 	if tag == nil || string(tag[:3]) != "TAG" {
 		return
 	}
-	text := func(from, to int) string {
-		field := tag[from:to]
-		if end := bytes.IndexByte(field, 0); end >= 0 {
-			field = field[:end]
-		}
-		return tidyTag(latin1(field))
-	}
-	fill(&t.Title, text(3, 33))
-	fill(&t.Artist, text(33, 63))
-	fill(&t.Album, text(63, 93))
-	fill(&t.Year, yearOf(text(93, 97)))
+	fill(&t.Title, id3v1Text(tag, 3, 33))
+	fill(&t.Artist, id3v1Text(tag, 33, 63))
+	fill(&t.Album, id3v1Text(tag, 63, 93))
+	fill(&t.Year, yearOf(id3v1Text(tag, 93, 97)))
 	if t.Track == 0 && tag[125] == 0 {
 		t.Track = int(tag[126]) // version 1.1: the end of the comment is the track
 	}
 	if genre := int(tag[127]); t.Genre == "" && genre < len(id3Genres) {
 		t.Genre = id3Genres[genre]
 	}
+}
+
+// id3v1Text reads a text of the old tag: letters of western Europe in a
+// field of a fixed length, which zeros or spaces fill up.
+func id3v1Text(tag []byte, from, to int) string {
+	field := tag[from:to]
+	if end := bytes.IndexByte(field, 0); end >= 0 {
+		field = field[:end]
+	}
+	return tidyTag(latin1(field))
 }
 
 // id3Genres are the genres that tags name by number.

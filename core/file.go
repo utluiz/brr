@@ -51,6 +51,20 @@ type FileCtx struct {
 	rngs   map[int]*rand.Rand // the file's random source for each step
 	form   nameForm           // the Unicode form a step asked for: see written
 	tr     *tracer            // follows the characters of the name through the steps, when asked: see trace.go
+	raw    bool               // a token gives its value as it is, for a tag, and not made fit for a name
+	writes []TagChange        // what the steps write into the file's tags: see SetTag
+}
+
+// writeTag notes a value for a tag of the file. The last step that writes a
+// tag decides what it gets.
+func (ctx *FileCtx) writeTag(field, value string) {
+	for i := range ctx.writes {
+		if ctx.writes[i].Field == field {
+			ctx.writes[i].To = value
+			return
+		}
+	}
+	ctx.writes = append(ctx.writes, TagChange{Field: field, To: value})
 }
 
 // nameForm is the Unicode form a new name is stored in.

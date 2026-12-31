@@ -160,16 +160,20 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 			conflicts++
 		}
 	}
-	changes := plan.Changes()
+	changes, updates := plan.Changes(), plan.Updates()
 	if conflicts > 0 {
 		a.say("%d of %d items cannot be renamed. Nothing was changed.", conflicts, len(plan.Items))
 		return exitConflicts
 	}
 	if !inv.Run.Apply {
-		if changes == 0 {
+		switch {
+		case changes == 0 && updates == 0:
 			a.say("Nothing to rename: %d items keep their names.", len(plan.Items))
-		} else {
+		case updates == 0:
 			a.say("%d of %d items would be renamed. Add --apply to rename them.", changes, len(plan.Items))
+		default:
+			a.say("%d of %d items would be renamed and the tags of %d written. Add --apply to do it.", changes, len(plan.Items), updates)
+			a.say("This writes into the files: keep a copy of them.")
 		}
 		return exitOK
 	}
@@ -192,10 +196,13 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 		return exitFailed
 	}
-	if changes == 0 {
+	switch {
+	case changes == 0 && updates == 0:
 		a.say("Nothing to rename.")
-	} else {
+	case updates == 0:
 		a.say("Renamed %d items. Undo with: %s undo", report.Renamed, core.ProgramName)
+	default:
+		a.say("Renamed %d items and wrote the tags of %d. Undo with: %s undo", report.Renamed, report.Updated, core.ProgramName)
 	}
 	return exitOK
 }
@@ -354,7 +361,7 @@ func (a *app) showPlan(plan *core.Plan) {
 	defer w.Flush()
 	for i := range plan.Items {
 		item := &plan.Items[i]
-		if !item.Changed() && len(item.Issues) == 0 {
+		if !item.Changed() && !item.Updated() && len(item.Issues) == 0 {
 			continue
 		}
 		from := item.From
@@ -366,6 +373,9 @@ func (a *app) showPlan(plan *core.Plan) {
 			}
 		}
 		fmt.Fprintf(w, "%s → %s\n", from, item.To)
+		for _, tag := range item.Tags {
+			fmt.Fprintf(w, "    %s: %q → %q\n", tag.Field, tag.From, tag.To)
+		}
 		for _, issue := range item.Issues {
 			fmt.Fprintf(w, "    %s: %s\n", issue.Severity, issue.Message)
 		}

@@ -18,6 +18,9 @@ type Op struct {
 	// SameFile marks a rename that only changes case or Unicode form, where
 	// the "existing" target is the file itself.
 	SameFile bool `json:"same_file,omitempty"`
+	// Tags makes the step one that writes into the file's tags and leaves
+	// its name alone: From and To are the same.
+	Tags []TagChange `json:"tags,omitempty"`
 }
 
 // Order turns a plan into renames that can run one after another. A name
@@ -49,7 +52,14 @@ func Order(plan *Plan) []Op {
 		return pathDepth(folders[a].dir) > pathDepth(folders[b].dir)
 	})
 
+	// What is written into the files comes first, while each has the name
+	// the plan knows it by.
 	var ops []Op
+	for i := range plan.Items {
+		if item := &plan.Items[i]; item.Updated() {
+			ops = append(ops, Op{Dir: item.Dir, From: item.From, To: item.From, Item: i, Tags: item.Tags})
+		}
+	}
 	temps := 0
 	// The time in the name keeps it apart from a temporary file that a
 	// crashed run left in the folder.

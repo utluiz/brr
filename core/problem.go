@@ -152,6 +152,18 @@ func (p Problem) In(words func(Message) string) string {
 	return Said(words, p.says, p.values...)
 }
 
+// Value gives one of the values the problem's message was written with,
+// such as the reason of a failure, in another language: see Said. It is
+// empty for a name the message has no value of.
+func (p Problem) Value(words func(Message) string, name string) string {
+	for i := 0; i+1 < len(p.values); i += 2 {
+		if p.values[i] == name {
+			return fmt.Sprint(spoken(words, p.values[i+1]))
+		}
+	}
+	return ""
+}
+
 func (p Problem) warning() Problem {
 	p.Severity = SeverityWarning
 	return p

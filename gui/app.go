@@ -107,6 +107,9 @@ type Layout struct {
 	// Columns is the width of each column of the list, in pixels, from the
 	// left; 0 is the width the mode gives the column.
 	Columns []int `json:"columns,omitempty"`
+	// SkipUpdateWarning says that a run which writes into the files starts
+	// without the question that warns of it: "Do not ask again" was ticked.
+	SkipUpdateWarning bool `json:"skip_update_warning,omitempty"`
 }
 
 // TreeLayout is the state of the folder tree.
@@ -196,6 +199,10 @@ type App struct {
 	// ModeChanged, if set, is told when a page switched the mode, so that
 	// the menu bar can mark the same one.
 	ModeChanged func(id string)
+	// UndoChanged, if set, is told when Undo comes to take back another
+	// kind of run: one that wrote into files, or one that only renamed.
+	// The menu bar names its entry after it: see UndoUpdates.
+	UndoChanged func()
 	// ShowZoom, if set, shows the pages at the size Zoom returns: the
 	// window's web view does. A page asks for another size with its keys.
 	ShowZoom func()
@@ -264,6 +271,8 @@ type App struct {
 	revision  int
 	journals  []string            // renames of this session that can be undone, oldest first
 	renamed   []map[string]string // for each journal: what it renamed, new path → old path
+	wrote     []bool              // for each journal: whether files still hold what its run wrote into them
+	undoTold  bool                // what UndoChanged was last told of: see undoKind
 	// spent is true from a rename until a rule or the selection changes.
 	// The rules stay set after a rename, so renaming again would add a
 	// prefix twice: every mode's Rename waits while this is true.
@@ -714,6 +723,9 @@ type Item struct {
 	// that changes, when the marks are made by rule. See highlight.go.
 	FromMarks []core.Mark `json:"from_marks,omitempty"`
 	ToMarks   []core.Mark `json:"to_marks,omitempty"`
+	// Tags is what the rules write into the file: each tag with the value
+	// it holds and the one it gets. The page names the tags in words.
+	Tags []core.TagChange `json:"tags,omitempty"`
 }
 
 // Problem is a problem with the chain or the folder, with the control it
@@ -752,12 +764,17 @@ type Preview struct {
 	Selected  int       `json:"selected"` // how many items are selected, shown or not
 	Dropped   int       `json:"dropped"`  // how many selected items this answer found gone from the list, as when a filter hides them
 	Changes   int       `json:"changes"`
+	Updates   int       `json:"updates"` // how many files the rules write into: Rename is Update then, and asks first
+	Touched   int       `json:"touched"` // how many items get a new name, are written into, or both
 	Conflicts int       `json:"conflicts"`
 	Truncated bool      `json:"truncated"`
 	Problems  []Problem `json:"problems"`
 	Steps     []Step    `json:"steps"`
 	CanRename bool      `json:"can_rename"`
 	CanUndo   bool      `json:"can_undo"`
+	// UndoUpdates says that the run Undo would take back wrote into files:
+	// the button is Undo Update then, not Undo Rename.
+	UndoUpdates bool `json:"undo_updates"`
 	// Spent says that these rules and this selection were just used for a
 	// rename: renaming again waits for a change of either.
 	Spent bool `json:"spent"`
@@ -783,7 +800,7 @@ func (a *App) preview(rescan, onlyChanges bool) Preview {
 	dropped := a.markSelected()
 	a.revision++
 	out := Preview{Revision: a.revision, Scan: a.scans, Folder: a.folder, Items: []Item{}, Problems: []Problem{}, Steps: a.steps(),
-		Selected: len(a.selected), Dropped: dropped, CanUndo: len(a.journals) > 0, Spent: a.spent}
+		Selected: len(a.selected), Dropped: dropped, CanUndo: len(a.journals) > 0, UndoUpdates: a.undoUpdates(), Spent: a.spent}
 	if parent := filepath.Dir(a.folder); parent != a.folder {
 		out.Parent = parent
 	}
@@ -824,13 +841,24 @@ func (a *App) preview(rescan, onlyChanges bool) Preview {
 		if i < len(a.plan.Edits) {
 			out.Steps[i].Changes = a.plan.Edits[i]
 		}
+		// A step that writes a tag changes no name: it counts the files
+		// whose tag it writes.
+		if tag, ok := a.chain.Actions[i].Action.(*core.SetTag); ok && a.chain.Actions[i].Enabled {
+			for n := range a.plan.Items {
+				for _, change := range a.plan.Items[n].Tags {
+					if change.Field == tag.Field {
+						out.Steps[i].Changes++
+					}
+				}
+			}
+		}
 	}
 	out.Total = len(a.plan.Items)
 	for i := range a.plan.Items {
 		it := &a.plan.Items[i]
 		entry := &a.input.Files[it.Source]
 		item := Item{ID: it.Source, Selected: a.input.Selected[it.Source], From: it.From, To: it.To, IsDir: it.IsDir,
-			Size: entry.Size, Modified: entry.ModTime.Format(timeLayout), FromMarks: it.FromMarks, ToMarks: it.ToMarks}
+			Size: entry.Size, Modified: entry.ModTime.Format(timeLayout), FromMarks: it.FromMarks, ToMarks: it.ToMarks, Tags: it.Tags}
 		if !entry.Created.IsZero() {
 			item.Created = entry.Created.Format(timeLayout)
 		}
@@ -845,10 +873,16 @@ func (a *App) preview(rescan, onlyChanges bool) Preview {
 		if it.Changed() {
 			out.Changes++
 		}
+		if it.Updated() {
+			out.Updates++
+		}
+		if it.Changed() || it.Updated() {
+			out.Touched++
+		}
 		if item.Severity == string(core.SeverityError) {
 			out.Conflicts++
 		}
-		if onlyChanges && out.Selected > 0 && !it.Changed() && item.Problem == "" {
+		if onlyChanges && out.Selected > 0 && !it.Changed() && !it.Updated() && item.Problem == "" {
 			continue
 		}
 		if len(out.Items) < maxItems {
@@ -857,7 +891,7 @@ func (a *App) preview(rescan, onlyChanges bool) Preview {
 			out.Truncated = true
 		}
 	}
-	out.CanRename = a.planValid && out.Changes > 0 && out.Conflicts == 0
+	out.CanRename = a.planValid && out.Touched > 0 && out.Conflicts == 0
 	if mode, _ := modeByID(a.settings.Mode); mode.Projection == "steps" {
 		out.Recipe = a.recipeNow()
 		if a.planValid {
@@ -1003,11 +1037,22 @@ func (a *App) rename(revision int) (core.ApplyReport, bool) {
 			forward[from], back[to] = to, from
 		}
 	}
-	if len(back) == 0 {
+	// What was written into a file is read again: neither its size nor its
+	// date need show that it changed.
+	for i := range a.plan.Items {
+		if it := &a.plan.Items[i]; it.Updated() {
+			delete(a.tags, filepath.Join(it.Dir, it.From))
+		}
+	}
+	// So does a run that failed and left a file with what it wrote.
+	wrote := report.Updated > 0 || unrestored(report)
+	if len(back) == 0 && !wrote {
 		return report, true
 	}
 	a.journals = append(a.journals, report.Journal)
 	a.renamed = append(a.renamed, back)
+	a.wrote = append(a.wrote, wrote)
+	a.undoKind()
 	a.moveSelection(forward, false)
 	a.moveTags(forward, false)
 	a.movePages(forward, false)
@@ -1027,6 +1072,8 @@ func (a *App) undo() (core.ApplyReport, bool) {
 	a.journals = a.journals[:len(a.journals)-1]
 	back := a.renamed[len(a.renamed)-1]
 	a.renamed = a.renamed[:len(a.renamed)-1]
+	a.wrote = a.wrote[:len(a.wrote)-1]
+	defer a.undoKind()
 	a.work.say("undo", 0, 0)
 	defer a.work.idle()
 	report := core.Undo(context.Background(), last, core.ApplyOptions{})
@@ -1044,16 +1091,45 @@ func (a *App) undo() (core.ApplyReport, bool) {
 			}
 		}
 		// The run stays, to be undone again once the cause is gone: the
-		// journal says which of its steps are still to put back.
-		if len(rest) > 0 {
+		// journal says which of its steps are still to put back. A file
+		// that did not get back what it held is such a step.
+		if stuck := unrestored(report); len(rest) > 0 || stuck {
 			a.journals = append(a.journals, last)
 			a.renamed = append(a.renamed, rest)
+			a.wrote = append(a.wrote, stuck)
 		}
 	}
 	a.moveSelection(back, true)
 	a.moveTags(back, true)
 	a.movePages(back, true)
 	return report, true
+}
+
+// unrestored says whether a run or its undo left a file with what was
+// written into it: the engine found that the file would not come out as
+// it was, and did not touch it.
+func unrestored(report core.ApplyReport) bool {
+	return slices.ContainsFunc(report.Problems, func(p core.Problem) bool { return p.Code == "tags.unrestored" })
+}
+
+// UndoUpdates says whether the run that Undo would take back wrote into
+// files. Undo gives them back what they held, and is named Undo Update.
+func (a *App) UndoUpdates() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.undoUpdates()
+}
+
+func (a *App) undoUpdates() bool { return len(a.wrote) > 0 && a.wrote[len(a.wrote)-1] }
+
+// undoKind tells the shell when Undo has come to take back another kind
+// of run. Not under the session's lock: the menu bar has its own thread.
+func (a *App) undoKind() {
+	if now := a.undoUpdates(); now != a.undoTold {
+		if a.undoTold = now; a.UndoChanged != nil {
+			go a.UndoChanged()
+		}
+	}
 }
 
 // MenuRequest asks the shell for a context menu at a point of the page.
@@ -1068,6 +1144,9 @@ type MenuRequest struct {
 	Paths []string `json:"paths,omitempty"`
 	// Text is the selected text.
 	Text string `json:"text,omitempty"`
+	// Tags says that the menu is about one file, whose tags the window
+	// can list: see filetags.go.
+	Tags bool `json:"tags,omitempty"`
 }
 
 // selectedPaths lists the selected items in the order of the list.

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -32,6 +33,9 @@ type ApplyOptions struct {
 type ApplyReport struct {
 	// Renamed counts the files that now carry their new name.
 	Renamed int `json:"renamed"`
+	// Updated counts the files that something was written into, or after
+	// an undo the files that got back what they held.
+	Updated int `json:"updated,omitempty"`
 	// Problems explains why nothing was done, or what stopped the run.
 	Problems []Problem `json:"problems,omitempty"`
 	// RolledBack is true when a failure part-way was undone, so the folder
@@ -228,7 +232,17 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 				"error", err))
 			break
 		}
-		if err := doRename(rename, &ops[i]); err != nil {
+		if ops[i].Tags != nil {
+			if err := writeTags(filepath.Join(ops[i].Dir, ops[i].From), ops[i].Tags, tagUndoFile(j.path, i)); err != nil {
+				failure = err
+				j.write(journalLine{Failed: &i, Error: err.Error()})
+				report.Problems = append(report.Problems, problem("tags.failed", "",
+					Message{"problem.tags.failed.run", "Cannot write the tags of {name}: {reason}", "Shown when writing into a file's tags fails and the run stops; {name} is the file's name, {reason} the reason."},
+					"name", ops[i].From, "reason", reason(err)).
+					with("from", ops[i].From).forFile(ops[i].Item))
+				break
+			}
+		} else if err := doRename(rename, &ops[i]); err != nil {
 			failure = err
 			j.write(journalLine{Failed: &i, Error: err.Error()})
 			report.Problems = append(report.Problems, problem("rename.failed", "",
@@ -245,7 +259,7 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 	}
 	if failure == nil {
 		j.write(journalLine{Finished: true})
-		report.Renamed = plan.Changes()
+		report.Renamed, report.Updated = plan.Changes(), plan.Updates()
 		return report
 	}
 	if len(report.Problems) == 0 {
@@ -258,8 +272,11 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 	clean := true
 	for i := done - 1; i >= 0; i-- {
 		back := Op{Dir: ops[i].Dir, From: ops[i].To, To: ops[i].From, Item: ops[i].Item, SameFile: ops[i].SameFile}
-		if err := doRename(rename, &back); err != nil {
-			clean = false
+		if err := putBack(rename, &ops[i], &back, j.path, i); err != nil {
+			if clean = false; ops[i].Tags != nil {
+				report.Problems = append(report.Problems, unrestored(&ops[i], err))
+				continue
+			}
 			report.Problems = append(report.Problems, problem("rollback.failed", "",
 				Message{"problem.rollback.failed", "Cannot put back {old} (now {now}): {reason}", "A rename failed or was cancelled, and a file cannot get its old name again; {old} is the old name, {now} its present name, {reason} the reason."},
 				"old", back.To, "now", back.From, "reason", reason(err)).
@@ -272,6 +289,31 @@ func Apply(ctx context.Context, plan *Plan, opts ApplyOptions) ApplyReport {
 	report.RolledBack = clean
 	j.write(journalLine{RolledBack: clean})
 	return report
+}
+
+// unrestored is the problem of a file that did not get back what it held
+// before a step wrote into it. The file is as the undo found it.
+func unrestored(op *Op, err error) Problem {
+	return problem("tags.unrestored", "",
+		Message{"problem.tags.unrestored", "Cannot restore {name}: {reason}", "Shown when an undo cannot give a file back what it held before the rules wrote into it, such as the tags of a song; {name} is the file's name, {reason} the reason. The file is left as it is."},
+		"name", op.From, "reason", reason(err)).
+		with("from", op.From).forFile(op.Item)
+}
+
+// tagUndoFile names the file that keeps what step i of a run replaced in a
+// file's tags. It lies in a folder beside the journal, named after it.
+func tagUndoFile(journal string, i int) string {
+	return filepath.Join(strings.TrimSuffix(journal, ".jsonl")+".tags", strconv.Itoa(i))
+}
+
+// putBack reverses a step that ran: back is its rename the other way
+// round, and a step that wrote into a file's tags gives the file the
+// bytes it replaced.
+func putBack(rename func(from, to string) error, op, back *Op, journal string, i int) error {
+	if op.Tags != nil {
+		return restoreTags(filepath.Join(op.Dir, op.From), tagUndoFile(journal, i))
+	}
+	return doRename(rename, back)
 }
 
 // doRename performs one step, by the name the folder lists. A FAT disk on
@@ -440,8 +482,12 @@ func Undo(ctx context.Context, journalPath string, opts ApplyOptions) ApplyRepor
 			break
 		}
 		if run.open[i] {
-			// The program died while this step ran: the folder has the answer.
+			// The program died while this step ran: the folder has the answer,
+			// or for a write the file and what was kept of it.
 			ran, err := stepRan(&ops[i])
+			if ops[i].Tags != nil {
+				ran, err = tagsWritten(filepath.Join(ops[i].Dir, ops[i].From), tagUndoFile(journalPath, i))
+			}
 			if err != nil {
 				clean = false
 				report.Problems = append(report.Problems, problem("undo.unsure", "",
@@ -455,8 +501,11 @@ func Undo(ctx context.Context, journalPath string, opts ApplyOptions) ApplyRepor
 			}
 		}
 		back := Op{Dir: ops[i].Dir, From: ops[i].To, To: ops[i].From, Item: ops[i].Item, SameFile: ops[i].SameFile}
-		if err := doRename(rename, &back); err != nil {
-			clean = false
+		if err := putBack(rename, &ops[i], &back, journalPath, i); err != nil {
+			if clean = false; ops[i].Tags != nil {
+				report.Problems = append(report.Problems, unrestored(&ops[i], err))
+				continue
+			}
 			report.Problems = append(report.Problems, problem("rename.failed", "",
 				Message{"problem.rename.failed.undo", "Cannot rename {from} back to {to}: {reason}", "Shown when an undo cannot give a file its old name again; {from} is the name it has, {to} the old name, {reason} the reason."},
 				"from", back.From, "to", back.To, "reason", reason(err)).
@@ -464,6 +513,10 @@ func Undo(ctx context.Context, journalPath string, opts ApplyOptions) ApplyRepor
 			continue
 		}
 		note(journalLine{Back: &i})
+		if ops[i].Tags != nil {
+			report.Updated++
+			continue
+		}
 		items[ops[i].Item] = true
 	}
 	report.Renamed = len(items) // files, not steps: a swap takes three steps

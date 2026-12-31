@@ -279,6 +279,14 @@ mark { background: var(--change-bg); color: var(--change); font-weight: 600; }
 mark.moved { background: var(--move-bg); color: var(--move); }
 .files td:first-child mark { color: inherit; font-weight: inherit; }
 
+/* What the rules write into a file, under its new name: each tag with the
+   value it holds and the one it gets. Such a row is as tall as its lines,
+   and its other cells stay on the line of the name. */
+.files tr.has-tags td { vertical-align: top; line-height: var(--h); }
+.files .tags { padding-bottom: 5px; line-height: 1.45; font-size: .92em; color: var(--text); }
+.files .tags div { overflow: hidden; text-overflow: ellipsis; }
+.files .tags .tag-name, .files .tags i { color: var(--text-2); }
+
 /* The status says it in words and a symbol, not by colour alone. */
 .files .st-rename { color: var(--ok); }
 .files .st-conflict { color: var(--danger); font-weight: 600; }

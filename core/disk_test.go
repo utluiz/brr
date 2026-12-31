@@ -374,6 +374,9 @@ var chainOfEveryAction = map[string]string{
 // file it was, and Undo gives every name back byte for byte.
 func TestEveryActionRenamesRealFiles(t *testing.T) {
 	for _, info := range Actions() {
+		if info.Type == "set_tag" {
+			continue // it renames nothing: TestARunThatWritesTags runs it on real songs
+		}
 		if _, ok := chainOfEveryAction[info.Type]; !ok {
 			t.Errorf("%s has no chain in chainOfEveryAction", info.Type)
 		}

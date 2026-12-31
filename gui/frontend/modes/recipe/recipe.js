@@ -260,6 +260,19 @@ const recipe = (() => {
         },
       ],
     },
+    {
+      // Not a name: what the step writes goes into the file. The list shows it under the new name.
+      id: "Tags",
+      title: t({ id: "recipe.group.tags", defaultMessage: "Tags", description: "Name of the palette's action that writes into the tags of music files (title, artist, track…): a button that adds such a step, and a caption in it." }),
+      kinds: [
+        {
+          type: "set_tag",
+          name: "",
+          words: t({ id: "recipe.sentence.set_tag", defaultMessage: "Write {text} into the tag {field}", description: "Sentence of the Tags step, which writes into the tags of music files; {text} is the field for what is written, which may hold tokens, {field} a list of tags (Title, Artist, Track…)." }),
+          preset: { field: "audio.title", text: "{name}" },
+        },
+      ],
+    },
   ];
 
   // Which items the steps get: not a step of the chain, but shown like one.
@@ -343,6 +356,8 @@ const recipe = (() => {
     duplicate_words: t({ id: "recipe.field.duplicate_words", defaultMessage: "Repeated words", description: "Checkbox after “Tidy up:” in a Tidy step: a word that repeats the word before it is removed." }),
     "move_part.at": t({ id: "recipe.field.move_part.at", defaultMessage: "Starting at", description: "Label of a list of the step that moves a part of the name: where the characters to move begin (start, or a character position)." }),
     "move_part.count": t({ id: "recipe.field.move_part.count", defaultMessage: "Characters instead of a text", description: "Label of a number field of the step that moves a part of the name: it moves this many characters, instead of a text." }),
+    "set_tag.match": t({ id: "recipe.field.set_tag.match", defaultMessage: "Only where the name matches", description: "Label of a field of the Tags step; a regular expression follows it: the tag is written only into files whose name matches it, and $1 in the text is what its first brackets found." }),
+    "set_tag.field": t({ id: "recipe.field.set_tag.field", defaultMessage: "Tag", description: "Name that screen readers give to the list of tags (Title, Artist, Track…) in the Tags step: the tag of the music file that is written." }),
     "insert.at": t({ id: "recipe.field.insert.at", defaultMessage: "Place", description: "Name that screen readers give to the list after “at the” in the step adding a text inside the name: start, end or a position." }),
     // The other attributes read in English as the engine names them; an entry gives them words in every language.
     add: t({ id: "recipe.field.add", defaultMessage: "Add", description: "Name that screen readers give to the field after “plus” in the step that changes a number in the name: the amount added to it." }),
@@ -400,6 +415,8 @@ const recipe = (() => {
     "source.accessed": t({ id: "recipe.option.source.accessed", defaultMessage: "last opened", description: "Option completing “Add the date …” in the Add a date step: the date the file was last opened." }),
     "source.now": t({ id: "recipe.option.source.now", defaultMessage: "of today", description: "Option completing “Add the date …” in the Add a date step: today's date." }),
     "source.taken": t({ id: "recipe.option.source.taken", defaultMessage: "the photo or video was taken", description: "Option completing “Add the date …” in the Add a date step: the date a photo or a video was taken, read from inside the file." }),
+    // The tags a step writes: the engine names each as the token that reads it.
+    ...Object.fromEntries(Object.entries(shell.TAGS).map(([field, name]) => [`field.${field}`, name])),
     "to.lower": t({ id: "recipe.option.to.lower", defaultMessage: "lower case", description: "Option of the Case step's list, written in small letters as an example of itself: the name is written in lower case." }),
     "to.upper": t({ id: "recipe.option.to.upper", defaultMessage: "UPPER CASE", description: "Option of the Case step's list, written in capitals as an example of itself: the name is written in capital letters." }),
     "to.title": t({ id: "recipe.option.to.title", defaultMessage: "Title Case", description: "Option of the Case rule, written as an example of itself: every word starts with a capital." }),
@@ -1454,6 +1471,19 @@ const recipe = (() => {
         title = t({ id: "recipe.step.result.stuck.tip", defaultMessage: "Nothing runs until the step marked in red is put right", description: "Tooltip at the end of a step's line when another step has an error, so that no step shows what it changes." });
       } else if (!preview.selected) {
         title = t({ id: "recipe.step.result.unselected.tip", defaultMessage: "Select items to see what this step changes", description: "Tooltip at the end of a step's line when no item is selected, so that the step has nothing to show." });
+      } else if (step.type === "set_tag") {
+        // It changes no name: what it counts is the files it writes into.
+        text = info.changes
+          ? t({ id: "recipe.step.result.updated", defaultMessage: "{n} updated", description: "Shown at the end of the line of a step that writes into files, as the Tags step does; {n} is the number of files it writes into." }, { n: info.changes })
+          : t({ id: "recipe.step.result.unchanged", defaultMessage: "no change", description: "Shown at the end of a step's line when the step changes no name." });
+        kind = info.changes ? "hit" : "";
+        title = info.changes
+          ? plural(
+            info.changes,
+            { id: "recipe.step.result.updated.tip.one", defaultMessage: "This step writes into {n} file", description: "Singular of the tooltip of the count at the end of the line of a step that writes into files, as the Tags step does; {n} is the number of files, here 1." },
+            { id: "recipe.step.result.updated.tip.many", defaultMessage: "This step writes into {n} files", description: "Plural of the tooltip of the count at the end of the line of a step that writes into files, as the Tags step does; {n} is the number of files." },
+          )
+          : t({ id: "recipe.step.result.unwritten.tip", defaultMessage: "This step writes nothing: the selected files hold this text in the tag already", description: "Tooltip of “no change” at the end of the line of the Tags step, when it has nothing to write into the selected files." });
       } else {
         text = info.changes
           ? t({ id: "recipe.step.result.changed", defaultMessage: "{n} changed", description: "Shown at the end of a step's line; {n} is the number of names that the step changes." }, { n: info.changes })

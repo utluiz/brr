@@ -154,6 +154,42 @@ func TestFileMenuOnLinux(t *testing.T) {
 	}
 }
 
+// One file gets the entry that lists what it holds inside, in the words of
+// each system. Several files, a folder and a menu that the window gave no
+// such list to do not.
+func TestTheFileMenuListsTheTagsOfOneFile(t *testing.T) {
+	plain, _ := recorder()
+	tools, calls := recorder()
+	tools.tags = func() error {
+		*calls = append(*calls, "tags")
+		return nil
+	}
+	for goos, want := range map[string]string{
+		"darwin":  "Open | Open With > [Other…] | - | Show in Finder | Quick Look | Get Info | Show File Tags | - | Copy | Copy Name | Copy Path",
+		"windows": "Open | Open with… | Show in Explorer | Show file tags | - | Cut | Copy | Copy name | Copy as path | - | Properties",
+		"linux":   "Open | Open With… | Show in File Manager | Show File Tags | - | Cut | Copy | Copy Name | Copy Path | - | Properties",
+	} {
+		one := fileMenu(goos, []string{"/p/a.mp3"}, false, tools)
+		if got := outline(one); got != want {
+			t.Errorf("%s, one file:\n got %s\nwant %s", goos, got, want)
+		}
+		*calls = nil
+		press(t, one)
+		if got := strings.Join(*calls, "; "); !strings.Contains(got, "tags") {
+			t.Errorf("%s, one file does: %s", goos, got)
+		}
+		for what, menu := range map[string][]entry{
+			"two files": fileMenu(goos, []string{"/p/a.mp3", "/p/b.mp3"}, false, tools),
+			"a folder":  fileMenu(goos, []string{"/p"}, true, tools),
+			"no list":   fileMenu(goos, []string{"/p/a.mp3"}, false, plain),
+		} {
+			if got := outline(menu); strings.Contains(strings.ToLower(got), "tags") {
+				t.Errorf("%s, %s: %s", goos, what, got)
+			}
+		}
+	}
+}
+
 // In the list the menu also selects every item; a folder of the tree has
 // nothing to select.
 func TestSelectAllInTheMenuOfTheList(t *testing.T) {

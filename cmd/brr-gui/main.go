@@ -24,6 +24,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -353,7 +354,21 @@ func (s *shell) addMenus() {
 	shortcut(actions.Add(tr("menu.actions.rename", "Rename", "Entry of the Actions menu; gives the selected items their new names (verb).")), "Enter").OnClick(emit("rename"))
 	// Its key is Undo's, of the Edit menu, when the list has the keyboard:
 	// a system shows a key next to one entry only.
-	actions.Add(tr("menu.actions.undo_rename", "Undo Rename", "Entry of the Actions menu; gives the items back the names they had before the last rename.")).OnClick(emit("undo-rename"))
+	// It is Undo Update when the last run wrote into files: the window's
+	// button says the same.
+	undoEntry := func() string {
+		if session.UndoUpdates() {
+			return tr("menu.actions.undo_update", "Undo Update", "Entry of the Actions menu, in place of Undo Rename, when the last run wrote into the files themselves, as when it wrote the tags of songs; gives the files back what they held and the names they had before it. Update is a noun here.")
+		}
+		return tr("menu.actions.undo_rename", "Undo Rename", "Entry of the Actions menu; gives the items back the names they had before the last rename.")
+	}
+	undo := actions.Add(undoEntry()).OnClick(emit("undo-rename"))
+	var naming sync.Mutex // one at a time: the name that stays is of what the session says last
+	session.UndoChanged = func() {
+		naming.Lock()
+		defer naming.Unlock()
+		undo.SetLabel(undoEntry())
+	}
 	actions.AddSeparator()
 	actions.Add(tr("menu.actions.reset_rules", "Reset All Rules", "Entry of the Actions menu; clears every rule, so that no name changes.")).OnClick(emit("reset-rules"))
 	if runtime.GOOS == "darwin" {

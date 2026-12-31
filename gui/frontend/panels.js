@@ -306,11 +306,18 @@ const panelsUI = (() => {
     try {
       await settle();
       if ($("rename").disabled) return;
+      // Rules that write into the files ask first: see confirmUpdate in /shell.js.
+      if (preview.updates && !(await shell.confirmUpdate(preview.updates))) return;
       const done = await ask("rename", { revision: preview.revision, only_changes: onlyChanges() }, (r) => r.preview, true);
       if (!done || done.failed) return;
-      report(done.report, (n) => plural(n,
+      report(done.report, (n, updated) => (!updated ? plural(n,
         { id: "window.footer.renamed.one", defaultMessage: "Renamed {n} item.", description: "Singular of the footer message after a rename, followed by an Undo link; {n} is the number of items renamed, here 1." },
-        { id: "window.footer.renamed.many", defaultMessage: "Renamed {n} items.", description: "Plural of the footer message after a rename, followed by an Undo link; {n} is the number of items renamed." }), true);
+        { id: "window.footer.renamed.many", defaultMessage: "Renamed {n} items.", description: "Plural of the footer message after a rename, followed by an Undo link; {n} is the number of items renamed." })
+        : !n ? plural(updated,
+          { id: "window.footer.updated.one", defaultMessage: "Updated {n} file.", description: "Singular of the footer message after the rules wrote into files and renamed none, followed by an Undo link; {n} is the number of files written into, here 1." },
+          { id: "window.footer.updated.many", defaultMessage: "Updated {n} files.", description: "Plural of the footer message after the rules wrote into files and renamed none, followed by an Undo link; {n} is the number of files written into." })
+        : t({ id: "window.footer.renamed_updated", defaultMessage: "Renamed {renamed}, updated {updated}.", description: "Footer message after the rules renamed items and wrote into files, followed by an Undo link; {renamed} is the number of items renamed, {updated} the number of files written into." }, { renamed: n, updated })), true);
+      if (done.unrestored?.length) shell.unrestored(done.unrestored); // a run that failed puts back what it wrote: these it could not
       if (preview.items.some((item) => item.is_dir)) refreshTree(); // a folder may have another name now
     } finally {
       working = false;
@@ -323,7 +330,11 @@ const panelsUI = (() => {
     try {
       const done = await ask("undo", { only_changes: onlyChanges() }, (r) => r.preview, true);
       if (!done || done.failed) return;
-      report(done.report, () => t({ id: "window.footer.undone", defaultMessage: "Rename undone. The old names are back.", description: "Footer message after Undo Rename worked; Rename is a noun here." }), false);
+      report(done.report, (n, updated) => (updated
+        ? t({ id: "window.footer.undone.updated", defaultMessage: "Undone. The files are as they were.", description: "Footer message after Undo Rename took back a run that wrote into files: their content and their names are what they were before it." })
+        : t({ id: "window.footer.undone", defaultMessage: "Rename undone. The old names are back.", description: "Footer message after Undo Rename worked; Rename is a noun here." })), false);
+      // Files that would not come out as they were are left alone and named: see unrestored in /shell.js.
+      if (done.unrestored?.length) shell.unrestored(done.unrestored);
       if (preview.items.some((item) => item.is_dir)) refreshTree();
     } finally {
       working = false;
@@ -371,7 +382,7 @@ const panelsUI = (() => {
       const rolled = result.rolled_back ? ` ${t({ id: "window.footer.rolled_back", defaultMessage: "Nothing was changed.", description: "Sentence added after an error in the footer when a rename failed and every name is as it was before." })}` : "";
       notice = { text: `${problems[0].message}${rolled}`, bad: true };
     } else {
-      notice = { text: text(result.renamed), undo: offerUndo };
+      notice = { text: text(result.renamed, result.updated || 0), undo: offerUndo };
       armed = !offerUndo; // after a rename the rules stay set; renaming again needs an edit first
     }
     render();
@@ -691,7 +702,8 @@ const panelsUI = (() => {
       const to = tried ? tried.to : item.to;
       const changed = item.from !== to;
       const bad = tried ? !!tried.problem : item.severity === "error";
-      const tr = el("tr", [item.selected ? "sel" : "", bad ? "conflict" : "", tried ? "tried" : item.severity ? `problem-${item.severity}` : ""].join(" ").trim());
+      const tags = tried ? [] : item.tags || []; // what the rules write into the file
+      const tr = el("tr", [item.selected ? "sel" : "", bad ? "conflict" : "", tags.length ? "has-tags" : "", tried ? "tried" : item.severity ? `problem-${item.severity}` : ""].filter(Boolean).join(" "));
       tr.dataset.id = item.id;
       tr.setAttribute("aria-selected", item.selected);
       const oldCell = el("td"), newCell = el("td", changed ? "changed" : "same"), status = el("td");
@@ -706,6 +718,19 @@ const panelsUI = (() => {
       const inner = el("div", "cell");
       inner.append(nameNode(names.now));
       newCell.append(inner);
+      if (tags.length) {
+        // Under the new name, each tag with the value it holds and the one it gets.
+        const none = t({ id: "window.tags.none", defaultMessage: "empty", description: "Shown in the list in place of the value of a tag that holds nothing, or that a rule empties, as in Title: empty → My Song." });
+        const lines = el("div", "tags");
+        for (const tag of tags) {
+          const line = el("div");
+          line.append(el("span", "tag-name", `${shell.tagName(tag.field)}: `), tag.from ? el("del", "", tag.from) : el("i", "", none),
+            " → ", tag.to ? el("ins", "", tag.to) : el("i", "", none));
+          line.title = line.textContent;
+          lines.append(line);
+        }
+        newCell.append(lines);
+      }
       oldCell.append(cell);
       if (tried) {
         status.className = bad ? "st-conflict" : "st-rename";
@@ -719,6 +744,13 @@ const panelsUI = (() => {
         status.className = "st-conflict";
         status.textContent = `⚠︎ ${problemLabel(item.code)}`;
         status.title = item.problem;
+      } else if (tags.length) {
+        status.className = "st-rename";
+        status.textContent = (changed
+          ? t({ id: "window.status.rename_update", defaultMessage: "→ Rename, update", description: "Status in the Status column of a file that the rules give a new name and write into, as when they write the tags of a song (two verbs)." })
+          : t({ id: "window.status.update", defaultMessage: "→ Update", description: "Status in the Status column of a file that the rules write into and do not rename, as when they write the tags of a song (verb)." }))
+          + (item.problem ? " ⚠︎" : "");
+        status.title = item.problem || "";
       } else if (changed) {
         status.className = "st-rename";
         status.textContent = item.problem
@@ -749,13 +781,23 @@ const panelsUI = (() => {
   function renderFooter() {
     const errors = preview.problems.filter((p) => p.severity === "error");
     const { changes, conflicts, total, truncated } = preview;
+    const updates = preview.updates || 0; // files the rules write into: the button says Update, and asks first
+    const touched = preview.touched || changes;
     const picked = preview.selected;
     const all = MAC ? "⌘A" : "Ctrl+A";
 
     const rename = $("rename");
     rename.disabled = !preview.can_rename || !armed || !!glimpsed?.held;
     $("undo").disabled = !preview.can_undo;
-    rename.textContent = changes
+    // A run that wrote into the files is taken back as a whole: what they held and their names.
+    $("undo").textContent = preview.undo_updates
+      ? label({ id: "window.undo.update", defaultMessage: "Undo Update", description: "Text of the Undo Rename button at the bottom of the window after the rules wrote into the files themselves, as when they wrote the tags of songs: it gives the files back what they held and the names they had before that run. Update is a noun here." })
+      : label({ id: "window.undo", defaultMessage: "Undo Rename", description: "Button at the bottom of the window: gives the items back the names they had before the last rename." });
+    rename.textContent = updates
+      ? cased(plural(touched,
+        { id: "window.update.items.one", defaultMessage: "Update {n} Item", description: "Singular of the main button's text, in place of Rename, when the rules write into the files themselves, as when they write the tags of songs; {n} is the number of items written into or renamed, here 1." },
+        { id: "window.update.items.many", defaultMessage: "Update {n} Items", description: "Plural of the main button's text, in place of Rename, when the rules write into the files themselves, as when they write the tags of songs; {n} is the number of items written into or renamed." }))
+      : changes
       ? cased(plural(changes,
         { id: "window.rename.items.one", defaultMessage: "Rename {n} Item", description: "Singular of the Rename button's text when names would change; {n} is the number of items that get a new name, here 1." },
         { id: "window.rename.items.many", defaultMessage: "Rename {n} Items", description: "Plural of the Rename button's text when names would change; {n} is the number of items that get a new name." }))
@@ -766,10 +808,13 @@ const panelsUI = (() => {
       : conflicts ? plural(conflicts,
         { id: "window.rename.tip.conflicts.one", defaultMessage: "Fix {n} conflict first: see the Status column", description: "Singular of the Rename button's tooltip while new names have problems; {n} is the number of such items, here 1." },
         { id: "window.rename.tip.conflicts.many", defaultMessage: "Fix {n} conflicts first: see the Status column", description: "Plural of the Rename button's tooltip while new names have problems; {n} is the number of such items." })
-      : !changes ? t({ id: "window.rename.tip.unchanged", defaultMessage: "No name would change", description: "Tooltip of the Rename button while the rules change none of the selected names." })
+      : !changes && !updates ? t({ id: "window.rename.tip.unchanged", defaultMessage: "No name would change", description: "Tooltip of the Rename button while the rules change none of the selected names." })
       : !armed ? t({ id: "window.rename.tip.spent", defaultMessage: "Already renamed. Change a rule to rename again", description: "Tooltip of the Rename button right after a rename, while the rules are the ones just used." })
+      : updates ? t({ id: "window.update.tip.ready", defaultMessage: "Write into the files and rename them now ({keys}). The files themselves change: keep a backup", description: "Tooltip of the main button when it says Update: the rules write into the files, as when they write the tags of songs; {keys} is its keyboard shortcut, ⌘↩ or Ctrl+Enter; a backup is a copy of the files kept elsewhere." }, { keys: MAC ? "⌘↩" : "Ctrl+Enter" })
       : t({ id: "window.rename.tip.ready", defaultMessage: "Rename the items now ({keys})", description: "Tooltip of the Rename button when it can be used; {keys} is its keyboard shortcut, ⌘↩ or Ctrl+Enter." }, { keys: MAC ? "⌘↩" : "Ctrl+Enter" });
-    $("undo").title = t({ id: "window.undo.tip", defaultMessage: "Put back the names from before the last rename ({keys})", description: "Tooltip of the Undo Rename button; {keys} is its keyboard shortcut, ⌘Z or Ctrl+Z; rename is a noun here." }, { keys: MAC ? "⌘Z" : "Ctrl+Z" });
+    $("undo").title = preview.undo_updates
+      ? t({ id: "window.undo.update.tip", defaultMessage: "Put the files back as they were before the last update ({keys})", description: "Tooltip of the Undo Update button, which Undo Rename becomes after the rules wrote into the files, as when they wrote the tags of songs: it gives the files back what they held and their names; {keys} is its keyboard shortcut, ⌘Z or Ctrl+Z; update is a noun here." }, { keys: MAC ? "⌘Z" : "Ctrl+Z" })
+      : t({ id: "window.undo.tip", defaultMessage: "Put back the names from before the last rename ({keys})", description: "Tooltip of the Undo Rename button; {keys} is its keyboard shortcut, ⌘Z or Ctrl+Z; rename is a noun here." }, { keys: MAC ? "⌘Z" : "Ctrl+Z" });
     if (!opts.editor) $("reset-all").title = t({ id: "window.reset_all.tip", defaultMessage: "Clear every rule and switch all panels back on", description: "Tooltip of the Reset All button in Classic mode." });
 
     // "1 …" is a message of its own where the words after the number change with it in another language.
@@ -781,9 +826,10 @@ const panelsUI = (() => {
         { id: "window.counts.selected.one", defaultMessage: "1 selected", description: "Singular of the footer's count of selected items, with the number 1 written in the text." },
         { id: "window.counts.selected.many", defaultMessage: "{n} selected", description: "Plural of the footer's count of selected items; {n} is that number, 2 or more." })
       : t({ id: "window.counts.selected.none", defaultMessage: "none selected", description: "Part of the footer's counts when no item is selected: 12 items · none selected." }));
-    if (picked) tally.push(changes
+    if (picked && (changes || !updates)) tally.push(changes
       ? t({ id: "window.counts.changes", defaultMessage: "{n} to rename", description: "Part of the footer's counts: {n} is the number of selected items that get a new name, 1 or more." }, { n: changes })
       : t({ id: "window.counts.changes.none", defaultMessage: "nothing to rename", description: "Part of the footer's counts when the rules change no selected name: 12 items · 3 selected · nothing to rename." }));
+    if (picked && updates) tally.push(t({ id: "window.counts.updates", defaultMessage: "{n} to update", description: "Part of the footer's counts when the rules write into files, as when they write the tags of songs: {n} is the number of selected files written into, 1 or more." }, { n: updates }));
     if (truncated) tally.push(t({ id: "window.counts.truncated", defaultMessage: "showing the first {n}", description: "Part of the footer's counts when the list is cut short; {n} is the number of items it shows." }, { n: preview.items.length }));
 
     const chain = $("chain");
@@ -1380,6 +1426,7 @@ const panelsUI = (() => {
       transfer: () => shell.transfer(applyState),
       assist: () => assist.open(applyState),
       opened: () => ask("preview", { only_changes: onlyChanges() }).then(() => showInTree()),
+      "show-tags": shell.fileTags, // of a file's context menu: Show File Tags
     });
     window.addEventListener("focus", watch);
     document.addEventListener("visibilitychange", watch);

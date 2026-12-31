@@ -530,8 +530,158 @@ const shell = (() => {
     });
   }
 
+  // ------------------------------------------------------------------- tags --
+  // The tags a rule can write into a file, as the list and the steps name
+  // them. The engine names each one as the token that reads it.
+  const TAGS = {
+    "audio.title": t({ id: "tag.title", defaultMessage: "Title", description: "Name of a tag of a music file, where the list shows what a rule writes into the file (Title: old → new) and in the list of tags of the step that writes one: the title of the song." }),
+    "audio.artist": t({ id: "tag.artist", defaultMessage: "Artist", description: "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: who performs the song." }),
+    "audio.album": t({ id: "tag.album", defaultMessage: "Album", description: "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the album the song is on." }),
+    "audio.album_artist": t({ id: "tag.album_artist", defaultMessage: "Album artist", description: "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the artist of the whole album." }),
+    "audio.composer": t({ id: "tag.composer", defaultMessage: "Composer", description: "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: who wrote the music." }),
+    "audio.genre": t({ id: "tag.genre", defaultMessage: "Genre", description: "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the kind of music, such as Rock." }),
+    "audio.year": t({ id: "tag.year", defaultMessage: "Year", description: "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the year the song came out." }),
+    "audio.track": t({ id: "tag.track", defaultMessage: "Track", description: "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the number of the song on its album, as in 3 or 3/12." }),
+    "audio.disc": t({ id: "tag.disc", defaultMessage: "Disc", description: "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the number of the disc of an album of several." }),
+    "audio.bpm": t({ id: "tag.bpm", defaultMessage: "Beats per minute", description: "Name of a tag of a music file, where the list shows what a rule writes into the file and in the list of tags of the step that writes one: the tempo of the song (BPM)." }),
+  };
+  const tagName = (field) => TAGS[field] || field;
+
+  /**
+   * Asks before a run that writes into the files: a name is put back by
+   * hand if need be, what a file held is not. It answers whether to go on.
+   * "Do not ask again" is kept with the layout, and only with a yes: see
+   * Layout in gui/app.go.
+   */
+  let confirmDialog;
+  function confirmUpdate(count) {
+    if (layout.skip_update_warning) return Promise.resolve(true);
+    if (!confirmDialog) {
+      confirmDialog = el("dialog", "confirm");
+      confirmDialog.setAttribute("aria-labelledby", "confirm-title");
+      confirmDialog.setAttribute("aria-describedby", "confirm-says");
+      confirmDialog.innerHTML = `
+        <h2 id="confirm-title"></h2>
+        <p id="confirm-says">${t({ id: "shell.confirm_update.says", defaultMessage: "This operation will update the content of the files. Make sure you have a backup.", description: "Warning in the dialog that asks before the rules write into the files themselves, as when they write the tags of songs; a backup is a copy of the files kept elsewhere." })}</p>
+        <div class="line">
+          <label><input type="checkbox" id="confirm-skip"><span>${t({ id: "shell.confirm_update.skip", defaultMessage: "Do not ask again", description: "Checkbox of the dialog that asks before the rules write into the files: ticked, the dialog is not shown the next times." })}</span></label>
+          <span class="spacer"></span>
+          <button id="confirm-no">${t({ id: "shell.confirm_update.no", defaultMessage: "Cancel", description: "Button of the dialog that asks before the rules write into the files: closes it, and nothing is written or renamed." })}</button>
+          <button id="confirm-yes" class="primary">${label({ id: "shell.confirm_update.yes", defaultMessage: "Update", description: "Main button of the dialog that asks before the rules write into the files: goes on, so the files are written into and renamed (verb)." })}</button>
+        </div>`;
+      document.body.append(confirmDialog);
+    }
+    const $ = (id) => confirmDialog.querySelector(`#${id}`);
+    $("confirm-title").textContent = plural(count,
+      { id: "shell.confirm_update.title.one", defaultMessage: "Update the content of {n} file?", description: "Singular of the title of the dialog that asks before the rules write into the files; {n} is the number of files written into, here 1." },
+      { id: "shell.confirm_update.title.many", defaultMessage: "Update the content of {n} files?", description: "Plural of the title of the dialog that asks before the rules write into the files; {n} is the number of files written into." });
+    $("confirm-skip").checked = false;
+    return new Promise((resolve) => {
+      $("confirm-yes").onclick = () => confirmDialog.close("yes");
+      $("confirm-no").onclick = () => confirmDialog.close("no");
+      confirmDialog.onclose = () => {
+        const go = confirmDialog.returnValue === "yes";
+        if (go && $("confirm-skip").checked) keep({ skip_update_warning: true });
+        resolve(go);
+      };
+      confirmDialog.returnValue = "no"; // Escape closes it too
+      confirmDialog.showModal();
+      $("confirm-yes").focus();
+    });
+  }
+
+  /**
+   * Lists what the selected file holds inside and the app reads: the tags of
+   * a song, what a camera wrote in a photo, the title of a document. Each
+   * is named, and beside its value stands the token that reads it in a
+   * rule. Opened from the file's context menu: Show File Tags.
+   */
+  let tagsDialog;
+  async function fileTags() {
+    const reply = await api("tags", {});
+    if (!tagsDialog) {
+      tagsDialog = el("dialog", "file-tags");
+      tagsDialog.setAttribute("aria-labelledby", "tags-title");
+      tagsDialog.setAttribute("aria-describedby", "tags-says");
+      tagsDialog.innerHTML = `
+        <h2 id="tags-title"></h2>
+        <p id="tags-says">${t({ id: "shell.file_tags.says", defaultMessage: "Only supported tags are shown.", description: "Line under the title of the dialog that lists the tags of a file, such as the title and the artist of a song: the file may hold other tags, which the app does not read." })}</p>
+        <div class="tags" id="tags-list"></div>
+        <div class="line">
+          <span class="spacer"></span>
+          <button id="tags-close" class="primary">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog." })}</button>
+        </div>`;
+      document.body.append(tagsDialog);
+      tagsDialog.querySelector("#tags-close").onclick = () => tagsDialog.close();
+    }
+    const $ = (id) => tagsDialog.querySelector(`#${id}`);
+    $("tags-title").textContent = reply.name
+      ? t({ id: "shell.file_tags.title", defaultMessage: "Tags of {name}", description: "Title of the dialog that lists the tags of a file; {name} is the name of the file." }, { name: reply.name })
+      : t({ id: "shell.file_tags.title.none", defaultMessage: "File tags", description: "Title of the dialog that lists the tags of a file, when the file could not be read." });
+    const list = $("tags-list");
+    list.replaceChildren();
+    const groups = reply.groups || [];
+    if (!groups.length) {
+      const none = el("p", "none");
+      none.textContent = reply.error || t({ id: "shell.file_tags.none", defaultMessage: "No supported tags were found in this file.", description: "Shown in the dialog that lists the tags of a file when the app reads nothing from inside the file: it is of a kind it does not read, or it holds no tags." });
+      list.append(none);
+    }
+    for (const group of groups) {
+      const title = el("h3");
+      title.textContent = group.title;
+      const rows = el("dl");
+      for (const tag of group.tags) {
+        const name = el("dt", "", tag.label), value = el("dd", "", tag.value), token = el("dd", "token");
+        name.title = tag.help;
+        token.append(el("code", "", `{${tag.token}}`));
+        token.title = t({ id: "shell.file_tags.token", defaultMessage: "The token that reads this tag in a rule", description: "Tooltip of the token in braces shown beside each tag in the dialog that lists the tags of a file: typed into a rule, it stands for the tag's value." });
+        rows.append(name, value, token);
+      }
+      list.append(title, rows);
+    }
+    if (!tagsDialog.open) tagsDialog.showModal();
+    $("tags-close").focus();
+  }
+
+  /**
+   * Names the files that did not get back what they held before the rules
+   * wrote into them. An undo holds what a file would be against the sum of
+   * the file as it was, and leaves a file that would not come out the same
+   * as it found it. `files` are those of the answer to a rename or an undo:
+   * each has its name and the reason.
+   */
+  let unrestoredDialog;
+  function unrestored(files) {
+    if (!unrestoredDialog) {
+      unrestoredDialog = el("dialog", "unrestored");
+      unrestoredDialog.setAttribute("aria-labelledby", "unrestored-title");
+      unrestoredDialog.setAttribute("aria-describedby", "unrestored-says");
+      unrestoredDialog.innerHTML = `
+        <h2 id="unrestored-title">${t({ id: "shell.unrestored.title", defaultMessage: "Something went wrong", description: "Title of the dialog shown after an undo, or after a run that failed, could not give some files back what they held before the rules wrote into them: an error that is not expected." })}</h2>
+        <p id="unrestored-says"></p>
+        <ul id="unrestored-list"></ul>
+        <div class="line">
+          <span class="spacer"></span>
+          <button id="unrestored-close" class="primary">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog." })}</button>
+        </div>`;
+      document.body.append(unrestoredDialog);
+      unrestoredDialog.querySelector("#unrestored-close").onclick = () => unrestoredDialog.close();
+    }
+    const $ = (id) => unrestoredDialog.querySelector(`#${id}`);
+    $("unrestored-says").textContent = plural(files.length,
+      { id: "shell.unrestored.says.one", defaultMessage: "A file could not be restored to its original state and was left as it is.", description: "Singular of the sentence under the title of the dialog that names the files an undo could not give back what they held before the rules wrote into them; the file follows. It still holds what was written into it." },
+      { id: "shell.unrestored.says.many", defaultMessage: "Some files could not be restored to their original state and were left as they are.", description: "Plural of the sentence under the title of the dialog that names the files an undo could not give back what they held before the rules wrote into them; the list of the files follows. They still hold what was written into them." });
+    $("unrestored-list").replaceChildren(...files.map((file) => {
+      const item = el("li");
+      item.append(el("span", "name", file.name), el("span", "why", file.reason));
+      return item;
+    }));
+    if (!unrestoredDialog.open) unrestoredDialog.showModal();
+    $("unrestored-close").focus();
+  }
+
   return {
     MAC, WIN, el, keepInside, api, lang, t, plural, label, cased, localize, untranslated,
-    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, branded, zoomKeys, busyMark,
+    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, branded, zoomKeys, busyMark, tagName, TAGS, confirmUpdate, fileTags, unrestored,
   };
 })();

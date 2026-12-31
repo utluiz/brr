@@ -31,6 +31,7 @@ func (h *hands) contentsStep() step {
 			t.fail("the list shows no items to start with: %v", err)
 		}
 		prefix, mode, kind := t.read(`prefix().value`), t.read(field+`("date.mode").value`), t.read(field+`("date.type").value`)
+		was := t.read(`files()`)
 
 		photo := filepath.Join(t.folder, "zz_photo.jpg")
 		if err := os.WriteFile(photo, checkPhoto(), 0o644); err != nil {
@@ -46,6 +47,9 @@ func (h *hands) contentsStep() step {
 				}
 				window.dispatchEvent(new Event("focus"));
 				return [true, ""];`, prefix, mode, kind, field))
+			// The page sends an edit a moment after it is made, and a page that is left
+			// meanwhile never sends it: the step is over when the list is as it was found.
+			t.see(fmt.Sprintf(`return [files() === %q, files().slice(0, 200)];`, was))
 		}()
 		front()
 		t.expect("a photo put in the folder", fmt.Sprintf(`return [rows().length === %d && files().includes("zz_photo.jpg"), "the list shows " + rows().length + " items: " + files().slice(0, 200)];`, n+1))

@@ -96,6 +96,9 @@ func registerContentTokens() {
 				// The part to keep is counted in what goes into the name,
 				// and may itself end in a dot or a space.
 				r, _ := parseTextSlice(option)
+				if ctx.raw {
+					return r.apply(value), nil
+				}
 				return bareEnds(r.apply(nameSafe(value))), nil
 			})
 	}

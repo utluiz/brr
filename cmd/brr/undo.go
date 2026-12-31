@@ -62,7 +62,9 @@ func (a *app) undo(args []string) int {
 		a.say("Put back %d names; the rest could not be undone.", report.Renamed)
 		return exitFailed
 	}
-	if report.Renamed > 0 {
+	if report.Updated > 0 {
+		a.say("Put back %d names and the tags of %d files.", report.Renamed, report.Updated)
+	} else if report.Renamed > 0 {
 		a.say("Put back %d names.", report.Renamed)
 	}
 	return exitOK

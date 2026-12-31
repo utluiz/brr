@@ -850,7 +850,9 @@ func (c *checker) nativeSteps(h *hands) []step {
 			t.rightClick(at, false)
 			t.selected("a right click", third)
 			got := t.menu("a right click on an item", at)
-			if !strings.HasPrefix(got, "Open | Open With > [") || !strings.HasSuffix(got, " | Other…]"+fileEntries+"Copy Name | Copy Path | - | Select All") {
+			// One file: its menu also lists what the file holds inside.
+			oneFile := strings.Replace(fileEntries, "Get Info", "Get Info | Show File Tags", 1)
+			if !strings.HasPrefix(got, "Open | Open With > [") || !strings.HasSuffix(got, " | Other…]"+oneFile+"Copy Name | Copy Path | - | Select All") {
 				t.fail("the menu of one item holds: %s", got)
 			}
 			t.does("Copy Name", "copy the text: "+third)
@@ -875,6 +877,19 @@ func (c *checker) nativeSteps(h *hands) []step {
 			t.rightClick(at, false)
 			t.menu("a right click in the selection", at)
 			t.does("Open With, Other…", "choose an app for: "+path(first)+", "+path(second))
+
+			// Show File Tags opens the list of what the one file holds inside: nothing here, as it is no song.
+			t.click(t.row(2), 0)
+			t.selected("a click", third)
+			t.choose("Show File Tags")
+			at = t.row(2)
+			t.rightClick(at, false)
+			t.menu("a right click on an item", at)
+			t.expect("Show File Tags", fmt.Sprintf(`const d = document.querySelector("dialog.file-tags");
+				return [!!d?.open && d.querySelector("h2").textContent === "Tags of " + %q && d.querySelector("#tags-says").textContent === "Only supported tags are shown." &&
+					d.querySelector(".none")?.textContent === "No supported tags were found in this file.", d?.open ? "it says: " + d.textContent.replace(/\s+/g, " ").slice(0, 300) : "no dialog"];`, third))
+			t.read(`(document.querySelector("#tags-close").click(), "")`)
+			t.expect("a click on Close", `return [!document.querySelector("dialog.file-tags").open, "the dialog is open"];`)
 			t.choose("")
 			t.note("the menu: %s", got)
 		}),
@@ -1808,7 +1823,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 			lower := []string{"new_" + strings.ToLower(first), "new_" + strings.ToLower(second), third}
 
 			t.inBar(recipe.Title)
-			t.expect("View, "+recipe.Title, `return [location.pathname === "/modes/`+recipe.ID+`/" && document.querySelectorAll("#chips .chip").length === 11 && rows().length === 3,
+			t.expect("View, "+recipe.Title, `return [location.pathname === "/modes/`+recipe.ID+`/" && document.querySelectorAll("#chips .chip").length === 12 && rows().length === 3,
 				location.pathname + ", " + document.querySelectorAll("#chips .chip").length + " actions, " + rows().length + " files"];`)
 			t.click(t.row(0), 0)
 			t.click(t.row(1), shift)

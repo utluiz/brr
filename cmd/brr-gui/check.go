@@ -386,23 +386,55 @@ func runCheck(pages fs.FS) int {
 			if (found.startsWith("{counter}")) once("checkToken", () => mouse(list.querySelector(".choice"), "mousedown"));
 			return [list.hidden && prefix().value === "{counter}" && files().includes("notes.txt1notes.txt"), // the name, then its new name: "1notes.txt" alone is also in "23:21" + "notes.txt"
 				"the list shows " + (found || "nothing") + "; the field holds " + JSON.stringify(prefix().value) + "; the names: " + files().slice(-40)];`},
-		{name: "the button after a field for a regular expression opens the pattern editor: it marks in the names what the pattern finds, lists its library, and writes the pattern into the field", page: `
+		{name: "the button after a field for a regular expression opens the pattern editor: it marks in the names what the pattern finds, counts its capturing groups and lists its library; " +
+			"the Online tab asks the browser for a library's page with the search; in the AI tab a model writes a pattern, its words stand under a label, and a service says that charges may apply; " +
+			"Use This Pattern writes the pattern into the field", page: `
 			const field = document.querySelector('[data-field="regex.match"]'), open = field.parentElement.querySelector("button");
 			if (!open) return [false, "the field Match has no button"];
 			const d = () => document.querySelector("dialog.regex"), part = (id) => document.querySelector("#regex-" + id);
+			const set = (el, value, type = "input") => { el.value = value; el.dispatchEvent(new Event(type, { bubbles: true })); };
 			once("checkRegexOpen", () => open.click());
 			if (!window.checkRegexTake) {
 				if (!d()?.open) return [false, "nothing opened"];
-				once("checkRegexType", () => { part("pattern").value = "\\w+"; part("pattern").dispatchEvent(new Event("input", { bubbles: true })); });
-				// Every name of the check has letters or digits before its extension: each one listed has its mark.
-				const marks = [...d().querySelectorAll("#regex-names mark")].map((m) => m.textContent), names = d().querySelectorAll("#regex-names .name").length;
-				const entries = d().querySelectorAll("#regex-found .entry").length;
-				if (!names || marks.length !== names || !marks.every((m) => /^\w+$/.test(m)) || entries < 10 || part("take").disabled || !/^Found in (\d+) of \1 /.test(part("status").textContent))
-					return [false, "it marks " + (marks.join(" ") || "nothing") + " in " + names + " names, lists " + entries + " patterns and says: " + part("status").textContent];
+				if (!window.checkRegexOnline) {
+					once("checkRegexType", () => set(part("pattern"), "(\\w)(\\w*)"));
+					// Every name of the check has letters or digits before its extension: each one listed has its mark.
+					const marks = [...d().querySelectorAll("#regex-names mark")].map((m) => m.textContent), names = d().querySelectorAll("#regex-names .name").length;
+					const entries = d().querySelectorAll("#regex-found .entry").length;
+					if (!names || marks.length !== names || !marks.every((m) => /^\w+$/.test(m)) || entries < 10 || part("take").disabled
+						|| !/^Found in (\d+) of \1 [a-z ]+\. The pattern has 2 capturing groups\.$/.test(part("status").textContent))
+						return [false, "it marks " + (marks.join(" ") || "nothing") + " in " + names + " names, lists " + entries + " patterns and says: " + part("status").textContent];
+				}
+				// Online: the tab says where the search goes, and the browser is asked for that page.
+				once("checkRegexOnline", () => { part("tab-online").click(); set(part("online-search"), "year"); part("online-open").click(); });
+				if (!window.checkRegexAI) {
+					const sites = [...part("site").options].map((o) => o.textContent).join(" | ");
+					if (part("online").hidden || sites !== "regex101 | RegExLib | iHateRegex" || !part("online-note").textContent.startsWith("The browser opens regex101.com with the search you typed.")
+						|| part("online-says").textContent !== "")
+						return [false, "the Online tab lists " + sites + " and says: " + part("online-note").textContent + " " + part("online-says").textContent];
+					if (![...part("model").options].some((o) => o.value === "stand-in")) return [false, "the models are not listed yet"];
+				}
+				// AI: a model writes the pattern, and what it says of it stands under a label that says whose words they are.
+				once("checkRegexAI", () => { part("tab-ai").click(); set(part("model"), "stand-in", "change"); set(part("ask"), "four digits"); part("create").click(); });
+				if (!window.checkRegexCharges && (part("ai").hidden || part("pattern").value !== "\\d{4}" || part("says").textContent !== "Four digits in a row." || part("explained").hidden
+					|| part("says-label").textContent !== "Explanation from the model for the last pattern it wrote:" || !part("charges").hidden || !part("working").hidden || part("take").disabled))
+					return [false, "the AI tab: the pattern is " + JSON.stringify(part("pattern").value) + "; it says: " + part("says").textContent + " " + part("ai-problem").textContent
+						+ "; the notice is " + (part("charges").hidden ? "hidden" : "shown")];
+				// A service that bills says so beside the picker; a model on this computer does not.
+				once("checkRegexCharges", () => set(part("model"), "google", "change"));
+				if (!window.checkRegexLeft && (part("charges").hidden || part("charges").textContent !== "Charges may apply" || !part("create").disabled))
+					return [false, "with a service chosen the notice is " + (part("charges").hidden ? "hidden" : "shown, and says: " + part("charges").textContent)];
+				// The editor is left as it was found, but for the pattern.
+				once("checkRegexLeft", () => { set(part("model"), "stand-in", "change"); set(part("ask"), ""); set(part("online-search"), ""); part("tab-library").click(); });
+				if (!part("charges").hidden || part("library").hidden) return [false, "back on the stand-in the notice is " + (part("charges").hidden ? "hidden" : "shown")];
 				once("checkRegexTake", () => part("take").click());
 			}
-			return [!d().open && field.value === "\\w+" && document.activeElement === field,
-				"the editor is " + (d().open ? "open" : "closed") + "; the field holds " + JSON.stringify(field.value)];`},
+			return [!d().open && field.value === "\\d{4}" && document.activeElement === field,
+				"the editor is " + (d().open ? "open" : "closed") + "; the field holds " + JSON.stringify(field.value)];`,
+			then: func() (bool, string) {
+				asked := assistPages.last()
+				return asked == "https://regex101.com/library?search=year", "the browser was asked for " + asked
+			}},
 		{name: "the Reset All Rules menu clears the rules",
 			do: func() { s.app.Event.Emit("reset-rules") }, page: `
 			return [prefix().value === "" && !files().includes("new_") && !files().includes("notes.txt1notes") && document.querySelector('[data-field="regex.match"]').value === "",
@@ -460,6 +492,7 @@ func runCheck(pages fs.FS) int {
 	h := &hands{c: c, s: s, folder: folder, did: make(chan string, 16)}
 	steps = append(steps, h.watchStep())       // the folder changes on disk: check_watch.go
 	steps = append(steps, h.contentsStep())    // a photo's date and camera in its name: check_contents.go
+	steps = append(steps, h.tagsStep())        // a step that writes the tags of songs, and the question before it: check_tags.go
 	steps = append(steps, h.pagesStep())       // scanned pages are named after their page numbers: check_pages.go
 	steps = append(steps, c.nativeSteps(h)...) // real clicks, keys and menus: check_native.go
 	if runtime.GOOS == "linux" {

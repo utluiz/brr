@@ -223,8 +223,15 @@ func (a *App) lang() string {
 	if kept := a.language(); kept != LanguageSystem {
 		return kept
 	}
-	if len(a.systemLanguages) > 0 {
-		if language := matchLanguage(a.systemLanguages[0]); language != "" {
+	return LanguageFor(a.systemLanguages)
+}
+
+// LanguageFor returns the language of the app for a system that prefers
+// these languages, the first one first, as tags such as "pt-BR": the one
+// that suits the first of them, or English.
+func LanguageFor(tags []string) string {
+	if len(tags) > 0 {
+		if language := matchLanguage(tags[0]); language != "" {
 			return language
 		}
 	}

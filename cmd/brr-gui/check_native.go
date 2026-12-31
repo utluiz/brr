@@ -1747,6 +1747,7 @@ func (c *checker) nativeSteps(h *hands) []step {
 			t.expect("a click on Close", `return [!document.querySelector("dialog.about").open, "it is still open"];`)
 		}),
 		h.updateStep(), // check_update.go
+		h.cliStep(),    // check_cli.go
 		h.step("a { typed in a field lists the tokens at the cursor: letters narrow the list, Return writes the token, a colon lists the date formats or the ways to keep part of a name, a { in a fallback lists the tokens too, and Escape puts the list away", func(t *trial) {
 			const list = `document.querySelector("#token-list")`
 			const shown = `(` + list + `.hidden ? [] : [...` + list + `.querySelectorAll(".choice")].map((row) => row.firstChild.textContent))`

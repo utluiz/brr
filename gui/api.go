@@ -142,6 +142,7 @@ func (a *App) Handler(pages fs.FS) http.Handler {
 	a.regexRoutes(mux) // the pattern editor: regex.go
 	a.updateRoutes(mux)
 	a.workingRoutes(mux)
+	a.cliRoutes(mux)
 	post(mux, "/api/glimpse", a, func(in struct {
 		Chain json.RawMessage `json:"chain"`
 	}) (any, int) {

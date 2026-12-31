@@ -9,11 +9,11 @@
 //
 // It writes:
 //
-//	dist/macos-universal/brr.app            the app, for Intel and Apple Silicon
+//	dist/macos-universal/brr.app            the app, for Intel and Apple Silicon, with the CLI in it
 //	dist/macos-universal/brr                the CLI, likewise
 //	dist/release/brr-<v>-macos.dmg          the app, to drag into Applications
 //	dist/release/brr-cli-<v>-macos.zip
-//	dist/release/brr-<v>-windows-<arch>.zip
+//	dist/release/brr-<v>-windows-<arch>.zip the app, with the CLI in bin\
 //	dist/release/brr-cli-<v>-windows-<arch>.zip
 //	dist/release/brr_<v>_<arch>.deb         the app and the CLI, for Ubuntu and Debian
 //	dist/release/brr-<v>-linux-<arch>.tar.gz
@@ -30,6 +30,10 @@
 //
 // The downloads of every system are made on a Mac: the macOS app is signed
 // and its disk image built with macOS tools. See linux.go for Linux.
+//
+// The app brings the CLI with it, so that its menu can have a terminal find
+// it: Command Line Tool… (platform/clitool). The two have one name on a Mac
+// and on Windows, so the CLI lies in a folder of its own there.
 //
 // The app is signed ad hoc, which needs no certificate. That makes it a
 // valid bundle, not a trusted one: macOS still asks the user to approve a
@@ -55,6 +59,8 @@ import (
 	"strings"
 
 	"brr/gui"
+	"brr/platform/clitool"
+	"brr/platform/launch"
 	versions "brr/tools/version"
 )
 
@@ -64,6 +70,11 @@ const (
 	notices = "THIRD-PARTY-NOTICES.txt"
 	// iconName is the app's icon in the bundle: Contents/Resources/AppIcon.icns.
 	iconName = "AppIcon"
+	// toolInApp is where the CLI lies in the bundle, the place of macOS for
+	// the programs an app brings, and toolInZip where it lies in the
+	// Windows download. clitool.Beside looks for it there.
+	toolInApp = "Contents/" + clitool.InBundle
+	toolInZip = clitool.InFolder
 )
 
 // windows maps the build folders to the names users know the processors by.
@@ -131,14 +142,14 @@ func pack(dist, version, id, icon, icons string, local bool) error {
 		return err
 	}
 	app := filepath.Join(universalDir, appName+".app")
-	if err := bundle(app, version, id, macOS, noticesPath, icon, apps...); err != nil {
+	if err := bundle(app, version, id, macOS, noticesPath, icon, apps, clis); err != nil {
 		return err
 	}
-	if err := sign(cli); err != nil {
-		return err
-	}
-	if err := sign(app); err != nil {
-		return err
+	// The CLI in the app before the app: a signature covers what is inside.
+	for _, made := range []string{cli, filepath.Join(app, toolInApp, cliName), app} {
+		if err := sign(made); err != nil {
+			return err
+		}
 	}
 	if err := diskImage(filepath.Join(release, fmt.Sprintf("%s-%s-macos.dmg", appName, version)), app, icon); err != nil {
 		return err
@@ -148,16 +159,8 @@ func pack(dist, version, id, icon, icons string, local bool) error {
 		return err
 	}
 
-	// Windows: no installer yet, so a zip of each program.
-	for _, w := range windows {
-		if err := zipFiles(filepath.Join(release, fmt.Sprintf("%s-%s-windows-%s.zip", appName, version, w.label)),
-			entry{appName + ".exe", filepath.Join(dist, w.dir, "brr-gui.exe"), 0o755}, entry{notices, noticesPath, 0o644}); err != nil {
-			return err
-		}
-		if err := zipFiles(filepath.Join(release, fmt.Sprintf("%s-cli-%s-windows-%s.zip", cliName, version, w.label)),
-			entry{cliName + ".exe", filepath.Join(dist, w.dir, "brr.exe"), 0o755}, entry{notices, noticesPath, 0o644}); err != nil {
-			return err
-		}
+	if err := packWindows(release, dist, version, noticesPath); err != nil {
+		return err
 	}
 
 	if err := packLinux(release, dist, version, id, icons, noticesPath); err != nil {
@@ -170,6 +173,26 @@ func pack(dist, version, id, icon, icons string, local bool) error {
 	}
 	for _, name := range names {
 		fmt.Println(filepath.Join(release, name))
+	}
+	return nil
+}
+
+// packWindows makes the downloads for Windows: no installer yet, so a zip
+// of each program. The app's holds the CLI too, in a folder of its own:
+// both programs are named brr.exe, and Command Line Tool… of the app's
+// menu looks for the CLI there (platform/clitool).
+func packWindows(release, dist, version, noticesPath string) error {
+	for _, w := range windows {
+		if err := zipFiles(filepath.Join(release, fmt.Sprintf("%s-%s-windows-%s.zip", appName, version, w.label)),
+			entry{appName + ".exe", filepath.Join(dist, w.dir, "brr-gui.exe"), 0o755},
+			entry{toolInZip + "/" + cliName + ".exe", filepath.Join(dist, w.dir, "brr.exe"), 0o755},
+			entry{notices, noticesPath, 0o644}); err != nil {
+			return err
+		}
+		if err := zipFiles(filepath.Join(release, fmt.Sprintf("%s-cli-%s-windows-%s.zip", cliName, version, w.label)),
+			entry{cliName + ".exe", filepath.Join(dist, w.dir, "brr.exe"), 0o755}, entry{notices, noticesPath, 0o644}); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -195,15 +218,16 @@ func packLocal(dist, version, id, icon, noticesPath string) error {
 	if err := copyFile(cli, builtCLI, 0o755); err != nil {
 		return err
 	}
-	if err := bundle(app, version, id, macOS, noticesPath, icon, builtApp); err != nil {
+	if err := bundle(app, version, id, macOS, noticesPath, icon, []string{builtApp}, []string{builtCLI}); err != nil {
 		return err
 	}
-	for _, made := range []string{cli, app} {
+	for _, made := range []string{cli, filepath.Join(app, toolInApp, cliName), app} {
 		if err := sign(made); err != nil {
 			return err
 		}
-		fmt.Println(made)
 	}
+	fmt.Println(cli)
+	fmt.Println(app)
 	return nil
 }
 
@@ -310,9 +334,10 @@ func minMacOS(paths ...string) (string, error) {
 	return fmt.Sprintf("%d.%d", newest>>16, newest>>8&0xff), nil
 }
 
-// bundle builds the macOS app: a folder that Finder shows as one item.
-func bundle(app, version, id, macOS, noticesPath, icon string, programs ...string) error {
-	for _, dir := range []string{"Contents/MacOS", "Contents/Resources"} {
+// bundle builds the macOS app: a folder that Finder shows as one item. It
+// holds the app's program, built from programs, and the CLI, built from tools.
+func bundle(app, version, id, macOS, noticesPath, icon string, programs, tools []string) error {
+	for _, dir := range []string{"Contents/MacOS", "Contents/Resources", toolInApp} {
 		if err := os.MkdirAll(filepath.Join(app, dir), 0o755); err != nil {
 			return err
 		}
@@ -320,8 +345,22 @@ func bundle(app, version, id, macOS, noticesPath, icon string, programs ...strin
 	if err := universal(filepath.Join(app, "Contents/MacOS", appName), programs...); err != nil {
 		return err
 	}
+	if err := universal(filepath.Join(app, toolInApp, cliName), tools...); err != nil {
+		return err
+	}
 	if err := os.WriteFile(filepath.Join(app, "Contents/Info.plist"), infoPlist(version, id, macOS), 0o644); err != nil {
 		return err
+	}
+	// What Finder calls the app's service, in each language of the app but
+	// English: Info.plist has the English words.
+	for _, language := range gui.Languages[2:] {
+		dir := filepath.Join(app, "Contents/Resources", language.ID+".lproj")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, servicesTable), serviceNames(language.ID), 0o644); err != nil {
+			return err
+		}
 	}
 	if err := copyFile(filepath.Join(app, "Contents/Resources", notices), noticesPath, 0o644); err != nil {
 		return err
@@ -342,14 +381,34 @@ func released(version string) string {
 	return version
 }
 
+// plistStart is how a property list of macOS begins.
+const plistStart = xml.Header + `<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">` + "\n" +
+	`<plist version="1.0">` + "\n<dict>\n"
+
+// servicesTable is where macOS looks up what to call a bundle's services
+// in a language: Contents/Resources/<language>.lproj/ServicesMenu.strings.
+const servicesTable = "ServicesMenu.strings"
+
+// serviceNames is that table for a language of the app: what Finder calls
+// the app's entry on a system in that language. macOS finds the words by
+// the ones Info.plist has, which are the English ones. A system in a
+// language the app does not have shows those.
+func serviceNames(lang string) []byte {
+	var b bytes.Buffer
+	b.WriteString(plistStart + "\t<key>")
+	xml.EscapeText(&b, []byte(gui.Entry(gui.English)))
+	b.WriteString("</key>\n\t<string>")
+	xml.EscapeText(&b, []byte(gui.Entry(lang)))
+	b.WriteString("</string>\n</dict>\n</plist>\n")
+	return b.Bytes()
+}
+
 // infoPlist describes the app to macOS.
 func infoPlist(version, id, macOS string) []byte {
 	// macOS asks before an app reads these places and shows this reason.
 	const why = "brr lists and renames the files in the folder you choose."
 	var b bytes.Buffer
-	b.WriteString(xml.Header)
-	b.WriteString(`<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">` + "\n")
-	b.WriteString(`<plist version="1.0">` + "\n<dict>\n")
+	b.WriteString(plistStart)
 	text := func(key, value string) {
 		b.WriteString("\t<key>" + key + "</key>\n\t<string>")
 		xml.EscapeText(&b, []byte(value))
@@ -387,6 +446,22 @@ func infoPlist(version, id, macOS string) []byte {
 	}
 	// Get Info asks Finder by script when Finder's own service is switched off.
 	text("NSAppleEventsUsageDescription", "brr asks Finder to show Get Info for the items you choose.")
+	// The app's service: an entry for files and folders in Finder's
+	// right-click menu and in Finder → Services. Choosing it sends the app
+	// the message with the items: see cmd/brr-gui/service_darwin.go. The
+	// port is the app's name. A service that sets no condition at all is
+	// listed switched off, for the user to switch on in System Settings: the
+	// empty condition switches it on. The entry's words are English here:
+	// serviceNames has them in the app's other languages.
+	b.WriteString("\t<key>NSServices</key>\n\t<array>\n\t\t<dict>\n")
+	b.WriteString("\t\t\t<key>NSMenuItem</key>\n\t\t\t<dict>\n\t\t\t\t<key>default</key>\n\t\t\t\t<string>")
+	xml.EscapeText(&b, []byte(gui.Entry(gui.English)))
+	b.WriteString("</string>\n\t\t\t</dict>\n")
+	b.WriteString("\t\t\t<key>NSMessage</key>\n\t\t\t<string>" + launch.FinderMessage + "</string>\n")
+	b.WriteString("\t\t\t<key>NSPortName</key>\n\t\t\t<string>" + appName + "</string>\n")
+	b.WriteString("\t\t\t<key>NSRequiredContext</key>\n\t\t\t<dict/>\n")
+	b.WriteString("\t\t\t<key>NSSendFileTypes</key>\n\t\t\t<array>\n\t\t\t\t<string>public.item</string>\n\t\t\t</array>\n")
+	b.WriteString("\t\t</dict>\n\t</array>\n")
 	b.WriteString("</dict>\n</plist>\n")
 	return b.Bytes()
 }

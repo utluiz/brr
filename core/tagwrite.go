@@ -27,8 +27,13 @@ import (
 //     file as the disk gives it back afterwards: a file that does not
 //     come out as it was is left as the undo found it.
 //   - Where the new tags take the room of the old ones, they are written
-//     in their place. Where they do not, the file is written anew beside
-//     the old one and takes its name in one step.
+//     in their place, and put back if the write fails part-way. Where
+//     they do not, the file is written anew beside the old one and takes
+//     its name in one step.
+//
+// A file that cannot be written into, because it is protected or another
+// program holds it, is refused before anything of it is kept or changed,
+// on every system and whichever way the change would be written.
 
 // TagChange is a value that a step writes into the tags of a file.
 type TagChange struct {
@@ -233,6 +238,10 @@ func errTagForm(what string) error {
 
 var errTagDamaged = because(Message{"reason.tag.damaged", "its tags are damaged", "Why the tags of a file cannot be written: what the file holds before its sound does not add up."})
 
+// errTagUndoDamaged says that what was kept for the undo of a write is not
+// what the app keeps: it was cut short, or an earlier version kept it.
+var errTagUndoDamaged = because(Message{"reason.tag.undo_damaged", "what was kept for its undo cannot be read", "Why an undo leaves a file as it is, after a colon: the app kept what the file held before its tags were written, and what it kept is damaged or was kept by an earlier version of the app."})
+
 // errTagNotRestored says that an undo did not get the file that was there
 // before its tags were written: the file is left as the undo found it.
 var errTagNotRestored = because(Message{"reason.tag.unrestored", "what it held before does not come out as it was", "Why an undo leaves a file as it is, after a colon: the app put together what the file held before its tags were written, and the result is not that file, byte for byte. It is unexpected."})
@@ -283,6 +292,9 @@ func writeTags(path string, changes []TagChange, undo string) error {
 	if string(was.head) == string(edit.head) && string(was.tail) == string(edit.tail) {
 		return nil
 	}
+	if err := mayWrite(path); err != nil {
+		return err
+	}
 	sum, err := sumOf(io.NewSectionReader(file, 0, info.Size()))
 	if err != nil {
 		return err
@@ -291,6 +303,18 @@ func writeTags(path string, changes []TagChange, undo string) error {
 		return err
 	}
 	return edit.apply(path, file, info, nil)
+}
+
+// mayWrite says whether a file can be written into, by opening it so and
+// writing nothing. A file written anew takes the name of the old one
+// whatever the old one allows, on some systems and not on others: asking
+// first gives a protected file the same answer everywhere.
+func mayWrite(path string) error {
+	out, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	return out.Close()
 }
 
 // keepTagUndo writes down what a write is about to replace: how long the
@@ -333,13 +357,13 @@ func readTagUndo(path string) (size int64, back tagEdit, sum tagSum, err error) 
 	}
 	const head = len(tagUndoMark) + 32 + len(sum)
 	if len(data) < head || string(data[:len(tagUndoMark)]) != tagUndoMark {
-		return 0, back, sum, errTagDamaged
+		return 0, back, sum, errTagUndoDamaged
 	}
 	numbers := data[len(tagUndoMark):head]
 	size, back.old = int64(binary.BigEndian.Uint64(numbers)), int64(binary.BigEndian.Uint64(numbers[8:]))
 	first, last := binary.BigEndian.Uint64(numbers[16:]), binary.BigEndian.Uint64(numbers[24:])
 	if first > uint64(len(data)-head) || last != uint64(len(data)-head)-first {
-		return 0, back, sum, errTagDamaged
+		return 0, back, sum, errTagUndoDamaged
 	}
 	copy(sum[:], numbers[32:])
 	back.head, back.tail = data[head:head+int(first)], data[head+int(first):]
@@ -387,6 +411,9 @@ func restoreTags(path, undo string) error {
 	if err != nil {
 		return err
 	}
+	if err := mayWrite(path); err != nil {
+		return err
+	}
 	if info.Size() != size-int64(len(back.head))+back.old {
 		return because(Message{"reason.tag.changed", "the file was changed since its tags were written", "Why an undo cannot put the old tags of a file back: the file no longer has the size the app left it with."})
 	}
@@ -394,9 +421,10 @@ func restoreTags(path, undo string) error {
 }
 
 // apply makes the change. Where the new start is as long as the old one
-// it is written in its place. Where it is not, the file is written anew
-// beside the old one, with the sound copied as it is, and then takes its
-// name: at no moment is there half a file under that name.
+// it is written in its place, and a write that fails part-way puts back
+// what it found. Where it is not, the file is written anew beside the old
+// one, with the sound copied as it is, and then takes its name: at no
+// moment is there half a file under that name.
 //
 // want, for an undo, is the sum the file must have afterwards. What the
 // change would give is held against it first: in a file that is written
@@ -415,14 +443,14 @@ func (e tagEdit) apply(path string, file *os.File, info os.FileInfo, want *tagSu
 		return io.MultiReader(bytes.NewReader(e.head), io.NewSectionReader(file, e.old, size-e.old-int64(len(e.tail))), bytes.NewReader(e.tail))
 	}
 	if int64(len(e.head)) == e.old {
-		if want == nil {
-			return e.inPlace(path, size)
+		if want != nil {
+			if got, err := sumOf(result()); err != nil {
+				return err
+			} else if got != *want {
+				return errTagNotRestored
+			}
 		}
-		if got, err := sumOf(result()); err != nil {
-			return err
-		} else if got != *want {
-			return errTagNotRestored
-		}
+		// What is there now is kept at hand, to put back.
 		found := tagEdit{old: e.old, head: make([]byte, e.old), tail: make([]byte, len(e.tail))}
 		if _, err := file.ReadAt(found.head, 0); err != nil {
 			return err
@@ -431,7 +459,7 @@ func (e tagEdit) apply(path string, file *os.File, info os.FileInfo, want *tagSu
 			return err
 		}
 		err := e.inPlace(path, size)
-		if err == nil {
+		if err == nil && want != nil {
 			if got, failed := sumOf(io.NewSectionReader(file, 0, size)); failed != nil || got != *want {
 				err = errTagNotRestored
 			}

@@ -46,9 +46,11 @@ env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root
 run = "go run ./cmd/brr"
 
 [tasks.gui]
-description = "Run the app window from source"
+description = "Run the app window from source, with the CLI beside it: mise run gui -- FOLDER opens it on a folder"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
-run = "go run ./cmd/brr-gui"
+# Both programs are built into one folder: the app offers Command Line Tool…
+# only when the CLI lies beside it, as in a download (platform/clitool).
+run = "go build -o .cache/run/brr ./cmd/brr && go build -o .cache/run/brr-gui ./cmd/brr-gui && .cache/run/brr-gui"
 
 [tasks."gui:browser"]
 description = "Develop the pages in a browser at http://127.0.0.1:5175: no window, and an edit shows on reload"
@@ -173,6 +175,6 @@ run = "sh tools/linux/test.sh"
 description = "Build the tests as Windows programs in dist/windows-tests/, to run on a Windows machine"
 env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}" }
 run = [
-  "GOOS=windows GOARCH=amd64 go test -c -o dist/windows-tests/ ./core/ ./panels/ ./gui/ ./platform/ ./cmd/brr/",
+  "GOOS=windows GOARCH=amd64 go test -c -o dist/windows-tests/ ./core/ ./panels/ ./gui/ ./platform/ ./platform/clitool/ ./platform/launch/ ./cmd/brr/",
   "echo 'Copy dist/windows-tests/*.exe to Windows and run each one'",
 ]

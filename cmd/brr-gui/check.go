@@ -210,11 +210,23 @@ func runCheck(pages fs.FS) int {
 	os.Setenv("BRR_STATE_DIR", stateDir) // the engine's lock goes there too
 	session := gui.New(stateDir)
 	session.Open(folder)
+	forget := ownInstance() // the check is not the app that a start hands its folder to: check_arrive.go
+	defer forget()
+	if *shots != "" {
+		// The folder of the pictures is there before the app starts, in a
+		// first run as in a later one: macOS would hand a value of the
+		// command line that is a folder to the app as the folder to show, if
+		// the app let it, and the first step then finds another list of files.
+		_ = os.MkdirAll(*shots, 0o755) // a folder that cannot be made is told of when a picture is kept
+	}
 	session.Models = assistStandIns() // AI assist is tried without a model or a download: check_assist.go
 	c := &checker{results: make(chan result, 64), menus: make(chan gui.MenuRequest, 16)}
-	s := newShell(session, pages, true, c.wrap)
+	s := newShell(session, pages, true, c.wrap, "")
 	session.Keys, session.OpenURL = nil, assistPages.open // the check keeps no key and opens no browser: check_assist.go
 	session.Releases = checkReleases.answer               // nor does it ask GitHub for the latest release: check_update.go
+	if checkCLI = newCheckTool(filepath.Join(dir, "tool")); checkCLI != nil {
+		session.CLI = checkCLI // and the command line tool is linked in the check's own folder: check_cli.go
+	}
 	// The menus are built as in the window, but not opened: a menu on the
 	// screen would be in the user's way.
 	session.Menu = func(req gui.MenuRequest) { c.menus <- req }
@@ -490,10 +502,12 @@ func runCheck(pages fs.FS) int {
 	}
 
 	h := &hands{c: c, s: s, folder: folder, did: make(chan string, 16)}
+	steps = append(steps, h.arriveSteps()...)  // a folder is handed over from outside the window: check_arrive.go
 	steps = append(steps, h.watchStep())       // the folder changes on disk: check_watch.go
 	steps = append(steps, h.contentsStep())    // a photo's date and camera in its name: check_contents.go
 	steps = append(steps, h.tagsStep())        // a step that writes the tags of songs, and the question before it: check_tags.go
 	steps = append(steps, h.pagesStep())       // scanned pages are named after their page numbers: check_pages.go
+	steps = append(steps, h.cliPageStep())     // the command line tool's dialog, as each system has it: check_cli.go
 	steps = append(steps, c.nativeSteps(h)...) // real clicks, keys and menus: check_native.go
 	if runtime.GOOS == "linux" {
 		steps = append(steps, linuxSteps(s)...) // what GTK is told: check_gtk.go
@@ -537,6 +551,7 @@ func runCheck(pages fs.FS) int {
 			h.tidy()
 		}
 		os.RemoveAll(dir)
+		forget()
 		if failed > 0 {
 			fmt.Printf("      %d of the %d steps tried failed; %d were not tried.\n", failed, tried, len(steps)-tried)
 			os.Exit(1)
@@ -549,6 +564,7 @@ func runCheck(pages fs.FS) int {
 	time.AfterFunc(10*time.Minute, func() {
 		fmt.Println("FAIL  the check did not finish in ten minutes")
 		os.RemoveAll(dir)
+		forget()
 		os.Exit(1)
 	})
 	if err := s.app.Run(); err != nil {

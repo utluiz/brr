@@ -3,6 +3,7 @@
 // else is package gui, which the pages call.
 //
 //	brr-gui                  open the window
+//	brr-gui FOLDER           open the window on a folder, or on the folder that holds a file; an app that is open shows it instead
 //	brr-gui --check          try the pages in the system's web view, without a window, and report
 //	brr-gui --shots DIR      with --check: save pictures of the hidden window in DIR
 //	brr-gui --serve ADDR     development: serve the pages to a browser, no window; it prints the address to open
@@ -33,6 +34,7 @@ import (
 	"brr/core"
 	"brr/gui"
 	"brr/platform"
+	"brr/platform/clitool"
 )
 
 // version and built are set at build time: see the build task in mise.toml.
@@ -69,6 +71,10 @@ func main() {
 	show := flag.Bool("version", false, "print the version")
 	probe := flag.Bool("probe-icons", false, "internal: exit with status 0 if the system hands out icons here")
 	reads := flag.Bool("read-text", false, "internal: read the text of the pictures asked for on the standard input, for the window")
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s-gui [options] [FOLDER]\n\nFOLDER is the folder to show: a file stands for the folder that holds it.\n\n", core.ProgramName)
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 	if *show {
 		fmt.Printf("%s %s (built %s)\n", core.ProgramName, version, about().Built)
@@ -95,7 +101,11 @@ func main() {
 	session := gui.New(core.StateDir())
 	session.About = about()
 	session.SetSystemLanguages(systemLanguages()) // language_*.go
+	start := given(flag.Args())                   // arrive.go
 	if *serve != "" {
+		if start != "" {
+			session.Open(folderOf(start))
+		}
 		// Only this machine may connect: the pages can rename files.
 		host, _, err := net.SplitHostPort(*serve)
 		if err != nil || (host != "127.0.0.1" && host != "localhost" && host != "::1") {
@@ -112,7 +122,15 @@ func main() {
 		log.Fatal(server.ListenAndServe())
 	}
 
-	s := newShell(session, pages, false, nil)
+	// The command line tool that came with the app, if one did: the menu
+	// then offers to have a terminal find it. See gui/cli.go.
+	if exe, err := os.Executable(); err == nil {
+		if tool, found := clitool.Beside(exe); found {
+			session.CLI = clitool.New(tool)
+		}
+	}
+	allowFront() // explorer_windows.go
+	s := newShell(session, pages, false, nil, start)
 	s.addMenus()
 	session.Menu = s.menus.show
 	if err := s.app.Run(); err != nil {
@@ -156,12 +174,21 @@ type shell struct {
 	// radios are the entries of the menu bar of which one in a group is
 	// marked. Linux needs them: see showMenuBar.
 	radios []*application.MenuItem
+	// hidden is true in the check: the window never comes to the front.
+	hidden bool
+	// ready is closed once the window is made: see arrive.
+	ready chan struct{}
 }
 
 // newShell makes the application and its window. hidden and wrap are for
 // the check: no window shows, the application stays in the background, and
 // wrap sees every request of the web view.
-func newShell(session *gui.App, pages fs.FS, hidden bool, wrap func(http.Handler) http.Handler) *shell {
+//
+// start is the path the program was started with, "" for none: its folder
+// is the one the window shows. If the app is open already, that app shows
+// it and this program ends here: see arrive.go. The check has a name of its
+// own, and runs beside an app that is open.
+func newShell(session *gui.App, pages fs.FS, hidden bool, wrap func(http.Handler) http.Handler, start string) *shell {
 	session.About = about()
 	ours := session.Handler(pages)
 	if wrap != nil {
@@ -176,6 +203,7 @@ func newShell(session *gui.App, pages fs.FS, hidden bool, wrap func(http.Handler
 		// A background process: no Dock icon, and it never comes to the front.
 		mac.ActivationPolicy = application.ActivationPolicyAccessory
 	}
+	s := &shell{session: session, hidden: hidden, ready: make(chan struct{})}
 	app := application.New(application.Options{
 		Name: core.ProgramName,
 		Icon: appIcon(),
@@ -186,9 +214,13 @@ func newShell(session *gui.App, pages fs.FS, hidden bool, wrap func(http.Handler
 			}
 			ours.ServeHTTP(w, r)
 		})},
-		Mac:   mac,
-		Linux: application.LinuxOptions{ApplicationID: appID},
+		Mac:            mac,
+		Linux:          application.LinuxOptions{ApplicationID: appID},
+		SingleInstance: s.oneWindow(start),
 	})
+	if start != "" {
+		session.Open(folderOf(start))
+	}
 	saved, kept := session.Window()
 	window := app.Window.NewWithOptions(placed(application.WebviewWindowOptions{
 		Title:  gui.Tagline,
@@ -197,7 +229,7 @@ func newShell(session *gui.App, pages fs.FS, hidden bool, wrap func(http.Handler
 		URL:                gui.ModeURL(session.Mode()),
 		UseApplicationMenu: true,
 	}, saved, kept))
-	s := &shell{app: app, window: window, session: session, menus: newMenus(app, window, runtime.GOOS)}
+	s.app, s.window, s.menus = app, window, newMenus(app, window, runtime.GOOS)
 	tr, spoken = session.T, session.Lang // language.go
 	s.keepPlace()
 	s.keepZoom()
@@ -233,6 +265,8 @@ func newShell(session *gui.App, pages fs.FS, hidden bool, wrap func(http.Handler
 	if platform.CanReadText() {
 		session.ReadText, session.ReadTextWell = textReader(false), textReader(true)
 	}
+	s.listen() // arrive.go
+	close(s.ready)
 	return s
 }
 
@@ -272,6 +306,9 @@ func (s *shell) addMenus() {
 	// Check for Updates… sits next to About: the page asks the session, which
 	// asks GitHub, and says what it found. See gui/update.go.
 	updatesEntry := tr("menu.app.check_updates", "Check for Updates…", "Entry of the app's own menu on a Mac, of the Help menu elsewhere; asks whether a later version of the app has been released, and opens a dialog that says so.")
+	// Command Line Tool… has a terminal find the tool that came with the
+	// app, or says how. An app without one has no such entry. See gui/cli.go.
+	toolEntry := tr("menu.app.cli", "Command Line Tool…", "Entry of the app's own menu on a Mac, of the Help menu elsewhere; opens the dialog that makes brr, the app's program for the terminal, answer to its name there.")
 	if runtime.GOOS == "darwin" {
 		// The application menu, as the AppMenu role builds it, except that
 		// About opens our own screen and not the system's panel.
@@ -279,6 +316,10 @@ func (s *shell) addMenus() {
 		own.Add(aboutEntry).OnClick(emit("about"))
 		own.Add(updatesEntry).OnClick(emit("updates"))
 		own.AddSeparator()
+		if session.CLI != nil {
+			own.Add(toolEntry).OnClick(emit("cli"))
+			own.AddSeparator()
+		}
 		addRole(own, application.ServicesMenu)
 		own.AddSeparator()
 		addRole(own, application.Hide)
@@ -297,6 +338,7 @@ func (s *shell) addMenus() {
 	file.Add(tr("menu.file.import_export", "Import / Export Rules…", "Entry of the File menu; opens the dialog that shows the rules as text, to copy out or to paste in.")).SetAccelerator(mod + "+E").OnClick(emit("transfer"))
 	// AI assist: the page asks a model for rules and shows what they would do. See gui/assist.go.
 	file.Add(tr("menu.file.assist", "Create Rules with AI…", "Entry of the File menu; opens the dialog where a request in plain words becomes rules, written by an AI model.")).SetAccelerator(mod + "+K").OnClick(emit("assist"))
+	s.addExplorerEntry(file) // Windows alone: explorer_windows.go
 	if runtime.GOOS == "linux" {
 		// A Linux program ends from its File menu, with a key of its own.
 		file.AddSeparator()
@@ -377,7 +419,11 @@ func (s *shell) addMenus() {
 	if runtime.GOOS != "darwin" {
 		// Windows and Linux have no application menu: About sits in Help,
 		// last, as their programs have it.
-		help := menu.AddSubmenu(tr("menu.help", "Help", "Title of the Help menu of the menu bar on Windows and Linux; it holds Check for Updates… and About brr."))
+		help := menu.AddSubmenu(tr("menu.help", "Help", "Title of the Help menu of the menu bar on Windows and Linux; it holds Command Line Tool…, Check for Updates… and About brr."))
+		if session.CLI != nil {
+			help.Add(toolEntry).OnClick(emit("cli"))
+			help.AddSeparator()
+		}
 		help.Add(updatesEntry).OnClick(emit("updates"))
 		help.Add(aboutEntry).OnClick(emit("about"))
 	}

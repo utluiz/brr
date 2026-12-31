@@ -75,6 +75,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 			return a.undo(args[1:])
 		case "suggest":
 			return a.suggest(args[1:]) // suggest.go
+		case "gui":
+			return a.gui(args[1:]) // gui.go
 		}
 	}
 
@@ -390,6 +392,7 @@ Usage:
   %[1]s [options] ACTION... [--] FILE...
   %[1]s -c job.yaml --in FOLDER --apply
   %[1]s undo [JOURNAL]        put back the names of the last run, also one made in the app
+  %[1]s gui [FOLDER]          open the app's window on a folder: the one the shell is in, if none is named
   %[1]s suggest "REQUEST" [FILE...]   ask a model on this computer for the actions, as a config file
   %[1]s actions               list every action with its options
   %[1]s schema                print the JSON Schema of config files

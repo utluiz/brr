@@ -12,6 +12,7 @@ cmd/brr/           CLI: flags or config file → core
 panels/            panel state ⇄ chain (no GUI dependency)
 gui/               session and JSON API over core and panels; one page per UI mode
 platform/          what only the OS knows: file icons, apps that open a file, file manager, clipboard, where secrets are kept
+platform/launch/   how the app is reached from outside its window: the entry of the file manager's menu, the start of the app by the CLI
 cmd/brr-gui/       Wails shell: window, menu bar, context menus, folder dialog
 ai/                plain-language request → chain, by a model on this computer or a service on the internet; optional, core does not import it
 ai/claude/         Claude, through Anthropic's Go client
@@ -96,6 +97,7 @@ find . -name '*.txt' -print0 | brr -0 --files-from - -c job.yaml --json
 - `--print cli|yaml|json` is what the GUI's export and import use.
 - `--json` emits one JSON object per line, for scripts and other UIs. Its `type` says what the line is: `item` (a file: `from`, `to`, `changed`, `issues`), `problem` (the chain or the file list is wrong; with its `origin`), `rename` (what `--apply` did: `renamed`, `journal`) or `undo` (what `brr undo` did: `renamed`, and the `items` and `started` of the run it put back).
 - Exit codes: `0` ok, `1` failed part-way, `2` bad usage or config, `3` conflicts (nothing changed).
+- `brr gui [FOLDER]` opens the app's window on a folder, the shell's own if none is named, as `open .` opens Finder: [from outside the window](#from-outside-the-window).
 
 Parser: hand-written over the action registry (the grammar is regular, about 100 lines), so flag order is kept by construction. [Prior art and alternatives](reference/safety.md#prior-art).
 
@@ -213,12 +215,13 @@ page (HTML, CSS, JS; no build step) ⇄ JSON over /api/ ⇄ gui.App (session) �
   - **One file per language, by id.** [`es.json`](../gui/locales/es.json) and [`pt-BR.json`](../gui/locales/pt-BR.json) hold the words of each message under its id. [`en.reference.json`](../gui/locales/en.reference.json) is the reference for translators, each message's English words and explanation; `mise run messages` writes it from the code, never a hand, and the app does not load it. A new language is one more file and an entry in `gui.Languages`.
   - **Nothing is looked up by its English words.** A problem carries the id and the values of its message (`Problem.ID`, `Problem.In`), and the window says it in its language from those. A reason inside a problem (why a value cannot be read, what it must be) is a message of its own, a `core.Phrase` with a `reason.` id, said in the language with the problem. `Problem.Code` stays the kind of the problem; several messages share one. The words of the lists (actions, tokens, modes, themes, date formats) take their id from their place in the list: [messages.go](../gui/messages.go).
   - **A text that is no message, an id with two texts, a missing translation, or an `en.reference.json` that is not what the code says fails a test**, which reads every message where it is written: [locale_test.go](../gui/locale_test.go).
-  - **Stays English:** the CLI, config files, token and attribute names, what the system or a model says inside a message, the sentences and model notes of AI assist, and the window title. The system's own parts (file dialogs, the entries macOS adds to menus) follow the system's language.
+  - **Stays English:** the CLI, config files, token and attribute names, what the system or a model says inside a message, the sentences and model notes of AI assist, and the window title. The system's own parts (file dialogs, the entries macOS adds to menus) follow the system's language, and so does [the app's entry in the file manager's menu](#from-outside-the-window).
 - **Every field has a name that a screen reader can say**: its label, tied to it with `for` and `id`, so a click on the label goes to the field; or an `aria-label` where no label is on show. A field without a name fails [a test](../gui/labels_test.go) of the pages, and the window check, which also looks at the fields a script makes.
 - **One Edit menu for whatever has keyboard focus**: Select All ⌘A and Undo ⌘Z act on a text field, or else on the items and the last rename. The menu bar shows every key; on Windows it only shows them, and the page handles the key. [Why](../cmd/brr-gui/keys.go)
 - **The Window menu is the system's** (macOS only): the app gives it Minimize, Zoom, Enter Full Screen and Bring All to Front, and macOS adds its own entries for placing the window. [keys.go](../cmd/brr-gui/keys.go)
 - **The About screen is a page too.** The About entry (application menu on macOS, Help on Windows) opens a dialog of the shared shell: the logo (`/logo.svg`, the icon's artwork), the title, the version and the time of the build (ISO, UTC) (`/api/about`). [Brand](reference/brand.md)
 - **Check for Updates… asks GitHub, and only when chosen.** The entry sits next to About. The session asks GitHub's web site for the page of the repository's latest release (`/api/update`), as a browser would: the answer sends on to that release's page, whose address ends in its tag. The tag is compared with the program's version, a release candidate before its release; the dialog says which is later, and its button opens the release page in the browser. GitHub's API is not asked: it answers a network address sixty times an hour, which an office behind one address uses up. The request names the repository alone. Nothing is downloaded or installed. [update.go](../gui/update.go)
+- **Command Line Tool… puts the CLI on the path, and only when asked.** The entry sits near About when the app has the CLI with it. Its dialog says how the tool stands (`/api/cli`), what Install does, and the command that does the same by hand; Remove takes it back. Each system has its own way: [the CLI on the path](reference/tooling.md#the-cli-on-the-path). [cli.go](../gui/cli.go), [clitool](../platform/clitool/clitool.go)
 - **One `http.Handler` serves pages and API.** The Wails window, a browser (`brr-gui --serve`, for development) and the tests all use it, so the GUI is tested without a window.
 - **It never redirects.** The window's web view shows a redirect's body instead of following it, so pages are addressed directly (`/modes/<id>/`) and `/` is a page that moves on by itself. Wails serves only its own script, `/wails/runtime.js`.
 - **`brr-gui --check`** runs the pages in a hidden web view and uses them, on macOS with real clicks, keys and menus: the test for everything a browser does not show. [How](reference/tooling.md#dev-loop).
@@ -233,6 +236,24 @@ page (HTML, CSS, JS; no build step) ⇄ JSON over /api/ ⇄ gui.App (session) �
 - **Rename is tied to the preview it was computed from:** a stale revision is refused.
 
 [API routes](../gui/api.go) · [dev loop](reference/tooling.md#local-first)
+
+### From outside the window
+
+The app opens on a folder that another program names. A file stands for the folder that holds it.
+
+| From | How |
+|---|---|
+| A shell | `brr-gui FOLDER`, or `brr gui [FOLDER]`: the CLI starts the app that came with it: the one that holds it or lies beside it, or else the one the system knows |
+| Finder | **Rename with brr** in the right-click menu and in Finder → Services, for files and folders: a service that the bundle's `Info.plist` declares and the app answers. `open -a brr FOLDER` does the same |
+| Files (Nautilus) | **Rename with brr** in the right-click menu, for the items selected and for the folder shown: a script of the `.deb`, which Files loads through `python3-nautilus` when it starts. The package recommends that package |
+| Explorer | **Rename with brr** in the right-click menu of a file, a folder and a folder's window (under "Show more options" on Windows 11), once File → Show in Explorer's Right-Click Menu is on. There is no installer, so the app writes the entry itself, in the user's part of the registry. A CLI that was downloaded alone finds the app by that entry |
+
+- **One window.** A start that finds the app open hands its folder to that window, which comes to the front, and ends. A run from source is another app, and leaves the installed one alone.
+- **The command line is the program's own.** On a Mac, AppKit is told to leave it alone: it would hand the app any value that is a path, such as the folder of `--shots`, as the folder to show.
+- **The app claims no kind of file,** in the bundle or in the desktop entry: a desktop can take an app that opens folders for its file manager.
+- **The entry is in the system's language,** whatever View → Language says: the system shows it, not the app. Its words are a message like any other ([entry.go](../gui/entry.go)). The bundle carries them for Finder, the script for Files, and for Explorer the app writes those of the day the entry is added. A system in a language the app does not have shows English; macOS first tries the next language the user prefers.
+
+[arrive.go](../cmd/brr-gui/arrive.go) · [launch](../platform/launch/launch.go) · [the service](../cmd/brr-gui/service_darwin.go) · [the script](../tools/pack/linux.go)
 
 ## UI modes
 

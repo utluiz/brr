@@ -512,7 +512,133 @@ const shell = (() => {
         t({ id: "shell.updates.latest.says", defaultMessage: "This is version {current}. No later version has been released.", description: "Sentences under the heading of the update dialog when the app is up to date; {current} is the number of the version that runs." }, reply));
     }
   }
-  onMenu({ about, updates });
+  /**
+   * Command Line Tool…: has a terminal find brr, the tool that came with the
+   * app, and takes that back. The dialog says how the tool stands, what
+   * Install would do, and the command that does the same by hand. Nothing
+   * happens before Install is chosen. The session does it, each system in
+   * its own way: see gui/cli.go. The entry of the menu is near About, in
+   * every mode, when the app has a tool with it.
+   */
+  let cliDialog;
+  async function cli() {
+    if (!cliDialog) {
+      cliDialog = el("dialog", "cli");
+      cliDialog.setAttribute("aria-labelledby", "cli-title");
+      cliDialog.innerHTML = `
+        <div role="status">
+          <h2 id="cli-title"></h2>
+          <p id="cli-says"></p>
+        </div>
+        <div id="cli-more"></div>
+        <p id="cli-problem" class="bad" role="alert"></p>
+        <div class="line">
+          <button id="cli-remove" hidden>${label({ id: "shell.cli.remove", defaultMessage: "Remove", description: "Button of the command line tool dialog, shown once a terminal finds the tool; takes away the link, or the folder from the Path variable, that Install made." })}</button>
+          <span class="spacer"></span>
+          <button id="cli-close">${t({ id: "shell.dialog.close", defaultMessage: "Close", description: "Button that closes a dialog and does nothing more: in the import/export dialog, the About dialog, the update dialog and the AI dialog." })}</button>
+          <button id="cli-install" class="primary" hidden>${label({ id: "shell.cli.install", defaultMessage: "Install", description: "Main button of the command line tool dialog; has a terminal find brr, the app's program for the terminal, as the sentence above it says." })}</button>
+        </div>`;
+      document.body.append(cliDialog);
+    }
+    const $ = (id) => cliDialog.querySelector(`#${id}`);
+    // The words of a message, with its values set apart as what they are: paths.
+    const told = (message, values = {}) => {
+      const parts = document.createDocumentFragment();
+      for (const part of t(message).split(/(\{\w+\})/)) {
+        const name = part.slice(1, -1);
+        if (!/^\{\w+\}$/.test(part) || !(name in values)) { parts.append(branded(part)); continue; }
+        const path = el("code", "", values[name]);
+        path.setAttribute("translate", "no");
+        parts.append(path);
+      }
+      return parts;
+    };
+    // A sentence over a line to copy: a command, a folder.
+    const toCopy = (message, text, values) => {
+      const part = el("div", "hand"), says = el("p"), line = el("div", "line"), code = el("code", "", text);
+      const copy = el("button", "", label({ id: "shell.cli.copy", defaultMessage: "Copy", description: "Button of the command line tool dialog, beside a command, a folder or a line of a file; copies that text to the clipboard." }));
+      says.append(told(message, values));
+      code.setAttribute("translate", "no");
+      copy.onclick = () => {
+        // As the rules-as-text dialog copies: the clipboard API where the
+        // page counts as secure, the selection elsewhere.
+        const fallback = () => { getSelection().selectAllChildren(code); document.execCommand("copy"); };
+        if (navigator.clipboard) navigator.clipboard.writeText(text).catch(fallback);
+        else fallback();
+      };
+      line.append(code, copy);
+      part.append(says, line);
+      return part;
+    };
+    // The button the keyboard is on: Install where it is offered.
+    const main = () => ($("cli-install").hidden ? $("cli-close") : $("cli-install"));
+    const show = (tool, problem = "") => {
+      // Install is offered where it would change something, and nothing is in its way.
+      const offer = tool.state === "absent" || tool.state === "elsewhere";
+      const path = tool.how === "path";
+      let title = t({ id: "shell.cli.offer", defaultMessage: "Use brr in a terminal", description: "Heading of the command line tool dialog, which Command Line Tool… of the menu opens, while a terminal does not find the tool; brr is the name of the app and of its program for the terminal." });
+      let says;
+      if (tool.state === "ready") {
+        title = t({ id: "shell.cli.ready", defaultMessage: "brr is ready in a terminal", description: "Heading of the command line tool dialog when a terminal finds the tool; brr is the name of the app and of its program for the terminal." });
+        says = tool.fixed
+          ? { id: "shell.cli.ready.fixed", defaultMessage: "Type brr in a terminal window. The tool is at {tool}, where it was installed with the app.", description: "Sentences under the heading of the command line tool dialog when the tool was installed by the app's package and nothing is left to do; brr is what is typed, {tool} the full path of the tool." }
+          : path
+            ? { id: "shell.cli.ready.path", defaultMessage: "Type brr in a new terminal window. The tool's folder, {place}, is in the Path variable of your account.", description: "Sentences under the heading of the command line tool dialog on Windows once Install has worked; brr is what is typed, {place} the folder of the tool, Path the name of the variable of Windows." }
+            : { id: "shell.cli.ready.link", defaultMessage: "Type brr in a new terminal window. The link at {place} leads to the tool that came with this app.", description: "Sentences under the heading of the command line tool dialog on a Mac and on Linux once Install has worked; brr is what is typed, {place} the full path of the link." };
+      } else if (tool.state === "elsewhere") {
+        says = { id: "shell.cli.elsewhere", defaultMessage: "The link at {place} leads to another copy of the tool, {other}. Install points it at the one that came with this app.", description: "Sentences under the heading of the command line tool dialog when a link already answers to brr and leads to the tool of another copy of the app; {place} is the full path of the link, {other} where it leads; Install is the dialog's button." };
+      } else if (tool.state === "taken") {
+        title = t({ id: "shell.cli.taken", defaultMessage: "Another brr is in the way", description: "Heading of the command line tool dialog when a file of another program already has the name brr where the link would go." });
+        says = { id: "shell.cli.taken.says", defaultMessage: "{other} is not a link that brr made, so it is left as it is. To use the tool that came with this app, move that file away and choose Command Line Tool… again.", description: "Sentences under the heading of the command line tool dialog when a file of another program has the tool's name; {other} is the full path of that file, brr the app's name, Command Line Tool… the entry of the menu." };
+      } else if (tool.state === "adrift") {
+        title = t({ id: "shell.cli.adrift", defaultMessage: "Move brr to Applications first", description: "Heading of the command line tool dialog on a Mac when the app runs from its disk image; brr is the app's name, Applications the folder of macOS for apps." });
+        says = { id: "shell.cli.adrift.says", defaultMessage: "The app is running from its disk image, or from a temporary copy that macOS made, so a link to its tool would not last. Drag brr into the Applications folder, open it from there and choose Command Line Tool… again.", description: "Sentences under the heading of the command line tool dialog on a Mac when the app runs from its disk image; brr is the app's name, Command Line Tool… the entry of the menu." };
+      } else {
+        says = path
+          ? { id: "shell.cli.absent.path", defaultMessage: "Install adds the folder of the command line tool, {place}, to the Path variable of your account, where a terminal finds it. Nothing else changes.", description: "Sentences under the heading of the command line tool dialog on Windows, before Install is chosen; Install is the dialog's button, {place} the folder of the tool, Path the name of the variable of Windows." }
+          : { id: "shell.cli.absent.link", defaultMessage: "Install puts a link to the command line tool at {place}, where a terminal finds it. Nothing else changes.", description: "Sentences under the heading of the command line tool dialog on a Mac and on Linux, before Install is chosen; Install is the dialog's button, {place} the full path of the link." };
+      }
+      $("cli-title").replaceChildren(branded(title));
+      $("cli-says").replaceChildren(told(says, tool));
+      if (offer && tool.admin) {
+        $("cli-says").append(" ", t({ id: "shell.cli.admin", defaultMessage: "macOS asks for an administrator's password, because that folder belongs to the system.", description: "Sentence added in the command line tool dialog on a Mac, before Install is chosen, when the folder the link goes in can only be changed by an administrator." }));
+      }
+      const more = [];
+      if (offer && tool.by_hand) {
+        more.push(toCopy(path
+          ? { id: "shell.cli.hand.path", defaultMessage: "Or add that folder to Path by hand: search the Start menu for “environment variables” and edit the ones of your account.", description: "Sentence of the command line tool dialog on Windows, over the folder to copy; says how to do by hand what Install does; Path is the name of the variable of Windows." }
+          : { id: "shell.cli.hand.link", defaultMessage: "Or run this in a terminal:", description: "Sentence of the command line tool dialog on a Mac and on Linux, over the command that does by hand what Install does." }, tool.by_hand));
+      }
+      if ((offer || tool.state === "ready") && !tool.searched && tool.profile) {
+        more.push(toCopy({ id: "shell.cli.profile", defaultMessage: "Terminals may not search {folder} yet. Many systems add it at the next login; if brr is still not found then, add this line to {file}:", description: "Sentence of the command line tool dialog on Linux, over a line to copy, when the folder of the tool or of its link is not on the path of terminals; {folder} is that folder, brr what is typed, {file} the file of the user's shell, such as ~/.bashrc." }, tool.profile.line, tool.profile));
+      }
+      $("cli-more").replaceChildren(...more);
+      $("cli-problem").textContent = problem;
+      $("cli-install").hidden = !offer;
+      $("cli-remove").hidden = tool.state !== "ready" || tool.fixed;
+      $("cli-close").classList.toggle("primary", !offer);
+      if (cliDialog.open) main().focus();
+    };
+    const step = (name) => async () => {
+      // The system may ask for a password: until it has its answer, nothing else is asked.
+      const buttons = [$("cli-install"), $("cli-remove")];
+      buttons.forEach((button) => { button.disabled = true; });
+      const reply = await api(`cli/${name}`, {}).catch(() => ({ failed: true }));
+      buttons.forEach((button) => { button.disabled = false; });
+      if (reply.state) show(reply, reply.error || "");
+      else $("cli-problem").textContent = reply.error || "";
+    };
+    $("cli-install").onclick = step("install");
+    $("cli-remove").onclick = step("remove");
+    $("cli-close").onclick = () => cliDialog.close();
+
+    const tool = await api("cli").catch(() => ({ failed: true }));
+    if (tool.failed) return; // an app without its tool has no such entry in the menu
+    show(tool);
+    if (!cliDialog.open) cliDialog.showModal();
+    main().focus();
+  }
+  onMenu({ about, updates, cli });
 
   /**
    * The window shows the pages larger or smaller, as a browser does: ⌘+ and
@@ -682,6 +808,6 @@ const shell = (() => {
 
   return {
     MAC, WIN, el, keepInside, api, lang, t, plural, label, cased, localize, untranslated,
-    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, branded, zoomKeys, busyMark, tagName, TAGS, confirmUpdate, fileTags, unrestored,
+    restore, keep, modeSwitcher, transfer, onMenu, onEdit, about, updates, cli, branded, zoomKeys, busyMark, tagName, TAGS, confirmUpdate, fileTags, unrestored,
   };
 })();

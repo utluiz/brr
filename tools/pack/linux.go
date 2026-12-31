@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/md5"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -15,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"brr/gui"
+	"brr/platform/launch"
 	versions "brr/tools/version"
 )
 
@@ -35,12 +38,17 @@ var linux = []struct{ dir, deb, label string }{
 }
 
 const (
-	guiName = "brr-gui" // the app's program beside the CLI, in /usr/bin
+	guiName = launch.Program // the app's program beside the CLI, in /usr/bin
 	// needs are the packages the app loads when it starts.
 	needs = "libc6, libgtk-4-1 (>= 4.8), libwebkitgtk-6.0-4 (>= 2.40)"
-	// wants is what the local AI model's helper loads.
-	wants   = "libgomp1"
+	// wants is what the local AI model's helper loads, and what loads the
+	// app's entry into the right-click menu of Files: see filesMenu.
+	wants   = "libgomp1, python3-nautilus"
 	summary = "Rename many files at once"
+	// filesMenuName is the file of filesMenu, and filesMenus the folder that
+	// python3-nautilus reads for every user.
+	filesMenuName = appName + "-nautilus.py"
+	filesMenus    = "usr/share/nautilus-python/extensions/"
 )
 
 // item is one file of a package: where it goes, what it holds.
@@ -138,6 +146,7 @@ func linuxDownloads(out, built, arch, label, version, id, icons, noticesPath str
 		{"usr/share/applications/" + id + ".desktop", entry, 0o644},
 		{"usr/share/doc/" + appName + "/copyright", notice, 0o644},
 		{"usr/share/" + appName + "/apparmor/" + guiName, appArmor(), 0o644},
+		{filesMenus + filesMenuName, filesMenu(), 0o644},
 	}, art...)
 	deb := filepath.Join(out, fmt.Sprintf("%s_%s_%s.deb", appName, version, arch))
 	if err := debian(deb, arch, version, files, when); err != nil {
@@ -150,8 +159,9 @@ func linuxDownloads(out, built, arch, label, version, id, icons, noticesPath str
 		{cliName, cli, 0o755},
 		{guiName, app, 0o755},
 		{id + ".desktop", entry, 0o644},
+		{filesMenuName, filesMenu(), 0o644},
 		{notices, notice, 0o644},
-		{"README.txt", []byte(strings.ReplaceAll(readme, "ID", id)), 0o644},
+		{"README.txt", []byte(strings.NewReplacer("ID", id, "ENTRY", gui.Entry(gui.English)).Replace(readme)), 0o644},
 	}
 	for _, a := range art {
 		if strings.Contains(a.name, "/256x256/") || strings.Contains(a.name, "/scalable/") {
@@ -183,14 +193,103 @@ func under(folder string, items []item) []item {
 // after the app's id, by which the desktop matches a window with it and
 // gives the window the icon. Its words are English: the app's other
 // languages are in the catalogue of package gui, which is for the window.
+//
+// %f is a folder, or a file, that the app is asked to open: it shows the
+// folder. The entry names no kind of file that the app opens, so that no
+// desktop takes the app for the one that opens folders.
 func desktopEntry(id, program string) []byte {
 	var b strings.Builder
 	b.WriteString("[Desktop Entry]\nType=Application\nName=" + appName + "\n")
 	b.WriteString("GenericName=Bulk File Renamer\nComment=" + summary + "\n")
-	b.WriteString("Exec=" + program + "\nIcon=" + appName + "\nTerminal=false\n")
+	b.WriteString("Exec=" + program + " %f\nIcon=" + appName + "\nTerminal=false\n")
 	b.WriteString("Categories=Utility;FileTools;GTK;\nKeywords=rename;files;batch;\n")
 	b.WriteString("StartupNotify=true\nStartupWMClass=" + id + "\n")
 	return []byte(b.String())
+}
+
+// filesMenu is the app's entry in the right-click menu of Files (Nautilus),
+// the file manager of Ubuntu: for the items selected, and for the folder
+// that a window shows. Files has no list of such entries to add a line to:
+// it loads this script, through the package python3-nautilus, when it
+// starts. The script starts the app with the first of the items.
+//
+// The entry is in the system's language. Files asks the script for the
+// words, so the script holds them in every language of the app, and reads
+// the system's language as the app does: languagesOf, in cmd/brr-gui, and
+// gui.LanguageFor.
+func filesMenu() []byte {
+	english, _ := json.Marshal(gui.Entry(gui.English))
+	words := map[string]string{}
+	for _, language := range gui.Languages[2:] {
+		words[baseLanguage(language.ID)] = gui.Entry(language.ID)
+	}
+	others, _ := json.Marshal(words) // written as JSON, which Python reads as its own
+	return []byte(`# ` + appName + `: the app's entry in the right-click menu of Files (Nautilus), for
+# the items selected and for the folder that a window shows. Files loads it
+# when it starts, through the package python3-nautilus.
+import os
+import subprocess
+import threading
+
+from gi.repository import GObject, Nautilus
+
+# What the menu calls the entry: in English, and in the app's other
+# languages, each by its name without a region.
+ENTRY = ` + string(english) + `
+ENTRIES = ` + string(others) + `
+
+
+def tag(locale):
+    # "pt-BR" of "pt_BR.UTF-8@euro". C and POSIX name no language.
+    name = locale.split(".")[0].split("@")[0]
+    return "" if name in ("", "C", "POSIX") else name.replace("_", "-")
+
+
+def label():
+    # The entry in the system's language, which is read as the app reads
+    # it: the locale, and before it the languages of LANGUAGE, which do not
+    # count in the C locale. The first of them decides: a language the app
+    # does not have gets English.
+    locale = next((value for value in map(os.environ.get, ("LC_ALL", "LC_MESSAGES", "LANG")) if value), "")
+    if not tag(locale):
+        return ENTRY
+    tags = [tag(entry) for entry in os.environ.get("LANGUAGE", "").split(":")] + [tag(locale)]
+    first = next(name for name in tags if name)
+    return ENTRIES.get(first.split("-")[0].lower(), ENTRY)
+
+
+def start(path):
+    # The app shows a folder, and the folder that holds a file.
+    app = subprocess.Popen(["` + guiName + `", path], start_new_session=True,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Waited for, so that the app leaves nothing behind when it ends.
+    threading.Thread(target=app.wait, daemon=True).start()
+
+
+class BrrMenu(GObject.GObject, Nautilus.MenuProvider):
+    def entry(self, name, location):
+        path = location.get_path() if location else None
+        if not path:
+            return []  # a place that is on no disk of this computer, such as the trash
+        item = Nautilus.MenuItem(name=name, label=label())
+        item.connect("activate", lambda *_: start(path))
+        return [item]
+
+    # Files 43 and later pass the items alone; before, its window came first.
+    def get_file_items(self, *args):
+        files = args[-1]
+        return self.entry("BrrMenu::items", files[0].get_location()) if files else []
+
+    def get_background_items(self, *args):
+        return self.entry("BrrMenu::folder", args[-1].get_location())
+`)
+}
+
+// baseLanguage is a language without its region, in lower case: "pt" of
+// "pt-BR". The app matches a system's language to one of its own by it.
+func baseLanguage(id string) string {
+	base, _, _ := strings.Cut(strings.ToLower(id), "-")
+	return base
 }
 
 // appArmor is the profile that lets the web view start on Ubuntu 23.10 and
@@ -235,6 +334,9 @@ fi
 exit 0
 `
 
+// readme is the README of the archive. ID stands for the name of the
+// desktop entry, and ENTRY for the entry of Files' menu, in English as the
+// rest is.
 const readme = `brr for Linux
 
 brr-gui is the app, brr the command line tool.
@@ -251,6 +353,15 @@ To list the app among the desktop's apps, for this user:
   install -Dm755 brr brr-gui -t ~/.local/bin
   install -Dm644 ID.desktop -t ~/.local/share/applications
   install -Dm644 brr.svg -t ~/.local/share/icons/hicolor/scalable/apps
+
+To use brr in a terminal with the programs left in this folder, choose
+Help > Command Line Tool... in the app: it links brr into ~/.local/bin.
+
+To have "ENTRY" in the right-click menu of Files (Nautilus), for
+this user, install the package python3-nautilus, then:
+
+  install -Dm644 brr-nautilus.py -t ~/.local/share/nautilus-python/extensions
+  nautilus -q
 
 Ubuntu 23.10 and later stop the app's web view unless the app has an
 AppArmor profile: the .deb download installs one.

@@ -26,7 +26,7 @@ Development is on macOS. Windows and Linux binaries are cross-built there. The d
 |---|---|---|
 | Engine, CLI | `mise run dev -- --add-prefix x -- file.txt` | Runs from source. Dry-run unless `--apply` |
 | Pages (HTML, CSS, JS) | `mise run gui:browser`, then open http://127.0.0.1:5175 | No build step: edit, reload. Uses the real engine |
-| App window, menus | `mise run gui` | Restart after a Go change |
+| App window, menus | `mise run gui`, or `mise run gui -- FOLDER` to open it there | Restart after a Go change. The CLI is built beside the app, so Command Line Tool… shows |
 
 - Go changes under `gui/`, `panels/`, `platform/` or `core/` need the task restarted; page changes do not.
 - Settings (`settings.json`), the rules last set (`rules.json`), saved recipes (`recipes/*.yaml`) and undo journals go to the per-user config folder: `~/Library/Application Support/brr` on macOS, `%AppData%\brr` on Windows, `~/.config/brr` on Linux. Set `BRR_STATE_DIR` to keep a dev run apart.
@@ -91,14 +91,18 @@ Direct download, no app store. Follow the steps below by hand, or run them [on G
 
 | In `dist/release/` | For |
 |---|---|
-| `brr-<version>-macos.dmg` | The app, for Intel and Apple Silicon Macs. Drag it into Applications |
-| `brr-<version>-windows-x64.zip`, `…-arm64.zip` | The app: `brr.exe`, no installer |
+| `brr-<version>-macos.dmg` | The app, for Intel and Apple Silicon Macs, with the CLI inside. Drag it into Applications |
+| `brr-<version>-windows-x64.zip`, `…-arm64.zip` | The app, `brr.exe`, with the CLI in `bin\`. No installer |
 | `brr_<version>_amd64.deb`, `…_arm64.deb` | The app and the CLI, for Ubuntu and Debian: `sudo apt install ./brr_….deb` |
 | `brr-<version>-linux-x64.tar.gz`, `…-arm64.tar.gz` | The app and the CLI, for other distributions. `README.txt` inside says what to install |
 | `brr-cli-<version>-macos.zip`, `…-windows-x64.zip`, `…-windows-arm64.zip`, `…-linux-x64.tar.gz`, `…-linux-arm64.tar.gz` | The CLI |
 | `SHA256SUMS` | Check a download with `shasum -a 256 -c SHA256SUMS` |
 
 `dist/macos-universal/brr.app` is the same app, unpacked, to try locally.
+
+**The CLI in a terminal:** the `.deb` installs `brr` in `/usr/bin`. Elsewhere the app's menu has **Command Line Tool…**, which puts `brr` on the path when asked and shows the command that does the same by hand. [How](docs/reference/tooling.md#the-cli-on-the-path)
+
+**Opening on a folder:** `brr gui [FOLDER]` opens the app's window there, as `open .` opens Finder; the file manager's right-click menu has **Rename with brr**, in the system's language. macOS reads the entry from the app (Finder → Services), the `.deb` installs it for Files, and on Windows File → Show in Explorer's Right-Click Menu adds it. [Detail](docs/architecture.md#from-outside-the-window)
 
 **Faster, without the tests:**
 

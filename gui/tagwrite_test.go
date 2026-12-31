@@ -235,6 +235,23 @@ func TestAnUndoOfAnUpdate(t *testing.T) {
 	if got := onDisk(t, dir); got != "one x.mp3 two x.flac" {
 		t.Errorf("on disk: %s", got)
 	}
+	// The run stays, and the same undo says the same in every language the
+	// app speaks: the name as it is, the reason in that language's words.
+	t.Cleanup(func() { app.SetLanguage(English) })
+	for _, language := range Languages[2:] {
+		app.SetLanguage(language.ID)
+		done = run("/api/undo", map[string]bool{})
+		reason := translations[language.ID]["reason.tag.unrestored"]
+		if reason == "" || reason == want[0].Reason || !slices.Equal(done.Unrestored, []Unrestored{{Name: "one x.mp3", Reason: reason}}) ||
+			len(done.Report.Problems) != 1 || !strings.Contains(done.Report.Problems[0].Message, reason) || !strings.Contains(done.Report.Problems[0].Message, "one x.mp3") ||
+			!done.Preview.CanUndo || !done.Preview.UndoUpdates {
+			t.Errorf("%s: the undo again: %+v, %+v", language.ID, done.Report, done.Unrestored)
+		}
+	}
+	app.SetLanguage(English)
+	if now, _ := os.ReadFile(filepath.Join(dir, "one x.mp3")); !bytes.Equal(now, other) {
+		t.Error("an undo that was asked again touched the song")
+	}
 
 	// The song is as the run left it again: the same undo finishes, and the
 	// rename before it is what Undo takes back next.
@@ -259,6 +276,64 @@ func TestAnUndoOfAnUpdate(t *testing.T) {
 	case got := <-told:
 		t.Errorf("the menu bar is told once more: %v", got)
 	default:
+	}
+}
+
+// A run that stops at a song it cannot write into: the songs written
+// before it get back what they held, no name changes, the answer says
+// why, names no file that was left with what was written, and nothing is
+// left to undo.
+func TestARunFromTheWindowThatStopsAtASong(t *testing.T) {
+	app, server, dir, _ := session(t)
+	held := copyIn(t, dir, map[string]string{"a.flac": "audio/ffmpeg.flac", "b.mp3": "audio/no-tags.mp3", "c.mp3": "audio/lame-both.mp3"})
+	var p Preview
+	call(t, server, "/api/preview", map[string]bool{"rescan": true}, &p)
+	call(t, server, "/api/select", selectRequest{Op: "all", Scan: p.Scan}, &p)
+	call(t, server, "/api/chain", chainOf(stepList{
+		{"type": "set_tag", "field": "audio.title", "text": "{name} live"},
+		{"type": "add_prefix", "text": "new "},
+	}), &p)
+	if p.Updates != 3 || p.Changes != 3 || !p.CanRename {
+		t.Fatalf("the list: %d updates, %d changes, can rename %v", p.Updates, p.Changes, p.CanRename)
+	}
+	// The list is made, and then the last song is no song any more.
+	spoiled := []byte("not a song at all")
+	if err := os.WriteFile(filepath.Join(dir, "c.mp3"), spoiled, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var done struct {
+		Report struct {
+			Renamed    int  `json:"renamed"`
+			Updated    int  `json:"updated"`
+			RolledBack bool `json:"rolled_back"`
+			Problems   []struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			} `json:"problems"`
+		} `json:"report"`
+		Unrestored []Unrestored `json:"unrestored"`
+		Preview    Preview      `json:"preview"`
+	}
+	call(t, server, "/api/rename", map[string]int{"revision": p.Revision}, &done)
+	if len(done.Report.Problems) != 1 || done.Report.Problems[0].Code != "tags.failed" || !strings.HasPrefix(done.Report.Problems[0].Message, "Cannot write the tags of c.mp3: ") ||
+		!done.Report.RolledBack || done.Report.Renamed != 0 || done.Report.Updated != 0 {
+		t.Errorf("the run: %+v", done.Report)
+	}
+	// A list, though an empty one: the page asks how long it is.
+	if done.Unrestored == nil || len(done.Unrestored) != 0 {
+		t.Errorf("the files left with what was written: %#v", done.Unrestored)
+	}
+	if done.Preview.CanUndo || done.Preview.UndoUpdates || app.UndoUpdates() {
+		t.Errorf("after the run: can undo %v, an update %v", done.Preview.CanUndo, done.Preview.UndoUpdates)
+	}
+	if got := onDisk(t, dir); got != "a.flac b.mp3 c.mp3" {
+		t.Errorf("on disk: %s", got)
+	}
+	held["c.mp3"] = spoiled
+	for name, before := range held {
+		if now, err := os.ReadFile(filepath.Join(dir, name)); err != nil || !bytes.Equal(now, before) {
+			t.Errorf("%s after the run: %d bytes, were %d: %v", name, len(now), len(before), err)
+		}
 	}
 }
 

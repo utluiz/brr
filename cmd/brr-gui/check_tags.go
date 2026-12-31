@@ -37,13 +37,18 @@ func (h *hands) tagsStep() step {
 		}
 		front := func() { t.read(`(window.dispatchEvent(new Event("focus")), "")`) }
 		// undoSays waits for Undo to be named so: the button of the window, and the entry of the Actions menu,
-		// which the session tells of it. The bar itself is read where the check can read one.
+		// which the session tells of it. The check has a menu bar where its real clicks and menus are tried,
+		// on macOS: there the entry is read, and the bar itself.
 		undoSays := func(what, name, tip string) {
 			t.expect(what+": the Undo button", fmt.Sprintf(`const b = document.querySelector("#undo");
 				return [b.textContent.trim() === %q && b.title.startsWith(%q), "it says " + b.textContent + ", and as a tip: " + b.title];`, name, tip))
+			menu := h.s.app.Menu.GetApplicationMenu()
+			if menu == nil {
+				return
+			}
 			for deadline := time.Now().Add(patience); ; time.Sleep(20 * time.Millisecond) {
-				menu, shown := h.s.app.Menu.GetApplicationMenu(), menuBar()
-				if menu != nil && menu.FindByLabel(name) != nil && (shown == "" || strings.Contains(shown, name)) {
+				shown := menuBar()
+				if menu.FindByLabel(name) != nil && (shown == "" || strings.Contains(shown, name)) {
 					return
 				}
 				if time.Now().After(deadline) {

@@ -90,7 +90,7 @@ Everything runs on a Mac through one entry point, `mise run <task>`; mise pins t
 | Task | Does | State |
 |---|---|---|
 | `dev` | CLI from source | Built |
-| `gui` | App window from source | Built |
+| `gui` | App window from source, with the CLI built beside it | Built |
 | `gui:browser` | The pages in a browser, no window; an edit shows on reload | Built |
 | `test` | Engine, panels, app and CLI tests on this machine | Built |
 | `test:window` | The hidden app window, used as a person would: scripted pages, then real clicks, keys, context menus, menu bar and shortcuts; pictures in `dist/check/` | Built; real input and pictures on macOS only |
@@ -121,14 +121,14 @@ One pair of programs runs on any distribution that has glibc, GTK 4.8 and WebKit
 |---|---|
 | Build | Cross-compiled on a Mac, or built on a Linux machine. No C compiler: Wails' `purego` build loads GTK 4 and WebKitGTK when the app starts |
 | Tested on | Ubuntu 26.04 and 24.04 in Docker: `mise run test:linux`, and `UBUNTU=24.04 mise run test:linux`. The [workflows](../../README.md#on-github) run the same on both, and install the `.deb` |
-| `.deb` | Ubuntu 24.04 and Debian 12, or later. The app, the CLI, the entry in the list of apps, the icons, an AppArmor profile |
+| `.deb` | Ubuntu 24.04 and Debian 12, or later. The app, the CLI, the entry in the list of apps, the icons, an AppArmor profile, the [entry in the right-click menu of Files](../architecture.md#from-outside-the-window) |
 | `.tar.gz` | Fedora 38, Arch, openSUSE and others. `README.txt` inside names the packages to install |
 | Not supported | Ubuntu 22.04 and older, which have no WebKitGTK 6.0. Distributions on musl, such as Alpine: only the CLI runs there |
 
 - **AppArmor:** Ubuntu 23.10 and later deny user namespaces, which the web view's sandbox needs, to a program without a profile that allows them: the app stops as it starts. The `.deb` installs the profile. A copy from the `.tar.gz`, or a run from source, needs `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 - **On a Linux machine** `dev`, `gui`, `gui:browser`, `test`, `check`, `test:window` and `package:local` work. The tests of the screen and the window check need one: `xvfb-run -a dbus-run-session -- mise run test:window`. `build` and `package` need a Mac.
 - **What the system provides** ([`platform_linux.go`](../../platform/platform_linux.go), [`gui/xdg.go`](../../gui/xdg.go)): icons from the desktop's icon theme; Show in File Manager and Properties from the file manager, over D-Bus; Open With from the desktop's portal; files on the clipboard in the forms that GNOME and KDE read; light or dark from the portal; the language from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`; the home's folders under the names of the system's language; mounted disks and network shares.
-- **Limits:** no preview of a file, and no date a file was made. On Wayland the window's size is kept, its place is not. The View menu shows no keys beside the modes; the keys work. Nothing has run on a Wayland desktop or on KDE. No rpm, Flatpak or AppImage.
+- **Limits:** no preview of a file, and no date a file was made. The entry in the right-click menu is for Files (Nautilus) alone, and shows once Files has started again: a new session, or `nautilus -q`. On Wayland the window's size is kept, its place is not. The View menu shows no keys beside the modes; the keys work. Nothing has run on a Wayland desktop or on KDE. No rpm, Flatpak or AppImage.
 
 CI: GitHub (in use), Bitbucket or a self-hosted runner only needs to call `mise run check` and `mise run package`. macOS packaging and signing need a Mac runner on any of them.
 
@@ -139,8 +139,8 @@ CI: GitHub (in use), Bitbucket or a self-hosted runner only needs to call `mise 
 | Step | How | Note |
 |---|---|---|
 | One macOS program for Intel and Apple Silicon | Joined in Go | Apple's `lipo` is not needed |
-| `brr.app` | Written in Go: `Info.plist`, program, [icon](#icons), notices | The oldest macOS it claims is read from the programs (13.0 with Go 1.27) |
-| Signature | `codesign`, ad hoc | No certificate. Makes the bundle valid, not trusted: see [Signing](#signing) |
+| `brr.app` | Written in Go: `Info.plist`, program, the CLI in `Contents/Helpers`, [icon](#icons), notices | The oldest macOS it claims is read from the programs (13.0 with Go 1.27) |
+| Signature | `codesign`, ad hoc: the CLI inside the app, then the app | No certificate. Makes the bundle valid, not trusted: see [Signing](#signing) |
 | Disk image | `hdiutil` | The app beside a shortcut to Applications. The mounted volume wears the app's icon |
 | Zips, `SHA256SUMS` | Written in Go | |
 | Linux `.deb` and `.tar.gz` | Written in Go ([`linux.go`](../../tools/pack/linux.go)) | Neither `dpkg` nor `tar` is needed |
@@ -157,6 +157,24 @@ Not built:
 | `sign` | A certificate ([Signing](#signing)) |
 
 Listing in package managers (own Homebrew tap, winget) is optional and can come later. Alternatives not used: Wails' own `wails3 package` and [goreleaser](https://goreleaser.com/quick-start/); both would add a tool for what is a short Go program.
+
+### The CLI on the path
+
+No download but the `.deb` runs a step at install time: a disk image is dragged, a zip unpacked. So the app brings the CLI with it and offers **Command Line Tool…** in its menu (the application menu on macOS, Help elsewhere). Nothing changes before Install is chosen, the dialog shows the command that does the same by hand, and Remove takes it back. [`platform/clitool`](../../platform/clitool/clitool.go)
+
+| Download | The CLI comes as | Install does | Asks for |
+|---|---|---|---|
+| macOS disk image | `brr.app/Contents/Helpers/brr` | A link at `/usr/local/bin/brr`. `/etc/paths` names that folder, so every terminal searches it | An administrator's password, in the system's own dialog, where the folder is the system's (most Macs) |
+| Windows zip | `bin\brr.exe`, beside the app | The folder goes first in the `Path` variable of the user's account (`HKCU\Environment`), and running programs are told, so a new terminal has it | Nothing |
+| Linux `.tar.gz` | `brr`, beside `brr-gui` | A link at `~/.local/bin/brr`. Where that folder is not on the path, the dialog gives the line for the file of the user's shell | Nothing |
+| Linux `.deb` | `/usr/bin/brr` | Nothing: the package put it on the path. The dialog says so | |
+
+- **Nothing is copied.** The link, or the path, leads to the CLI where the app keeps it, so a later version of the app brings a later CLI. An app that moves leaves a link to nothing: the dialog offers Install again.
+- **What is not the app's is left alone.** A link to another copy of the CLI is pointed at this one when Install is chosen; a file of that name that is no link stays, and the dialog says so. On Windows only the app's own folder is added or removed, and the other entries of `Path` stay as written.
+- **An app on its disk image gets no link:** the dialog asks to move it into Applications first.
+- **No shell profile is edited.** Alternatives not used: a macOS `.pkg` or a Windows installer, which could do the step at install time (neither is built); a line in `~/.zshrc` or `~/.bashrc`, which changes a file of the user's and holds for one shell.
+- **Tested:** the link on macOS and Ubuntu, in a folder of the test's own; the steps on `Path` on every system, against a variable kept in memory, and on Windows against the registry, under a key of the test's own; the dialog in the window check on macOS and Linux, in the words of each system; the place of the CLI in each download, in the tests of `tools/pack`.
+- **Not verified:** the password dialog of macOS, which no test opens; whether macOS asks again before it runs the CLI of an app that was downloaded and is not notarised ([Signing](#signing)); the menu entry and the dialog on a Windows machine, where the window check does not run.
 
 ## Icons
 
@@ -220,6 +238,7 @@ cmd/brr/           CLI
 panels/            panel state ⇄ chain
 gui/               session, JSON API, pages (one folder per UI mode)
 platform/          OS calls for the file list: icons, file manager, clipboard (cgo on macOS, syscalls on Windows, GTK and D-Bus on Linux)
+platform/clitool/  the CLI on the path: a link on macOS and Linux, the Path variable on Windows
 cmd/brr-gui/       Wails shell
 ai/                AI assist: prompt, providers, pinned downloads; its tests use a stand-in model
 regexlib/          the pattern editor's library: library.json, its search, and sources/ with the collections it is built from

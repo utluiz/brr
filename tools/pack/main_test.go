@@ -6,15 +6,20 @@ import (
 	"crypto/sha256"
 	"debug/macho"
 	"encoding/binary"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"brr/gui"
+	"brr/platform/clitool"
 )
 
 // must stops the test when a step of its setup fails.
@@ -87,19 +92,38 @@ func TestUniversal(t *testing.T) {
 	}
 }
 
-func TestBundleCarriesTheIcon(t *testing.T) {
+func TestBundleCarriesTheIconAndTheCLI(t *testing.T) {
 	dir := t.TempDir()
 	notice, icon := filepath.Join(dir, "notices"), filepath.Join(dir, "icon.icns")
 	must(t, os.WriteFile(notice, []byte("licences"), 0o644))
 	must(t, os.WriteFile(icon, []byte("icns, the picture"), 0o644))
 	app := filepath.Join(dir, "brr.app")
-	if err := bundle(app, "1.2.3", "com.acme.brr", "13.0", notice, icon, program(t, "arm", macho.CpuArm64, 0)); err != nil {
+	programs, tools := []string{program(t, "app", macho.CpuArm64, 0)}, []string{program(t, "cli", macho.CpuArm64, 0)}
+	if err := bundle(app, "1.2.3", "com.acme.brr", "13.0", notice, icon, programs, tools); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(filepath.Join(app, "Contents/Resources/AppIcon.icns")); string(got) != "icns, the picture" {
 		t.Errorf("the icon in the bundle is %q", got)
 	}
-	err := bundle(app, "1.2.3", "com.acme.brr", "13.0", notice, filepath.Join(dir, "missing"), program(t, "arm", macho.CpuArm64, 0))
+	// The app's menu finds the CLI where the bundle keeps it: Command Line Tool….
+	tool, found := clitool.Beside(filepath.Join(app, "Contents/MacOS/brr"))
+	if got, _ := os.ReadFile(tool); !found || !strings.HasSuffix(tool, "brr.app/Contents/Helpers/brr") || !strings.HasSuffix(string(got), "content of cli") {
+		t.Errorf("the CLI of the bundle: found %v at %q, holding %q", found, tool, got)
+	}
+	if info, err := os.Stat(tool); err != nil || info.Mode()&0o111 == 0 {
+		t.Errorf("the CLI of the bundle cannot be run: %v", err)
+	}
+	// What Finder calls the app's service is there for each language but English.
+	for _, language := range gui.Languages[2:] {
+		file := filepath.Join(app, "Contents/Resources", language.ID+".lproj", "ServicesMenu.strings")
+		if got, _ := os.ReadFile(file); !bytes.Equal(got, serviceNames(language.ID)) || len(got) == 0 {
+			t.Errorf("%s is %q", file, got)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(app, "Contents/Resources", gui.English+".lproj")); err == nil {
+		t.Error("English has a table of its own: Info.plist has its words")
+	}
+	err := bundle(app, "1.2.3", "com.acme.brr", "13.0", notice, filepath.Join(dir, "missing"), programs, tools)
 	if err == nil || !strings.Contains(err.Error(), "mise run icons") {
 		t.Errorf("a missing icon should point at the icons task, got %v", err)
 	}
@@ -160,8 +184,12 @@ func TestPackLocal(t *testing.T) {
 			t.Errorf("Info.plist lacks %s", want)
 		}
 	}
-	if got := strings.Join(signed, " "); got != "brr brr.app" {
+	// The CLI in the app is signed before the app, whose signature covers it.
+	if got := strings.Join(signed, " "); got != "brr brr brr.app" {
 		t.Errorf("signed: %s", got)
+	}
+	if got, _ := os.ReadFile(filepath.Join(local, "brr.app/Contents/Helpers/brr")); !strings.HasSuffix(string(got), "content of cli") {
+		t.Errorf("the CLI in the app is %q", got)
 	}
 	if got, _ := os.ReadFile(filepath.Join(dist, "release", "brr-1.0.0-macos.dmg")); string(got) != "a download" {
 		t.Errorf("the downloads were touched: %q", got)
@@ -231,10 +259,73 @@ func TestInfoPlist(t *testing.T) {
 		"NSNetworkVolumesUsageDescription":  "brr lists and renames the files in the folder you choose.",
 		"NSDocumentsFolderUsageDescription": "brr lists and renames the files in the folder you choose.",
 		"NSAppleEventsUsageDescription":     "brr asks Finder to show Get Info for the items you choose.",
+		// The service: what Finder's menu calls it, the message the app
+		// answers to, the app's name as the port, and files and folders alike.
+		"default":         "Rename with brr",
+		"NSMessage":       "renameWithBrr",
+		"NSPortName":      "brr",
+		"NSSendFileTypes": "public.item",
 	} {
 		if values[key] != want {
 			t.Errorf("%s = %q, want %q", key, values[key], want)
 		}
+	}
+	// A service with no condition is listed switched off: the empty one switches it on.
+	if plist := string(infoPlist("1.2.3", "com.acme.brr", "12.0")); !strings.Contains(plist, "<key>NSRequiredContext</key>\n\t\t\t<dict/>") {
+		t.Errorf("the service sets no condition, so macOS would list it switched off:\n%s", plist)
+	}
+}
+
+// Finder shows the app's service in the system's language: for each
+// language of the app but English, the bundle has a table in which macOS
+// finds the words by the English ones of Info.plist.
+func TestTheServiceIsNamedInEveryLanguage(t *testing.T) {
+	english := gui.Entry(gui.English)
+	if plist := string(infoPlist("1.2.3", "com.acme.brr", "12.0")); !strings.Contains(plist, "<key>default</key>\n\t\t\t\t<string>"+english+"</string>") {
+		t.Fatalf("Info.plist does not call the service %q", english)
+	}
+	if len(gui.Languages[2:]) == 0 {
+		t.Fatal("the app has no language but English")
+	}
+	for _, language := range gui.Languages[2:] {
+		table := serviceNames(language.ID)
+		var read struct {
+			Keys   []string `xml:"dict>key"`
+			Values []string `xml:"dict>string"`
+		}
+		if err := xml.Unmarshal(table, &read); err != nil {
+			t.Fatalf("%s: %v\n%s", language.ID, err, table)
+		}
+		if want := gui.Entry(language.ID); len(read.Keys) != 1 || len(read.Values) != 1 || read.Keys[0] != english || read.Values[0] != want {
+			t.Errorf("%s: the table says %q for %q, want %q for %q", language.ID, read.Values, read.Keys, want, english)
+		}
+		if runtime.GOOS != "darwin" {
+			continue // plutil is a tool of macOS
+		}
+		// macOS itself reads the table, and finds the same in it.
+		file := filepath.Join(t.TempDir(), servicesTable)
+		must(t, os.WriteFile(file, table, 0o644))
+		out, err := exec.Command("plutil", "-convert", "json", "-o", "-", file).Output()
+		if err != nil {
+			t.Errorf("%s: plutil cannot read the table: %v\n%s", language.ID, err, out)
+			continue
+		}
+		var seen map[string]string
+		if err := json.Unmarshal(out, &seen); err != nil || len(seen) != 1 || seen[english] != gui.Entry(language.ID) {
+			t.Errorf("%s: macOS reads the table as %s (%v)", language.ID, out, err)
+		}
+	}
+}
+
+// macOS itself reads the plist: its own tool finds nothing wrong with it.
+func TestInfoPlistIsOneThatMacOSReads(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("plutil is a tool of macOS")
+	}
+	file := filepath.Join(t.TempDir(), "Info.plist")
+	must(t, os.WriteFile(file, infoPlist("1.2.3", "com.acme.brr", "12.0"), 0o644))
+	if out, err := exec.Command("plutil", "-lint", file).CombinedOutput(); err != nil {
+		t.Errorf("plutil -lint: %v\n%s", err, out)
 	}
 }
 
@@ -276,6 +367,76 @@ func TestZipAndChecksums(t *testing.T) {
 	list, _ := os.ReadFile(filepath.Join(dir, "SHA256SUMS"))
 	if want := fmt.Sprintf("%x  tool\n", sha256.Sum256([]byte("#!/bin/sh\n"))); !strings.HasPrefix(string(list), want) {
 		t.Errorf("SHA256SUMS starts %q, want %q", list, want)
+	}
+}
+
+// The app's download for Windows holds the CLI in a folder of its own,
+// where the app looks for it: both programs are named brr.exe.
+func TestWindowsDownloads(t *testing.T) {
+	dist := t.TempDir()
+	release, noticesPath := filepath.Join(dist, "release"), filepath.Join(dist, notices)
+	must(t, os.MkdirAll(release, 0o755))
+	must(t, os.WriteFile(noticesPath, []byte("licences"), 0o644))
+	if err := packWindows(release, dist, "1.2.3", noticesPath); err == nil {
+		t.Error("with nothing built the downloads should not be made")
+	}
+	for _, w := range windows {
+		must(t, os.MkdirAll(filepath.Join(dist, w.dir), 0o755))
+		must(t, os.WriteFile(filepath.Join(dist, w.dir, "brr-gui.exe"), []byte("the app for "+w.label), 0o755))
+		must(t, os.WriteFile(filepath.Join(dist, w.dir, "brr.exe"), []byte("the cli for "+w.label), 0o755))
+	}
+	if err := packWindows(release, dist, "1.2.3", noticesPath); err != nil {
+		t.Fatal(err)
+	}
+	// held lists what a zip holds, in its order, and unpacks it.
+	held := func(name string) (string, string) {
+		t.Helper()
+		archive, err := zip.OpenReader(filepath.Join(release, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer archive.Close()
+		dir := t.TempDir()
+		var names []string
+		for _, f := range archive.File {
+			names = append(names, f.Name)
+			in, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := io.ReadAll(in)
+			in.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			must(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, filepath.FromSlash(f.Name))), 0o755))
+			must(t, os.WriteFile(filepath.Join(dir, filepath.FromSlash(f.Name)), data, 0o644))
+		}
+		return strings.Join(names, ", "), dir
+	}
+	text := func(parts ...string) string {
+		data, _ := os.ReadFile(filepath.Join(parts...))
+		return string(data)
+	}
+	for _, w := range windows {
+		names, dir := held("brr-1.2.3-windows-" + w.label + ".zip")
+		if want := "brr.exe, bin/brr.exe, " + notices; names != want {
+			t.Errorf("the app's zip for %s holds %q, want %q", w.label, names, want)
+		}
+		// The tool lies where clitool.Beside looks, from the app's program.
+		if app, tool := text(dir, "brr.exe"), text(dir, clitool.InFolder, "brr.exe"); app != "the app for "+w.label || tool != "the cli for "+w.label {
+			t.Errorf("the app's zip for %s: brr.exe is %q, %s\\brr.exe is %q", w.label, app, clitool.InFolder, tool)
+		}
+		if got := text(dir, notices); got != "licences" {
+			t.Errorf("the app's zip for %s: the notices are %q", w.label, got)
+		}
+		names, dir = held("brr-cli-1.2.3-windows-" + w.label + ".zip")
+		if want := "brr.exe, " + notices; names != want || text(dir, "brr.exe") != "the cli for "+w.label {
+			t.Errorf("the CLI's zip for %s holds %q, want %q; brr.exe is %q", w.label, names, want, text(dir, "brr.exe"))
+		}
+	}
+	if left, _ := os.ReadDir(release); len(left) != 2*len(windows) {
+		t.Errorf("%d downloads were made, want %d", len(left), 2*len(windows))
 	}
 }
 

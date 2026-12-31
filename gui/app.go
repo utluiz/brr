@@ -230,6 +230,9 @@ type App struct {
 	// scanned pages are read with them. Without ReadText the pages do not
 	// offer the tokens that need it. See pages.go.
 	ReadText, ReadTextWell core.TextReader
+	// CLI, if set, is the command line tool that came with the app: the
+	// menu's Command Line Tool… has a terminal find it. See cli.go.
+	CLI CLI
 
 	mu       sync.Mutex
 	stateDir string

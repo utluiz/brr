@@ -1911,6 +1911,10 @@
     "defaultMessage": "Check for Updates…",
     "description": "Entry of the app's own menu on a Mac, of the Help menu elsewhere; asks whether a later version of the app has been released, and opens a dialog that says so."
   },
+  "menu.app.cli": {
+    "defaultMessage": "Command Line Tool…",
+    "description": "Entry of the app's own menu on a Mac, of the Help menu elsewhere; opens the dialog that makes brr, the app's program for the terminal, answer to its name there."
+  },
   "menu.app.hide": {
     "defaultMessage": "Hide brr",
     "description": "The system's entry of the app's own menu on a Mac; hides the app's window; brr is the app's name, kept as it is."
@@ -2075,6 +2079,10 @@
     "defaultMessage": "Create Rules with AI…",
     "description": "Entry of the File menu; opens the dialog where a request in plain words becomes rules, written by an AI model."
   },
+  "menu.file.explorer": {
+    "defaultMessage": "Show in Explorer's Right-Click Menu",
+    "description": "Entry of the File menu on Windows, with a mark when it is on; it adds an entry for the app to the menu that Windows Explorer shows on a right click of a file or a folder, and choosing it again takes that entry away. Explorer is the file manager of Windows."
+  },
   "menu.file.import_export": {
     "defaultMessage": "Import / Export Rules…",
     "description": "Entry of the File menu; opens the dialog that shows the rules as text, to copy out or to paste in."
@@ -2089,7 +2097,7 @@
   },
   "menu.help": {
     "defaultMessage": "Help",
-    "description": "Title of the Help menu of the menu bar on Windows and Linux; it holds Check for Updates… and About brr."
+    "description": "Title of the Help menu of the menu bar on Windows and Linux; it holds Command Line Tool…, Check for Updates… and About brr."
   },
   "menu.view": {
     "defaultMessage": "View",
@@ -2910,6 +2918,10 @@
   "reason.tag.number": {
     "defaultMessage": "a track or a disc is a number, such as 3 or 3/12",
     "description": "Why a rule cannot write the number of a track or of a disc into a file's tags: the text it was given is no such number. 3/12 is the third of twelve."
+  },
+  "reason.tag.undo_damaged": {
+    "defaultMessage": "what was kept for its undo cannot be read",
+    "description": "Why an undo leaves a file as it is, after a colon: the app kept what the file held before its tags were written, and what it kept is damaged or was kept by an earlier version of the app."
   },
   "reason.tag.unrestored": {
     "defaultMessage": "what it held before does not come out as it was",
@@ -4651,6 +4663,22 @@
     "defaultMessage": "Stopped.",
     "description": "Shown in the AI dialog after the Stop button ends the model's work before it answers."
   },
+  "session.cli.install.failed": {
+    "defaultMessage": "The command line tool could not be installed: {reason}",
+    "description": "Shown in the command line tool dialog when Install did not work; {reason} is what the system said, in its own words."
+  },
+  "session.cli.install.why": {
+    "defaultMessage": "brr wants to put a link to its command line tool in {folder}.",
+    "description": "Shown by macOS in the dialog that asks for an administrator's password, after Install is chosen in the command line tool dialog; brr is the app's name, {folder} the folder the link goes in, such as /usr/local/bin."
+  },
+  "session.cli.remove.failed": {
+    "defaultMessage": "The command line tool could not be removed: {reason}",
+    "description": "Shown in the command line tool dialog when Remove did not work; {reason} is what the system said, in its own words."
+  },
+  "session.cli.remove.why": {
+    "defaultMessage": "brr wants to remove the link to its command line tool from {folder}.",
+    "description": "Shown by macOS in the dialog that asks for an administrator's password, after Remove is chosen in the command line tool dialog; brr is the app's name, {folder} the folder the link is in, such as /usr/local/bin."
+  },
   "session.export.unknown_action": {
     "defaultMessage": "This version has no action called {action}, so these rules cannot be written as a command. Show them as a config file (YAML) instead",
     "description": "Shown in the import/export dialog in place of a command when a rule is of a type this version does not have; {action} is the type's name."
@@ -4887,6 +4915,82 @@
     "defaultMessage": "Working…",
     "description": "Shown under the loader while the window waits for the app and there is nothing more to say."
   },
+  "shell.cli.absent.link": {
+    "defaultMessage": "Install puts a link to the command line tool at {place}, where a terminal finds it. Nothing else changes.",
+    "description": "Sentences under the heading of the command line tool dialog on a Mac and on Linux, before Install is chosen; Install is the dialog's button, {place} the full path of the link."
+  },
+  "shell.cli.absent.path": {
+    "defaultMessage": "Install adds the folder of the command line tool, {place}, to the Path variable of your account, where a terminal finds it. Nothing else changes.",
+    "description": "Sentences under the heading of the command line tool dialog on Windows, before Install is chosen; Install is the dialog's button, {place} the folder of the tool, Path the name of the variable of Windows."
+  },
+  "shell.cli.admin": {
+    "defaultMessage": "macOS asks for an administrator's password, because that folder belongs to the system.",
+    "description": "Sentence added in the command line tool dialog on a Mac, before Install is chosen, when the folder the link goes in can only be changed by an administrator."
+  },
+  "shell.cli.adrift": {
+    "defaultMessage": "Move brr to Applications first",
+    "description": "Heading of the command line tool dialog on a Mac when the app runs from its disk image; brr is the app's name, Applications the folder of macOS for apps."
+  },
+  "shell.cli.adrift.says": {
+    "defaultMessage": "The app is running from its disk image, or from a temporary copy that macOS made, so a link to its tool would not last. Drag brr into the Applications folder, open it from there and choose Command Line Tool… again.",
+    "description": "Sentences under the heading of the command line tool dialog on a Mac when the app runs from its disk image; brr is the app's name, Command Line Tool… the entry of the menu."
+  },
+  "shell.cli.copy": {
+    "defaultMessage": "Copy",
+    "description": "Button of the command line tool dialog, beside a command, a folder or a line of a file; copies that text to the clipboard."
+  },
+  "shell.cli.elsewhere": {
+    "defaultMessage": "The link at {place} leads to another copy of the tool, {other}. Install points it at the one that came with this app.",
+    "description": "Sentences under the heading of the command line tool dialog when a link already answers to brr and leads to the tool of another copy of the app; {place} is the full path of the link, {other} where it leads; Install is the dialog's button."
+  },
+  "shell.cli.hand.link": {
+    "defaultMessage": "Or run this in a terminal:",
+    "description": "Sentence of the command line tool dialog on a Mac and on Linux, over the command that does by hand what Install does."
+  },
+  "shell.cli.hand.path": {
+    "defaultMessage": "Or add that folder to Path by hand: search the Start menu for “environment variables” and edit the ones of your account.",
+    "description": "Sentence of the command line tool dialog on Windows, over the folder to copy; says how to do by hand what Install does; Path is the name of the variable of Windows."
+  },
+  "shell.cli.install": {
+    "defaultMessage": "Install",
+    "description": "Main button of the command line tool dialog; has a terminal find brr, the app's program for the terminal, as the sentence above it says."
+  },
+  "shell.cli.offer": {
+    "defaultMessage": "Use brr in a terminal",
+    "description": "Heading of the command line tool dialog, which Command Line Tool… of the menu opens, while a terminal does not find the tool; brr is the name of the app and of its program for the terminal."
+  },
+  "shell.cli.profile": {
+    "defaultMessage": "Terminals may not search {folder} yet. Many systems add it at the next login; if brr is still not found then, add this line to {file}:",
+    "description": "Sentence of the command line tool dialog on Linux, over a line to copy, when the folder of the tool or of its link is not on the path of terminals; {folder} is that folder, brr what is typed, {file} the file of the user's shell, such as ~/.bashrc."
+  },
+  "shell.cli.ready": {
+    "defaultMessage": "brr is ready in a terminal",
+    "description": "Heading of the command line tool dialog when a terminal finds the tool; brr is the name of the app and of its program for the terminal."
+  },
+  "shell.cli.ready.fixed": {
+    "defaultMessage": "Type brr in a terminal window. The tool is at {tool}, where it was installed with the app.",
+    "description": "Sentences under the heading of the command line tool dialog when the tool was installed by the app's package and nothing is left to do; brr is what is typed, {tool} the full path of the tool."
+  },
+  "shell.cli.ready.link": {
+    "defaultMessage": "Type brr in a new terminal window. The link at {place} leads to the tool that came with this app.",
+    "description": "Sentences under the heading of the command line tool dialog on a Mac and on Linux once Install has worked; brr is what is typed, {place} the full path of the link."
+  },
+  "shell.cli.ready.path": {
+    "defaultMessage": "Type brr in a new terminal window. The tool's folder, {place}, is in the Path variable of your account.",
+    "description": "Sentences under the heading of the command line tool dialog on Windows once Install has worked; brr is what is typed, {place} the folder of the tool, Path the name of the variable of Windows."
+  },
+  "shell.cli.remove": {
+    "defaultMessage": "Remove",
+    "description": "Button of the command line tool dialog, shown once a terminal finds the tool; takes away the link, or the folder from the Path variable, that Install made."
+  },
+  "shell.cli.taken": {
+    "defaultMessage": "Another brr is in the way",
+    "description": "Heading of the command line tool dialog when a file of another program already has the name brr where the link would go."
+  },
+  "shell.cli.taken.says": {
+    "defaultMessage": "{other} is not a link that brr made, so it is left as it is. To use the tool that came with this app, move that file away and choose Command Line Tool… again.",
+    "description": "Sentences under the heading of the command line tool dialog when a file of another program has the tool's name; {other} is the full path of that file, brr the app's name, Command Line Tool… the entry of the menu."
+  },
   "shell.confirm_update.no": {
     "defaultMessage": "Cancel",
     "description": "Button of the dialog that asks before the rules write into the files: closes it, and nothing is written or renamed."
@@ -5018,6 +5122,10 @@
   "shell.updates.open": {
     "defaultMessage": "Open Release Page",
     "description": "Button of the update dialog; opens the web page of the latest release in the browser, where the new version is downloaded."
+  },
+  "system.file_manager.entry": {
+    "defaultMessage": "Rename with brr",
+    "description": "Entry of the right-click menu of the system's file manager (Finder, Files, Explorer), for a file or a folder; it opens the app on that folder, or on the folder that holds the file; brr is the app's name, kept as it is."
   },
   "tag.album": {
     "defaultMessage": "Album",

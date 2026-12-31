@@ -150,7 +150,7 @@ The workflows in [`.github/workflows/`](.github/workflows/) call the same tasks.
 - **A window check that fails leaves its evidence:** Actions → the run → Artifacts → `window-check-<system>` holds the pictures of the steps and, for a step that failed, a picture of the window and the state of the page; on Windows, the state of the page alone ([dev loop](docs/reference/tooling.md#dev-loop)).
 - **A release publishes nothing if a step fails.** It runs on the main branch only; the "keep" option releases the number in `VERSION` unchanged.
 - **Release candidates:** a number typed in the form's version field takes the place of the choice, and one such as `1.2.0-rc.1` is a candidate, which GitHub shows as a pre-release. From a candidate, "patch" gives its release, `1.2.0`.
-- **The guide follows a release, not a candidate.** Set up once: Settings → Pages → Source: **GitHub Actions**, and the first page of the wiki, made by hand, which the release replaces. A push builds the website with the tests and publishes nothing.
+- **The guide follows a release, not a candidate.** Set up once: Settings → Pages → Source: **GitHub Actions**; Settings → General → Features → **Wikis**; and the first page of the wiki, made by hand, which the release replaces. Where the guide of a release was not published, **Re-run failed jobs** on the run of that release publishes it. A push builds the website with the tests and publishes nothing.
 - **Release notes:** the text of the form's notes field, then the commits made on the main branch since the last release, then GitHub's list of merged pull requests and contributors. For a release, the last release is the one before its candidates.
 
 ## More

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -270,7 +271,7 @@ func (h *hands) cliPageStep() step {
 		sudo := "sudo ln -sfn " + helper + " " + system
 		asks := cliLooks{Title: cliOffer, Says: fmt.Sprintf(cliToLink, system) + " macOS asks for an administrator's password, because that folder belongs to the system.",
 			Over: []string{cliByHand}, Lines: []string{sudo}, Install: true}
-		why := "install: brr wants to put a link to its command line tool in /usr/local/bin."
+		why := "install: brr wants to put a link to its command line tool in " + filepath.Dir(system) + "." // the folder, as this system writes one
 		tool.as(&clitool.Status{State: clitool.Absent, How: clitool.Link, Tool: helper, Place: system, Admin: true, ByHand: sudo, Searched: true}, clitool.ErrCancelled)
 		open()
 		t.cliShows("the dialog for a folder of the system", asks)

@@ -35,13 +35,14 @@ func (h *hands) tagsStep() step {
 		field := func(name string) string {
 			return fmt.Sprintf(`document.querySelector('#steps .step [data-name="%s"]')`, name)
 		}
+		update2 := fmt.Sprintf("%q", onButton("Update 2 Items")) // what the main button says for two songs
 		front := func() { t.read(`(window.dispatchEvent(new Event("focus")), "")`) }
-		// undoSays waits for Undo to be named so: the button of the window, and the entry of the Actions menu,
-		// which the session tells of it. The check has a menu bar where its real clicks and menus are tried,
-		// on macOS: there the entry is read, and the bar itself.
+		// undoSays waits for Undo to be named so: the button of the window, as a button of this system
+		// shows a label, and the entry of the Actions menu, which the session tells of it. The check has
+		// a menu bar on macOS and on Windows: there the entry is read, and the bar itself.
 		undoSays := func(what, name, tip string) {
 			t.expect(what+": the Undo button", fmt.Sprintf(`const b = document.querySelector("#undo");
-				return [b.textContent.trim() === %q && b.title.startsWith(%q), "it says " + b.textContent + ", and as a tip: " + b.title];`, name, tip))
+				return [b.textContent.trim() === %q && b.title.startsWith(%q), "it says " + b.textContent + ", and as a tip: " + b.title];`, onButton(name), tip))
 			menu := h.s.app.Menu.GetApplicationMenu()
 			if menu == nil {
 				return
@@ -119,7 +120,7 @@ func (h *hands) tagsStep() step {
 		t.expect("what the step writes, in the list", `const song = `+row("zz_song")+`, tune = `+row("zz_tune")+`;
 			return [song.querySelector(".tags")?.textContent === "Title: empty → zz_song" && tune.querySelector(".tags")?.textContent === "Title: Old title → zz_tune" &&
 				song.cells[5].textContent === "→ Update" && song.cells[1].textContent.startsWith("zz_song.flac") && !!tune.querySelector(".tags del") && !!tune.querySelector(".tags ins") &&
-				`+button+`.textContent.trim() === "Update 2 Items" && !`+button+`.disabled && `+counts+`.includes("2 to update") && !`+counts+`.includes("rename") &&
+				`+button+`.textContent.trim() === `+update2+` && !`+button+`.disabled && `+counts+`.includes("2 to update") && !`+counts+`.includes("rename") &&
 				document.querySelector("#steps .step .result").textContent === "2 updated", `+stands+` + "; the step says " + document.querySelector("#steps .step .result").textContent];`)
 		t.picture("tags-update.png")
 
@@ -133,7 +134,7 @@ func (h *hands) tagsStep() step {
 		t.picture("tags-confirm.png")
 		click(`document.querySelector("#confirm-skip")`) // ticked, and then cancelled: it is not kept
 		click(`document.querySelector("#confirm-no")`)
-		t.expect("a click on Cancel", `return [!`+dialog+`.open && `+button+`.textContent.trim() === "Update 2 Items" && !/Updated/.test(`+footer+`), `+stands+`];`)
+		t.expect("a click on Cancel", `return [!`+dialog+`.open && `+button+`.textContent.trim() === `+update2+` && !/Updated/.test(`+footer+`), `+stands+`];`)
 		t.settle()
 		held("after Cancel", map[string]string{"zz_song.flac": "", "zz_tune.mp3": ""})
 
@@ -157,7 +158,7 @@ func (h *hands) tagsStep() step {
 
 		// Another title: the files are written at once, with no question.
 		t.read(`(() => { const f = ` + field("text") + `; f.focus(); f.value = "{name} live"; f.dispatchEvent(new Event("input", { bubbles: true })); return ""; })()`)
-		t.expect("another text for the title", `return [`+row("zz_song")+`.querySelector(".tags")?.textContent === "Title: zz_song → zz_song live" && `+button+`.textContent.trim() === "Update 2 Items" && !`+button+`.disabled, `+stands+`];`)
+		t.expect("another text for the title", `return [`+row("zz_song")+`.querySelector(".tags")?.textContent === "Title: zz_song → zz_song live" && `+button+`.textContent.trim() === `+update2+` && !`+button+`.disabled, `+stands+`];`)
 		click(button)
 		t.expect("Update with Do not ask again kept", `return [!`+dialog+`.open && `+footer+`.startsWith("Updated 2 files.") && `+button+`.disabled, `+stands+` + (`+dialog+`.open ? "; the question is open" : "")];`)
 		held("after the second Update", map[string]string{"zz_song.flac": "TITLE=zz_song live", "zz_tune.mp3": "zz_tune live"})

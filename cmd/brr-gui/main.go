@@ -270,11 +270,27 @@ func newShell(session *gui.App, pages fs.FS, hidden bool, wrap func(http.Handler
 	return s
 }
 
-// switchMode shows another mode. The rules stay: they live in the session.
-func (s *shell) switchMode(id string) {
-	if s.session.SetMode(id) {
-		s.window.SetURL(gui.ModeURL(id))
+// modeWait is how long an entry of View → Mode waits for the page to go.
+const modeWait = 3 * time.Second
+
+// switchMode shows another mode, as an entry of View → Mode does. The page
+// is asked, and goes there as for its own list of the modes: it first saves
+// what it has not saved yet (modeSwitcher in shell.js). A page that the
+// shell takes away cannot be relied on to send its last changes: WebView2
+// does not let it. The rules stay: they live in the session. It reports
+// whether the session is in the mode: a page that is still loading does
+// not hear.
+func (s *shell) switchMode(id string) bool {
+	if s.session.Mode() == id {
+		return true
 	}
+	s.app.Event.Emit("mode-" + id)
+	for deadline := time.Now().Add(modeWait); s.session.Mode() != id; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			return false
+		}
+	}
+	return true
 }
 
 // highlight changes how the list finds what changes in a name: what the
@@ -348,18 +364,23 @@ func (s *shell) addMenus() {
 
 	// View → Mode: one entry per mode, like the modes of a calculator, in
 	// the order of their keys: Cmd+1, Cmd+2, Cmd+3. The page acts on the key
-	// (modeSwitcher in shell.js); see shortcut.
+	// and on the entry (modeSwitcher in shell.js); see shortcut and switchMode.
 	view := menu.AddSubmenu(tr("menu.view", "View", "Title of the View menu of the menu bar: the modes, the zoom, Theme, Language and Refresh; a noun, how the window looks."))
 	marks := map[string]*application.MenuItem{}
-	for _, mode := range gui.ModesByKey() {
-		marks[mode.ID] = shortcut(radio(view, named(gui.ModeTitle(mode)), mode.ID == session.Mode()), mode.Key).OnClick(func(*application.Context) { s.switchMode(mode.ID) })
-	}
-	// The window has a list of the modes too: the menu marks what it chose.
-	session.ModeChanged = func(id string) {
+	marked := func(id string) {
 		if mark := marks[id]; mark != nil {
 			mark.SetChecked(true)
 		}
 	}
+	for _, mode := range gui.ModesByKey() {
+		marks[mode.ID] = shortcut(radio(view, named(gui.ModeTitle(mode)), mode.ID == session.Mode()), mode.Key).OnClick(func(*application.Context) {
+			if !s.switchMode(mode.ID) {
+				marked(session.Mode()) // the page did not go: the mark goes back to where the app is
+			}
+		})
+	}
+	// The window has a list of the modes too: the menu marks what it chose.
+	session.ModeChanged = marked
 	view.AddSeparator()
 	zoom := func(change string) func(*application.Context) {
 		return func(*application.Context) { s.zoom(change) }

@@ -274,7 +274,7 @@ The GUI has switchable modes, like a calculator's basic, scientific and finance 
 - **A glimpse tries steps without taking them.** While the pointer rests on an action, a suggestion or a saved recipe, `/api/glimpse` says which names would differ from the list's. The session, its plan and what Rename does stay as they are. [`gui/glimpse.go`](../gui/glimpse.go)
 - **The names as of one step are a glimpse too.** Recipe asks for the chain cut after that step: resting the pointer on a step's result shows them, a click keeps them shown, and Rename waits meanwhile, as it gives the final names.
 - **One design system for every mode.** [`theme.css`](../gui/frontend/theme.css) holds the colours, the type, the sizes and the parts (field, button, panel, tree, list, popover, dialog); a mode's stylesheet only lays them out. [Design system](reference/brand.md#design-system)
-- The switcher is in the View menu (⌘1 Recipe, ⌘2 Classic; Ctrl on Windows) and the toolbar. The choice is remembered per user and is not part of the chain.
+- The switcher is in the View menu (⌘1 Recipe, ⌘2 Classic; Ctrl on Windows) and the toolbar. Either one has the page make the switch: it saves the layout that is not saved yet, then goes. The choice is remembered per user and is not part of the chain.
 - Built: **Classic** (every rule in a panel on one screen, the default) and **Recipe**, the chain of phase 6: a palette of actions, steps added with one click, options shown only on the step being worked on.
 
 ## AI assist

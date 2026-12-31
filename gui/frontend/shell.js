@@ -294,6 +294,14 @@ const shell = (() => {
       e.preventDefault();
       if (mode.id !== state.mode) go(mode.id);
     });
+    // View → Mode of the menu bar asks the page, so that it goes the same way:
+    // what is not saved yet is saved first. A page that the shell takes away
+    // does not get its last changes out of every web view.
+    import("/wails/runtime.js")
+      .then((wails) => modes.forEach((mode) => wails.Events.On("mode-" + mode.id, () => {
+        if (mode.id !== state.mode) go(mode.id);
+      })))
+      .catch(() => {});
   }
 
   /**

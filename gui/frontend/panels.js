@@ -987,9 +987,11 @@ const panelsUI = (() => {
     if (kept.width) document.documentElement.style.setProperty("--tree-w", `${kept.width}px`);
     tree.replaceChildren(...(await api("places")).map((place) => folderNode(place)));
     await reopen(tree.children);
+    // The way to the current folder may lead through a hidden folder, which
+    // no listing has: it is added here, and what was open under it opens again.
+    await showInTree(!kept.top);
     // Folders that are gone, or not on show any more, are forgotten.
     openFolders = new Set([...tree.querySelectorAll("details[open]")].map((node) => node.dataset.key));
-    await showInTree(!kept.top);
     if (kept.top || kept.left) tree.scrollTo(kept.left || 0, kept.top || 0);
     treeReady = true;
     tree.addEventListener("scroll", keepTree, { passive: true });

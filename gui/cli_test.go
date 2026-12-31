@@ -3,6 +3,7 @@ package gui
 import (
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -70,9 +71,10 @@ func TestTheCommandLineToolIsInstalledOnRequest(t *testing.T) {
 	if status := call(t, server, "/api/cli/remove", struct{}{}, &got); status != http.StatusOK || got.State != clitool.Absent || got.Error != "" {
 		t.Errorf("Remove: status %d, %+v", status, got)
 	}
+	folder := filepath.FromSlash("/usr/local/bin") // as this system writes a folder
 	want := []string{
-		"install: brr wants to put a link to its command line tool in /usr/local/bin.",
-		"remove: brr wants to remove the link to its command line tool from /usr/local/bin.",
+		"install: brr wants to put a link to its command line tool in " + folder + ".",
+		"remove: brr wants to remove the link to its command line tool from " + folder + ".",
 	}
 	if strings.Join(tool.asked, "\n") != strings.Join(want, "\n") {
 		t.Errorf("the tool was asked\n%s\nwant\n%s", strings.Join(tool.asked, "\n"), strings.Join(want, "\n"))

@@ -79,6 +79,10 @@ func TestTagsAreWrittenAndPutBack(t *testing.T) {
 		dir := t.TempDir()
 		path, undo1, undo2 := filepath.Join(dir, name), filepath.Join(dir, "undo", "1"), filepath.Join(dir, "undo", "2")
 		must(t, os.WriteFile(path, original, 0o640))
+		// What the system says the file allows: Windows knows only whether
+		// a file can be written.
+		before, err := os.Stat(path)
+		must(t, err)
 
 		if ran, err := tagsWritten(path, undo1); ran || err != nil {
 			t.Errorf("%s: before anything was written: %v, %v", name, ran, err)
@@ -101,8 +105,10 @@ func TestTagsAreWrittenAndPutBack(t *testing.T) {
 		if ran, err := tagsWritten(path, undo1); !ran || err != nil {
 			t.Errorf("%s: after the tags were written: %v, %v", name, ran, err)
 		}
-		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o640 {
-			t.Errorf("%s: the file's permissions are %v, %v", name, info.Mode().Perm(), err)
+		if info, err := os.Stat(path); err != nil {
+			t.Errorf("%s: %v", name, err)
+		} else if info.Mode().Perm() != before.Mode().Perm() {
+			t.Errorf("%s: the file's permissions are %v, they were %v", name, info.Mode().Perm(), before.Mode().Perm())
 		}
 		// What the file held besides: a cover picture, the lines and frames
 		// that are not written here.

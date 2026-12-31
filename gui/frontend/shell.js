@@ -711,14 +711,19 @@ const shell = (() => {
       { id: "shell.confirm_update.title.many", defaultMessage: "Update the content of {n} files?", description: "Plural of the title of the dialog that asks before the rules write into the files; {n} is the number of files written into." });
     $("confirm-skip").checked = false;
     return new Promise((resolve) => {
-      $("confirm-yes").onclick = () => confirmDialog.close("yes");
-      $("confirm-no").onclick = () => confirmDialog.close("no");
-      confirmDialog.onclose = () => {
-        const go = confirmDialog.returnValue === "yes";
+      // A button answers at once. The dialog's close event is not waited
+      // for: WebView2 sends it with the next picture it draws, and a window
+      // that is out of sight draws none.
+      const answer = (go) => {
         if (go && $("confirm-skip").checked) keep({ skip_update_warning: true });
+        confirmDialog.close();
         resolve(go);
       };
-      confirmDialog.returnValue = "no"; // Escape closes it too
+      $("confirm-yes").onclick = () => answer(true);
+      $("confirm-no").onclick = () => answer(false);
+      // Escape closes it too, and is a no. An event that comes while the
+      // dialog is open is that of an earlier question.
+      confirmDialog.onclose = () => { if (!confirmDialog.open) resolve(false); };
       confirmDialog.showModal();
       $("confirm-yes").focus();
     });

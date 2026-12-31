@@ -87,6 +87,7 @@ func (h *hands) tagsStep() step {
 				_ = os.Remove(filepath.Join(t.folder, name))
 			}
 			t.see(`document.querySelector("dialog[open]")?.close();
+				document.removeEventListener("close", window.checkNoClose, true);
 				if (!window.checkTagsLeft) { window.checkTagsLeft = true; shell.keep({ skip_update_warning: false }); await shell.api("reset", {}); }
 				return [true, ""];`)
 			t.settle()
@@ -102,6 +103,10 @@ func (h *hands) tagsStep() step {
 		h.s.switchMode("recipe")
 		t.expect("the Recipe mode", `return [location.pathname === "/modes/recipe/" && !!document.querySelector('.chip[data-group="Tags"]'),
 			location.pathname + "; the actions: " + [...document.querySelectorAll("#chips .chip")].map((c) => c.textContent).join(", ")];`)
+		// A dialog says that it has closed with the next picture WebView2 draws, and the hidden window
+		// of the check draws none there. The step keeps that event from the page on every system, so
+		// what goes on after a dialog is tried everywhere as Windows has it.
+		t.read(`(window.checkNoClose = (e) => e.stopImmediatePropagation(), document.addEventListener("close", window.checkNoClose, true), "")`)
 		front()
 		t.expect("two songs put in the folder", fmt.Sprintf(`return [rows().length === %d && files().includes("zz_song.flac") && files().includes("zz_tune.mp3"), "the list shows " + rows().length + " items: " + files().slice(0, 200)];`, n+2))
 		t.read(`(mouse(` + row("zz_song") + `, "mousedown"), "")`)

@@ -180,7 +180,7 @@ The picker lists them under "With a key of your own". A service gets the request
   | Claude | Name, date, whether it is active, deprecated or retired | From the client's documentation |
   | Groq, Google AI Studio | Name; Groq also a date and whether it is active | From documentation |
 
-- **Keys are kept by the system** (Keychain, Credential Manager) through [go-keyring](https://github.com/zalando/go-keyring), never in the settings, and never sent back to a page. A key is checked first, by asking the service for its list of models, which costs nothing. On macOS other programs of the same user may be able to read a saved key.
+- **Keys are kept by the system** (Keychain, Credential Manager) through [go-keyring](https://github.com/zalando/go-keyring), never in the settings, and never sent back to a page. A key is checked first, by asking the service for its list of models, which costs nothing. The key of a server of the user's own is kept for its address, path included, and is sent to no other. On macOS other programs of the same user may be able to read a saved key.
 - **A key in the environment serves where none is saved:** `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. A service that is ready this way is still not offered first.
 - **Requests go over HTTPS**, or over HTTP to this computer for a local server, and are not sent on to another address.
 - **Not in the command line.** `brr suggest` asks models on this computer only: the network client would take `brr` from 5.9 MB to about 9 MB.

@@ -19,7 +19,7 @@ macOS behaviour is tested on an APFS volume. **Windows behaviour is from documen
 | FAT disk on macOS: a name with accents is listed in a different spelling from the one that renames it | Try the other spellings when the file is there and the rename says it is not | automatic |
 | Path longer than 260 on Windows | Use long-path form; other apps may still fail | warning |
 | Folder renamed together with its contents | Deepest items first | automatic |
-| Symlinks | Rename the link, never follow | — |
+| Symlinks | Rename the link, never follow: what a link leads to is neither read for a token nor written into | error on a rule that writes a tag |
 | Two renames at once, or Undo during a rename | The second is refused: a lock file in the state folder | error |
 | Failure mid-batch (permissions, locked files) | Stop, roll back from the journal, report | error |
 | Crash mid-batch | The journal notes each step before it runs and confirms it after, and reaches the disk about once a second. Undo puts back the confirmed steps and looks in the folder for the one that was under way. After a power cut, steps of the last second can stay renamed | — |

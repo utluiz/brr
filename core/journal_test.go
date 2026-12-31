@@ -241,3 +241,14 @@ func TestUndoSaysWhenItCannotLook(t *testing.T) {
 		}
 	}
 }
+
+func TestLastJournalUsesLiteralDirectory(t *testing.T) {
+	dir := t.TempDir()
+	touch(t, dir, "a")
+	plan := scanAndPreview(t, dir, `  - {type: add_prefix, text: x}`)
+	history := filepath.Join(t.TempDir(), "[photos]")
+	report := Apply(context.Background(), &plan, ApplyOptions{JournalDir: history})
+	if !report.OK() || LastJournal(history) != report.Journal {
+		t.Fatalf("cannot find journal: %+v", report)
+	}
+}

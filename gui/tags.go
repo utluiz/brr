@@ -37,7 +37,7 @@ func (a *App) giveTags() {
 	}
 	for i := range a.input.Files {
 		entry := &a.input.Files[i]
-		if kept, ok := a.tags[entry.Path()]; ok && !entry.IsDir && kept.size == entry.Size && kept.modified.Equal(entry.ModTime) {
+		if kept, ok := a.tags[entry.Path()]; ok && !entry.IsDir && !entry.NonRegular && kept.size == entry.Size && kept.modified.Equal(entry.ModTime) {
 			entry.Contents = kept.inside
 		}
 	}

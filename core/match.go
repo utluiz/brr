@@ -43,9 +43,10 @@ type finder struct {
 	wholeWords bool
 	where      string // "anywhere", "start" or "end"
 
-	fixed *regexp2.Regexp
-	mu    sync.Mutex
-	cache map[string]*regexp2.Regexp
+	required string // a literal that every match of a fixed wildcard pattern must contain
+	fixed    *regexp2.Regexp
+	mu       sync.Mutex
+	cache    map[string]*regexp2.Regexp
 }
 
 const wordChar = `[\p{L}\p{N}\p{M}_]`
@@ -164,6 +165,26 @@ func (f *finder) source(ctx *FileCtx) (string, error) {
 func (f *finder) prepare() error {
 	if _, ok := f.text.constant(); !ok {
 		return nil
+	}
+	// A leading star can make the matcher try every suffix of a long
+	// name. Check the longest required literal first. Only use the fast
+	// path when the pattern has one fixed part and case matters.
+	if f.wildcards && !f.ignoreCase && len(f.text.parts) == 1 {
+		var literal, longest []rune
+		for _, w := range wildcardsIn(f.text.parts[0].text) {
+			if !w.wild {
+				literal = append(literal, w.r)
+				continue
+			}
+			if len(literal) > len(longest) {
+				longest = literal
+			}
+			literal = nil
+		}
+		if len(literal) > len(longest) {
+			longest = literal
+		}
+		f.required = norm.NFC.String(string(longest))
 	}
 	src, err := f.source(nil)
 	if err != nil {

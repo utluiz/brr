@@ -34,9 +34,7 @@ type Recipe struct {
 const recipeExt = ".yaml"
 
 // maxRecipeName is how long a recipe's name may be, in characters. A name
-// is a file's name, which holds 255, and the file is first written with
-// ".yaml.new" behind it: a name close to the limit failed there, with the
-// system's words for it. A hundred is more than a list of recipes shows.
+// is also a file name. A hundred is more than a list of recipes shows.
 const maxRecipeName = 100
 
 func (a *App) recipesDir() string { return filepath.Join(a.stateDir, "recipes") }
@@ -144,21 +142,7 @@ func (a *App) saveRecipe(name string, chain json.RawMessage) (kept, wrong string
 	var out bytes.Buffer
 	err := core.Save(&out, p, core.YAML)
 	if err == nil {
-		err = os.MkdirAll(a.recipesDir(), 0o755)
-	}
-	if err == nil {
-		for _, r := range a.recipes(true) {
-			if r.Name != name && strings.EqualFold(r.Name, name) {
-				_ = os.Remove(a.recipeFile(r.Name))
-			}
-		}
-		// Beside the old file first, then swapped: see write.
-		next := a.recipeFile(name) + ".new"
-		if err = os.WriteFile(next, out.Bytes(), 0o644); err == nil {
-			if err = os.Rename(next, a.recipeFile(name)); err != nil {
-				_ = os.Remove(next)
-			}
-		}
+		err = a.replaceRecipe(name, out.Bytes())
 	}
 	a.recipes(true)
 	if err != nil {
@@ -166,6 +150,43 @@ func (a *App) saveRecipe(name string, chain json.RawMessage) (kept, wrong string
 			"Error of Recipe when the steps cannot be written to a file under their name; {reason} is what the system said, left as it is.", "reason", err)
 	}
 	return name, ""
+}
+
+// Publish first, then retire the former spelling. On a case-sensitive
+// disk it is a separate entry. On other disks it can name the new file.
+func (a *App) replaceRecipe(name string, data []byte) error {
+	previous := a.recipes(true)
+	path := a.recipeFile(name)
+	if err := a.write(path, data); err != nil {
+		return err
+	}
+	for _, r := range previous {
+		if r.Name == name || !strings.EqualFold(r.Name, name) {
+			continue
+		}
+		old := a.recipeFile(r.Name)
+		before, err := os.Lstat(old)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		after, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if os.SameFile(before, after) {
+			// Some disks preserve the spelling of a replaced name.
+			err = os.Rename(old, path)
+		} else {
+			err = os.Remove(old)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *App) recipeFile(name string) string { return filepath.Join(a.recipesDir(), name+recipeExt) }

@@ -528,7 +528,7 @@ func (c *Chain) preparePages(ctx context.Context, in *Input) {
 	for i := range in.Files {
 		entry := &in.Files[i]
 		entry.page = nil
-		if entry.IsDir || !hasPageText(entry.Name) || (in.Selected != nil && !in.Selected[i]) {
+		if entry.IsDir || entry.NonRegular || !hasPageText(entry.Name) || (in.Selected != nil && !in.Selected[i]) {
 			continue
 		}
 		pages = append(pages, i)
@@ -628,7 +628,7 @@ func (n *noValue) Error() string { return n.why.Error() }
 func (ctx *FileCtx) pageNumber() (*pageCandidate, error) {
 	entry := ctx.Entry
 	switch read := entry.Page; {
-	case entry.IsDir || !hasPageText(entry.Name):
+	case entry.IsDir || entry.NonRegular || !hasPageText(entry.Name):
 		return nil, &noValue{because(Message{"reason.page.not_picture", "the file is not a picture whose text can be read", "Why a rule that uses the page number of a scanned page has no number for a file: the file is not a picture of a kind that is read, such as a JPEG, a PNG or a TIFF."})}
 	case read == nil:
 		return nil, because(Message{"reason.page.unread", "the page was not read", "Why a rule that uses the page number of a scanned page fails on a file: its picture has not been read, as when the reading was stopped."})

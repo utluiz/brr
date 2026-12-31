@@ -14,10 +14,13 @@ type FileEntry struct {
 	// Dir is the folder that holds the item, as an absolute path.
 	Dir string
 	// Name is the item's current name.
-	Name    string
-	IsDir   bool
-	Size    int64
-	ModTime time.Time
+	Name  string
+	IsDir bool
+	// NonRegular marks links, devices and pipes. They can be renamed, but
+	// their contents must never be read or written as ordinary files.
+	NonRegular bool
+	Size       int64
+	ModTime    time.Time
 	// Created and Accessed are zero where the system does not record them.
 	Created  time.Time
 	Accessed time.Time

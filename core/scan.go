@@ -57,7 +57,7 @@ func Scan(ctx context.Context, opts ScanOptions) (Input, []Problem) {
 			return
 		}
 		seen[path] = true
-		entry := FileEntry{Dir: dir, Name: info.Name(), IsDir: info.IsDir(), Size: info.Size(), ModTime: info.ModTime()}
+		entry := FileEntry{Dir: dir, Name: info.Name(), IsDir: info.IsDir(), NonRegular: !info.Mode().IsRegular() && !info.IsDir(), Size: info.Size(), ModTime: info.ModTime()}
 		entry.Created, entry.Accessed = fileTimes(info)
 		in.Files = append(in.Files, entry)
 	}

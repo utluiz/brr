@@ -29,6 +29,6 @@ In [Recipe mode](Recipe-Mode), add a **Tags** step: **Write** a text **into the 
 - **Only where the name matches** takes the text out of the name: with `^(\d+) (.+)$`, write `$2` into Title and `$1` into Track.
 - An empty text takes the tag away.
 
-**Tags that can be written:** Title, Artist, Album, Album artist, Composer, Genre, Year, Track, Disc, Beats per minute. **In:** MP3 and FLAC files.
+**Tags that can be written:** Title, Artist, Album, Album artist, Composer, Genre, Year, Track, Disc, Beats per minute. **In:** MP3 and FLAC files. A link to a song is renamed like any item, but its tags are neither read nor written: choose the song itself.
 
 A Tags step leaves the name alone. Put it before or after the steps that rename: it sees the name as the steps before it left it.

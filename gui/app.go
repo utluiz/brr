@@ -347,25 +347,36 @@ func later(p *core.Protocol) bool { return p.Version != 0 && p.Version != core.V
 func (a *App) settingsFile() string { return filepath.Join(a.stateDir, "settings.json") }
 func (a *App) rulesFile() string    { return filepath.Join(a.stateDir, "rules.json") }
 
-// write puts a file in the state folder: beside the old one first, then
-// swapped, so a run that ends halfway leaves the old file, not half of one.
-func (a *App) write(file string, data []byte) {
-	if os.MkdirAll(a.stateDir, 0o755) != nil {
-		return
+// write stages a private file in the destination directory. Each writer
+// gets its own temporary name, even when two windows save at once.
+func (a *App) write(file string, data []byte) error {
+	dir := filepath.Dir(file)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
 	}
-	next := file + ".new"
-	if os.WriteFile(next, data, 0o644) == nil {
-		if os.Rename(next, file) != nil {
-			_ = os.Remove(next)
-		}
+	next, err := os.CreateTemp(dir, ".brr-*.tmp")
+	if err != nil {
+		return err
 	}
+	if _, err = next.Write(data); err == nil {
+		err = next.Close()
+	} else {
+		next.Close()
+	}
+	if err == nil {
+		err = os.Rename(next.Name(), file)
+	}
+	if err != nil {
+		_ = os.Remove(next.Name())
+	}
+	return err
 }
 
 // saveSettings writes the settings to settings.json.
 func (a *App) saveSettings() {
 	a.settings.Folder = a.folder
 	data, _ := json.MarshalIndent(a.settings, "", "  ")
-	a.write(a.settingsFile(), append(data, '\n'))
+	_ = a.write(a.settingsFile(), append(data, '\n'))
 }
 
 // rulesJSON is the chain as it is kept between runs: a config file in
@@ -394,12 +405,16 @@ func (a *App) rulesJSON() []byte {
 // replace them for good, so the file is kept first, as rules.json.bak.
 func (a *App) keepRules() {
 	if data := a.rulesJSON(); !bytes.Equal(data, a.rules) {
-		a.rules = data
 		if a.strange {
-			_ = os.Rename(a.rulesFile(), a.rulesFile()+".bak")
+			original, err := os.ReadFile(a.rulesFile())
+			if err != nil || a.write(a.rulesFile()+".bak", original) != nil {
+				return // keep the only copy and retry on the next preview
+			}
 			a.strange = false
 		}
-		a.write(a.rulesFile(), data)
+		if a.write(a.rulesFile(), data) == nil {
+			a.rules = data
+		}
 	}
 }
 
@@ -1072,14 +1087,23 @@ func (a *App) undo() (core.ApplyReport, bool) {
 	}
 	defer a.alone()()
 	last := a.journals[len(a.journals)-1]
-	a.journals = a.journals[:len(a.journals)-1]
-	back := a.renamed[len(a.renamed)-1]
-	a.renamed = a.renamed[:len(a.renamed)-1]
-	a.wrote = a.wrote[:len(a.wrote)-1]
-	defer a.undoKind()
 	a.work.say("undo", 0, 0)
 	defer a.work.idle()
 	report := core.Undo(context.Background(), last, core.ApplyOptions{})
+	// A busy engine or an unreadable journal changed nothing. Keep the
+	// whole run, including tag-only updates, available for a retry.
+	if !report.OK() && report.Renamed == 0 && report.Updated == 0 {
+		return report, true
+	}
+	a.journals = a.journals[:len(a.journals)-1]
+	back := a.renamed[len(a.renamed)-1]
+	a.renamed = a.renamed[:len(a.renamed)-1]
+	if a.undoUpdates() {
+		// An in-place edit can leave both the size and timestamp unchanged.
+		a.forgetTags()
+	}
+	a.wrote = a.wrote[:len(a.wrote)-1]
+	defer a.undoKind()
 	a.spent = false
 	if !report.OK() {
 		// Some items did not go back: follow only those that did.

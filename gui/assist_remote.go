@@ -281,7 +281,9 @@ func (a *App) choose(id, model, address string) (any, int) {
 			return fail(say("session.assist.address.refused", "The address must start with https://, or with http:// for a server on this computer.", "Error of AI assist when the web address typed for the user's own model server is not allowed; https:// and http:// are typed as shown.")), http.StatusBadRequest
 		}
 	}
-	if err := keyed.Choose(model, address); err != nil {
+	if err := keyed.Choose(model, address); errors.Is(err, ai.ErrAddressExtras) {
+		return fail(say("session.assist.address.extras", "Leave names, passwords, ? and # out of the address.", "Error of AI assist when the web address typed for the user's own model server carries a user name and a password, or anything after a question mark or a hash sign; ? and # are typed as shown.")), http.StatusBadRequest
+	} else if err != nil {
 		return fail(say("session.assist.address.refused", "The address must start with https://, or with http:// for a server on this computer.", "Error of AI assist when the web address typed for the user's own model server is not allowed; https:// and http:// are typed as shown.")), http.StatusBadRequest
 	}
 	choice := ServiceChoice{Model: strings.TrimSpace(model)}

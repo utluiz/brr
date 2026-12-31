@@ -19,6 +19,7 @@ Tests in [`core/`](../../core/).
 | Two runs at once, or Undo during a run | The second is refused: a lock file in the state folder | `TestARunInAnotherProgramHoldsTheLock` |
 | A macOS package (`.app`, `.photoslibrary`) in a scan of subfolders | One item, never entered | `TestScanTreatsAPackageAsOneItem` |
 | A link to a folder | Renamed as the item it is; never followed | `TestLinksAreRenamedAndNeverFollowed` |
+| A history folder with `[` or `*` in its name | Read as the folder it is, not as a pattern | `TestLastJournalUsesLiteralDirectory` |
 | The hidden attribute of Windows | Read | `TestScanReadsTheWindowsHiddenAttribute` |
 | A path typed in another case | Spelled as on disk | `TestScanSpellsATypedPathAsOnDisk` |
 | A name that ends in a dot or a space | Warning; error on Windows | `TestNameRules` |
@@ -82,6 +83,9 @@ Tests in [`core/`](../../core/) and [`gui/`](../../gui/).
 | ID3v1 next to ID3v2 | v1 fills what v2 leaves out | `TestTheOldTagFillsWhatTheNewOneLeftOut` |
 | `.mp4`, `.m4r`, `.m4p` | Read as M4A | `TestM4AUnderOtherNames` |
 | Tags between scans | Kept by path, size and date; they follow a rename and an undo | `TestSongTagsAreKeptBetweenScans` (`gui/`) |
+| A link to a song | Renamed as the item it is; its tags are neither read nor written | `TestTagsLeaveSymbolicLinksAlone` |
+| A song that another program changes while its tags are written | Left as that program made it | `TestAFileThatChangesWhileItIsCopiedIsLeftAlone` |
+| Undo of written tags while the journal cannot be read, or another run is under way | The run stays, to be undone later | `TestUnreadableJournalKeepsTagUndoAvailable` (`gui/`) |
 | The pointer on a token | Reads the selected songs only | `TestGlimpseReadsTheSelectedSongsOnly` (`gui/`) |
 
 ## File contents
@@ -109,7 +113,7 @@ Tests in [`gui/`](../../gui/).
 |---|---|---|
 | The Filters panel switched off | Keeps its values, in the settings | `TestFiltersSwitchedOffKeepTheirValues` |
 | A filter that hides selected items | The app says how many | `TestSelectedItemsHiddenByAFilterAreCounted` |
-| A `rules.json` that cannot be read, or of a newer version | Kept as `rules.json.bak` before other rules are saved | `TestRulesThatCannotBeReadAreKept` |
+| A `rules.json` that cannot be read, or of a newer version | Kept as `rules.json.bak` before other rules are saved. While that copy cannot be made, the file stays as it is | `TestRulesThatCannotBeReadAreKept`, `TestFailedRulesBackupPreservesOriginalAndRetries` |
 | Import of empty or unrelated text | Refused; the rules stay | `TestImportOfNoRulesIsRefused` |
 | A Recipe step without its values | Skipped by the panel modes | `TestUnfilledStepsAreSkippedByThePanels` |
 | The name of a recipe | 100 characters at most | `TestRecipeNameLength` |

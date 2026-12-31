@@ -382,3 +382,63 @@ func TestNullsAreTakenOut(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestCustomKeysStayWithTheirServer(t *testing.T) {
+	ctx := context.Background()
+	w := &wire{t: t, replies: []Reply{answered("ok")}}
+	store := memory{"server": "legacy-unbound"}
+	provider := func() Keyed { return Find(Remote(w.send, store), "server").(Keyed) }
+	p := provider()
+	const first = "https://first.example/v1"
+	choose := func(base string) {
+		t.Helper()
+		if err := p.Choose("model", base); err != nil {
+			t.Fatal(err)
+		}
+	}
+	choose(first + "/")
+	if p.Key().Kept {
+		t.Error("used an unbound legacy key")
+	}
+	if err := p.SetKey(ctx, "only-first"); err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"https://other.example/v1", "https://first.example/v2", "http://localhost:11434/v1"} {
+		choose(base)
+		if p.Key().Kept {
+			t.Errorf("another server's key is shown at %s", base)
+		}
+		_, _ = p.Models(ctx)
+		if _, err := p.Complete(ctx, Prompt{}); err != nil {
+			t.Fatal(err)
+		}
+		for _, req := range w.asked[len(w.asked)-2:] {
+			if req.header["Authorization"] != "" {
+				t.Errorf("sent a key to %s", req.address)
+			}
+		}
+	}
+	p = provider()
+	choose(first)
+	if !p.Key().Kept {
+		t.Fatal("lost the key after restart")
+	}
+	if _, err := p.Complete(ctx, Prompt{}); err != nil {
+		t.Fatal(err)
+	}
+	if w.asked[len(w.asked)-1].header["Authorization"] != "Bearer only-first" {
+		t.Fatal("wrong key")
+	}
+	if err := p.ForgetKey(); err != nil || p.Key().Kept {
+		t.Fatalf("forget: %v", err)
+	}
+}
+
+func TestCustomAddressHoldsNoCredentials(t *testing.T) {
+	p, _ := service(t, "server")
+	for _, base := range []string{"https://user:secret@host.example/v1", "https://host.example/v1?key=secret", "https://host.example/v1#secret", "https://host.example/v1?", "https://host.example/v1#"} {
+		if err := p.Choose("model", base); !errors.Is(err, ErrAddressExtras) || p.Base() != "" {
+			t.Errorf("%s: %v, kept as %q", base, err, p.Base())
+		}
+	}
+}

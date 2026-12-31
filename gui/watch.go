@@ -74,7 +74,7 @@ func (a *App) alone() (done func()) {
 // is, its name, kind and size, and when it was made and last written. When
 // it was last read is left out: a reading changes that.
 func sameItem(x, y core.FileEntry) bool {
-	return x.Dir == y.Dir && x.Name == y.Name && x.IsDir == y.IsDir && x.Size == y.Size &&
+	return x.Dir == y.Dir && x.Name == y.Name && x.IsDir == y.IsDir && x.NonRegular == y.NonRegular && x.Size == y.Size &&
 		x.ModTime.Equal(y.ModTime) && x.Created.Equal(y.Created)
 }
 

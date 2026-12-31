@@ -268,6 +268,8 @@ func TestAServerOfTheUsersOwn(t *testing.T) {
 		{"", "http://localhost:11434/v1", "Name the model to ask."},
 		{"llama3", "http://example.com/v1", "The address must start with https://, or with http:// for a server on this computer."},
 		{"llama3", "localhost:11434", "The address must start with https://, or with http:// for a server on this computer."},
+		{"llama3", "https://me:secret@example.com/v1", "Leave names, passwords, ? and # out of the address."},
+		{"llama3", "https://example.com/v1?key=secret", "Leave names, passwords, ? and # out of the address."},
 	} {
 		if status := call(t, server, "/api/assist/choose", chosen{"server", c.name, c.address}, &refused); status != http.StatusBadRequest || refused.Error != c.says {
 			t.Errorf("%q at %q: status %d, %q", c.name, c.address, status, refused.Error)

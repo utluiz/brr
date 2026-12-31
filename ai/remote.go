@@ -3,6 +3,8 @@ package ai
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/url"
@@ -198,6 +200,10 @@ var (
 	ErrNoKey = errors.New("This model needs a key first.")
 	// ErrNoAddress is a server of the user's own without its address.
 	ErrNoAddress = errors.New("Give the server's address first.")
+	// ErrAddressExtras is an address that carries more than the address: a
+	// name and a password, or what follows a ? or a #. The settings keep
+	// the address as it is written, and a key has the password store.
+	ErrAddressExtras = errors.New("Leave names, passwords, ? and # out of the address.")
 )
 
 // KeyError is a key that the system did not keep, or did not remove.
@@ -238,7 +244,8 @@ type remote struct {
 	service Service
 	send    Send
 
-	key *Holder
+	keys Keys
+	key  *Holder
 
 	mu          sync.Mutex
 	model, base string
@@ -250,7 +257,11 @@ type remote struct {
 func Remote(send Send, keys Keys) []Provider {
 	out := make([]Provider, len(Services))
 	for i, service := range Services {
-		out[i] = &remote{service: service, send: send, key: Hold(service, keys)}
+		r := &remote{service: service, send: send, keys: keys, key: Hold(service, keys)}
+		if service.Own {
+			r.key = r.keyAt("")
+		}
+		out[i] = r
 	}
 	return out
 }
@@ -268,22 +279,29 @@ func (r *remote) Info() Info {
 	return Info{ID: r.service.ID, Name: r.service.Name, Note: note, Full: !r.service.Own}
 }
 
-func (r *remote) Model() string {
+// target snapshots the address, model and key together. A change of
+// server during a request must never pair a key with another address.
+func (r *remote) target() (base, model string, key *Holder) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.model != "" {
-		return r.model
+	base, model = r.service.Base, r.service.Model
+	if r.service.Own {
+		base = r.base
 	}
-	return r.service.Model
+	if r.model != "" {
+		model = r.model
+	}
+	return base, model, r.key
+}
+
+func (r *remote) Model() string {
+	_, model, _ := r.target()
+	return model
 }
 
 func (r *remote) Base() string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.service.Own {
-		return r.base
-	}
-	return r.service.Base
+	base, _, _ := r.target()
+	return base
 }
 
 func (r *remote) Choose(model, base string) error {
@@ -296,18 +314,40 @@ func (r *remote) Choose(model, base string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.model = model
-	if r.service.Own {
+	if r.service.Own && r.base != base {
+		r.key = r.keyAt(base)
+		r.learned = nil
 		r.base = base
 	}
 	return nil
 }
 
+// keyAt holds the key of a server of the user's own at one address. A key
+// belongs to the address it was given for, and is never sent to another:
+// it is kept under a name made of the whole address, path included, since
+// two servers can share a host. The name is a digest, which is short and
+// of characters that every password store takes. Without an address
+// there is no key.
+func (r *remote) keyAt(base string) *Holder {
+	if base == "" {
+		return Hold(r.service, nil)
+	}
+	service := r.service
+	sum := sha256.Sum256([]byte(base))
+	service.ID += "-" + hex.EncodeToString(sum[:])
+	return Hold(service, r.keys)
+}
+
 // ownAddress checks the address of a server of the user's own: HTTPS, or
-// plain HTTP on this computer, where nothing leaves it.
+// plain HTTP on this computer, where nothing leaves it, and nothing but
+// the address (see ErrAddressExtras).
 func ownAddress(address string) error {
 	u, err := url.Parse(address)
-	if err != nil || u.Host == "" {
+	if err != nil || u.Hostname() == "" {
 		return errors.New("That is not the address of a server.")
+	}
+	if u.User != nil || strings.ContainsAny(address, "?#") {
+		return ErrAddressExtras
 	}
 	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
 	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
@@ -380,7 +420,8 @@ func (h *Holder) Forget() error {
 }
 
 func (r *remote) Key() KeyState {
-	_, state := r.key.Secret()
+	_, _, holder := r.target()
+	_, state := holder.Secret()
 	return state
 }
 
@@ -388,13 +429,14 @@ func (r *remote) Status() Status {
 	if r.send == nil {
 		return Status{State: Unavailable, Why: "This program does not reach the internet."}
 	}
+	base, model, holder := r.target()
 	if r.service.Own {
-		if r.Base() == "" || r.Model() == "" {
+		if base == "" || model == "" {
 			return Status{State: NeedsKey}
 		}
 		return Status{State: Ready}
 	}
-	if key, _ := r.key.Secret(); key == "" {
+	if key, _ := holder.Secret(); key == "" {
 		return Status{State: NeedsKey}
 	}
 	return Status{State: Ready}
@@ -410,16 +452,18 @@ func (r *remote) SetKey(ctx context.Context, key string) error {
 	// The service is asked for its models: a call that costs nothing and
 	// tells whether the key is one of its own. A key may be good and still
 	// not allowed to list models, so only a plain no stops it.
-	if base := r.Base(); base != "" {
-		var failed *Failed
-		if _, err := r.list(ctx, base, key); errors.As(err, &failed) && (failed.Kind == KeyRefused || failed.Kind == Unreachable) {
-			return err
-		}
+	base, _, holder := r.target()
+	if base == "" {
+		return ErrNoAddress
 	}
-	return r.key.Keep(key)
+	var failed *Failed
+	if _, err := r.list(ctx, base, key); errors.As(err, &failed) && (failed.Kind == KeyRefused || failed.Kind == Unreachable) {
+		return err
+	}
+	return holder.Keep(key)
 }
 
-func (r *remote) ForgetKey() error { return r.key.Forget() }
+func (r *remote) ForgetKey() error { _, _, holder := r.target(); return holder.Forget() }
 
 func (r *remote) header(key string) map[string]string {
 	header := map[string]string{"Content-Type": "application/json", "Accept": "application/json"}
@@ -430,11 +474,11 @@ func (r *remote) header(key string) map[string]string {
 }
 
 func (r *remote) Models(ctx context.Context) ([]string, error) {
-	base := r.Base()
+	base, model, holder := r.target()
 	if base == "" {
 		return nil, ErrNoAddress
 	}
-	key, _ := r.key.Secret()
+	key, _ := holder.Secret()
 	offers, err := r.list(ctx, base, key)
 	if err != nil {
 		return nil, err
@@ -442,7 +486,7 @@ func (r *remote) Models(ctx context.Context) ([]string, error) {
 	if r.service.Own {
 		return named(offers), nil
 	}
-	return Few(offers, r.service.Model, r.Model()), nil
+	return Few(offers, r.service.Model, model), nil
 }
 
 // list asks a service for its models, and reads what its list says about
@@ -501,13 +545,14 @@ func (r *remote) list(ctx context.Context, base, key string) ([]Offer, error) {
 }
 
 func (r *remote) Complete(ctx context.Context, prompt Prompt) (string, error) {
-	base, model := r.Base(), r.Model()
-	key, _ := r.key.Secret()
+	base, model, holder := r.target()
+	key, _ := holder.Secret()
 	if base == "" || model == "" || (key == "" && !r.service.Own) {
 		return "", ErrNoKey
 	}
 	r.mu.Lock()
 	how, known := r.learned[model]
+	known = known && holder == r.key
 	r.mu.Unlock()
 	if !known {
 		how = asked{shape: bySchema, limit: r.service.limit, effort: r.service.effort}
@@ -528,7 +573,9 @@ func (r *remote) Complete(ctx context.Context, prompt Prompt) (string, error) {
 			if r.learned == nil {
 				r.learned = map[string]asked{}
 			}
-			r.learned[model] = how
+			if holder == r.key {
+				r.learned[model] = how
+			}
 			r.mu.Unlock()
 			return answer, nil
 		}

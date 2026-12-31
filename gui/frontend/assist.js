@@ -394,7 +394,9 @@ const assist = (() => {
     $("setup").hidden = !setup;
     if (setup) $("setup-says").textContent = `${t({ id: "assist.setup.notice", defaultMessage: "{name} is not set up on this computer.", description: "First sentence of the AI dialog's notice for a model that needs setting up; {name} is the model's name." }, { name: model.name })} ${model.why} ${model.fix}`;
 
-    $("create").disabled = asking || downloading || setting || !model || model.state !== "ready" || !$("text").value.trim();
+    // Never send names to the saved address while the fields show a different server.
+    const edited = service?.own && (serverChanged(service) || $("engine-name").value.trim() !== service.model || $("key").value.trim());
+    $("create").disabled = !!edited || asking || downloading || setting || !model || model.state !== "ready" || !$("text").value.trim();
     $("create").hidden = asking;
     $("working").hidden = $("stop").hidden = !asking;
 
@@ -407,12 +409,16 @@ const assist = (() => {
       { id: "assist.replaces.many", defaultMessage: "Using them replaces the {n} rules set now.", description: "Plural of the warning at the foot of the AI dialog: the proposed rules take the place of those in use; {n} counts them." }) : "";
   }
 
+  function serverChanged(service) {
+    return $("address").value.trim().replace(/\/+$/, "") !== (service.address || "");
+  }
+
   /** Shows what a service on the internet needs: a key, and which of its models to ask. */
   function showService(model) {
     const service = model?.service;
     $("service").hidden = !service;
     if (!service) return;
-    const own = !!service.own, kept = service.key === "kept";
+    const own = !!service.own;
     const says = [];
     if (own) {
       says.push(t({ id: "assist.service.own.intro", defaultMessage: "A server you name that speaks the OpenAI protocol, such as Ollama or LM Studio. The request and up to {n} names of this folder are sent to it.", description: "Explanation in the AI dialog for the model choice that asks a server the user sets up; {n} is how many file names are sent at most." }, { n: service.names }));
@@ -433,13 +439,15 @@ const assist = (() => {
       $("engine-name").value = service.model || "";
       $("key").value = "";
     }
+    const key = own && serverChanged(service) ? "" : service.key;
+    const kept = key === "kept";
     $("server").hidden = !own;
     $("engine").hidden = !own && !service.key;
     $("engine-name").placeholder = service.default || "";
     $("key").hidden = !own && !!service.key;
     $("key").placeholder = own ? t({ id: "assist.service.key.hint", defaultMessage: "Only if the server asks for one", description: "Placeholder of the key field in the AI assist dialog for the user's own server: a key is typed only if that server needs one." }) : "";
     $("key-says").textContent = kept ? t({ id: "assist.service.key.kept", defaultMessage: "Its key is kept in this computer's password store.", description: "Note beside the key field of the AI assist dialog when the API key of the chosen service is already saved." })
-      : service.key ? t({ id: "assist.service.key.variable", defaultMessage: "Its key is the one of {variable}.", description: "Note beside the key field of the AI assist dialog when the API key comes from an environment variable; {variable} is the variable's name." }, { variable: service.variable }) : "";
+      : key ? t({ id: "assist.service.key.variable", defaultMessage: "Its key is the one of {variable}.", description: "Note beside the key field of the AI assist dialog when the API key comes from an environment variable; {variable} is the variable's name." }, { variable: service.variable }) : "";
     $("key-page").hidden = !service.opens || !!service.key;
     $("key-forget").hidden = !kept;
     $("key-save").hidden = !own && !!service.key;
@@ -503,7 +511,7 @@ const assist = (() => {
   /** Offers the models of the chosen service under the field that names one. It asks the service once. */
   async function offerEngines() {
     const model = chosen();
-    if (!model?.service || model.state !== "ready") return;
+    if (!model?.service || model.state !== "ready" || (model.service.own && serverChanged(model.service))) return;
     if (!listed[model.id]) {
       listed[model.id] = [];
       const reply = await api("assist/models", { model: model.id });

@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // What can go wrong while a tag is written, on every system: a disk that
@@ -563,5 +564,70 @@ func TestWhatARuleWouldWriteIsSettledFirst(t *testing.T) {
 	plan := planOf(`{type: set_tag, field: audio.disc, text: "1"}`)
 	if tags := plan.Items[0].Tags; len(tags) != 1 || tags[0].From != "2/3" || tags[0].To != "1/3" {
 		t.Errorf("the number of the disc: %+v", tags)
+	}
+}
+
+func TestTagsLeaveSymbolicLinksAlone(t *testing.T) {
+	for _, c := range writeWays {
+		dir := t.TempDir()
+		target, original := songFile(t, dir, c.name, c.from)
+		link := filepath.Join(dir, "link-"+c.name)
+		if err := os.Symlink(target, link); err != nil {
+			t.Skip(err)
+		}
+		undo := filepath.Join(dir, "undo")
+		in, problems := Scan(t.Context(), ScanOptions{Paths: []string{link}})
+		if len(problems) > 0 || len(in.Files) != 1 {
+			t.Fatalf("scan: %v", problems)
+		}
+		chain := mustCompile(t, actions(`  - {type: set_tag, field: audio.title, text: Title}`))
+		chain.Prepare(t.Context(), &in)
+		plan := chain.Preview(in)
+		if !HasErrors(plan.Problems()) || plan.Updates() != 0 || !in.Files[0].Contents.Empty() {
+			t.Error("preview allowed updating a link")
+		}
+		if ps := plan.Problems(); len(ps) != 1 || ps[0].Message != "Tags are written into a file itself, not through a link to it" {
+			t.Errorf("the preview says %v", ps)
+		}
+		if tags, _ := FileTags(link); len(tags) > 0 {
+			t.Error("read tags through a link")
+		}
+		if err := writeTags(link, aTitle, undo); !errors.Is(err, errTagLink) {
+			t.Errorf("a tag write through a link: %v", err)
+		}
+		holds(t, c.way, target, original)
+		if _, err := os.Readlink(link); err != nil {
+			t.Error("replaced the link")
+		}
+		must(t, writeTags(target, aTitle, undo))
+		written := mustRead(t, target)
+		if err := restoreTags(link, undo); !errors.Is(err, errTagLink) {
+			t.Errorf("an undo through a link: %v", err)
+		}
+		holds(t, c.way, target, written)
+	}
+}
+
+// A file that is written anew is copied first, which takes a while for a
+// long one. One that changed in that time keeps what it has, and nothing
+// is left beside it.
+func TestAFileThatChangesWhileItIsCopiedIsLeftAlone(t *testing.T) {
+	dir := t.TempDir()
+	path, original := songFile(t, dir, "song.mp3", "no-tags.mp3")
+	file, info, err := openSong(path)
+	must(t, err)
+	defer file.Close()
+	edit, err := id3Edit(file, info.Size(), map[tagField]string{tagTitle: "A title"})
+	must(t, err)
+	if int64(len(edit.head)) == edit.old {
+		t.Fatal("this file is not written anew")
+	}
+	must(t, os.Chtimes(path, time.Time{}, info.ModTime().Add(time.Minute)))
+	if err := edit.apply(path, file, info, nil); !errors.Is(err, errTagMeanwhile) {
+		t.Errorf("a file changed meanwhile: %v", err)
+	}
+	holds(t, "changed meanwhile", path, original)
+	if left, _ := os.ReadDir(dir); len(left) != 1 {
+		t.Errorf("%d items are in the folder", len(left))
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -212,5 +213,30 @@ func TestRecipesPutInTheFolder(t *testing.T) {
 	}
 	if !strings.Contains(list.String(), "Later (This version has no action called teleport)") {
 		t.Errorf("the recipes: %s", list)
+	}
+}
+
+func TestPrivateStateWritesLeaveOtherFilesAlone(t *testing.T) {
+	app, _, _, state := session(t)
+	for _, path := range []string{app.settingsFile(), app.rulesFile(), app.recipeFile("Test")} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path+".new", []byte("unrelated"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app.saveSettings()
+	must(t, app.write(app.rulesFile(), []byte("{}")))
+	if _, wrong := app.saveRecipe("Test", []byte(`{"version":1,"actions":[{"type":"add_prefix","text":"yes"}]}`)); wrong != "" {
+		t.Fatal(wrong)
+	}
+	for _, path := range []string{app.settingsFile(), app.rulesFile(), app.recipeFile("Test")} {
+		if data, err := os.ReadFile(path + ".new"); err != nil || string(data) != "unrelated" {
+			t.Errorf("changed another file beside %s", path)
+		}
+		if info, err := os.Stat(path); err != nil || runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
+			t.Errorf("expected private file in %s: %v %v", state, info, err)
+		}
 	}
 }

@@ -193,7 +193,10 @@ func tagChanges(ctx *FileCtx) ([]TagChange, []Problem) {
 			Message{"problem.tags.unwritable", "{error}", "Shown on a file whose tags a rule cannot write; {error} is the whole sentence that says why."},
 			"error", capital{err}).forFile(ctx.Index)}
 	}
-	if entry.IsDir || !tagsWritable(entry.Name) {
+	if entry.NonRegular && tagsWritable(entry.Name) {
+		return nil, fail(errTagLink)
+	}
+	if entry.IsDir || entry.NonRegular || !tagsWritable(entry.Name) {
 		return nil, fail(because(Message{"reason.tag.kind", "tags can be written into MP3 and FLAC files only", "Why a rule that writes a tag fails on a file: the file is of another kind, or a folder."}))
 	}
 	tags, err := ctx.audio()
@@ -238,6 +241,15 @@ func errTagForm(what string) error {
 
 var errTagDamaged = because(Message{"reason.tag.damaged", "its tags are damaged", "Why the tags of a file cannot be written: what the file holds before its sound does not add up."})
 
+// errTagLink says that an item is a link. A link is renamed as the item
+// it is and never followed: the file it leads to is not written into.
+var errTagLink = because(Message{"reason.tag.link", "tags are written into a file itself, not through a link to it", "Why a rule that writes a tag fails on an item: the item is a symbolic link, which is renamed and never followed, so the song it leads to is left as it is."})
+
+// errTagMeanwhile says that what is under a name is no longer the file
+// that was looked at a moment before, or no longer as it was then: it is
+// left alone.
+var errTagMeanwhile = because(Message{"reason.tag.meanwhile", "another program changed the file meanwhile", "Why a file is left as it is, after a colon: between the moment the app looked at the file and the moment it would write into it, something else changed or replaced the file."})
+
 // errTagUndoDamaged says that what was kept for the undo of a write is not
 // what the app keeps: it was cut short, or an earlier version kept it.
 var errTagUndoDamaged = because(Message{"reason.tag.undo_damaged", "what was kept for its undo cannot be read", "Why an undo leaves a file as it is, after a colon: the app kept what the file held before its tags were written, and what it kept is damaged or was kept by an earlier version of the app."})
@@ -258,18 +270,11 @@ func writeTags(path string, changes []TagChange, undo string) error {
 		}
 		set[field] = c.To
 	}
-	file, err := os.Open(path)
+	file, info, err := openSong(path)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() {
-		return because(Message{"reason.tag.kind", "tags can be written into MP3 and FLAC files only", "Why a rule that writes a tag fails on a file: the file is of another kind, or a folder."})
-	}
 	var edit tagEdit
 	switch {
 	case hasExtension(path, ".flac"):
@@ -292,9 +297,6 @@ func writeTags(path string, changes []TagChange, undo string) error {
 	if string(was.head) == string(edit.head) && string(was.tail) == string(edit.tail) {
 		return nil
 	}
-	if err := mayWrite(path); err != nil {
-		return err
-	}
 	sum, err := sumOf(io.NewSectionReader(file, 0, info.Size()))
 	if err != nil {
 		return err
@@ -305,16 +307,37 @@ func writeTags(path string, changes []TagChange, undo string) error {
 	return edit.apply(path, file, info, nil)
 }
 
-// mayWrite says whether a file can be written into, by opening it so and
-// writing nothing. A file written anew takes the name of the old one
-// whatever the old one allows, on some systems and not on others: asking
-// first gives a protected file the same answer everywhere.
-func mayWrite(path string) error {
-	out, err := os.OpenFile(path, os.O_WRONLY, 0)
+// openSong opens a file to read its tags and to write them. The name is
+// looked at first: a link is not followed, and a pipe would never open.
+// What opens must be what was looked at. The file is opened for writing,
+// which gives a protected file the same answer on every system: one that
+// is written anew would take the name of the old one whatever the old one
+// allows, on some systems and not on others. A change in place is written
+// through this same handle, so it reaches the file that was read.
+func openSong(path string) (*os.File, os.FileInfo, error) {
+	entry, err := os.Lstat(path)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	return out.Close()
+	switch {
+	case entry.IsDir():
+		return nil, nil, because(Message{"reason.tag.kind", "tags can be written into MP3 and FLAC files only", "Why a rule that writes a tag fails on a file: the file is of another kind, or a folder."})
+	case !entry.Mode().IsRegular():
+		return nil, nil, errTagLink
+	}
+	file, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := file.Stat()
+	if err == nil && !os.SameFile(entry, info) {
+		err = errTagMeanwhile
+	}
+	if err != nil {
+		file.Close()
+		return nil, nil, err
+	}
+	return file, info, nil
 }
 
 // keepTagUndo writes down what a write is about to replace: how long the
@@ -383,9 +406,12 @@ func tagsWritten(path, undo string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	info, err := os.Stat(path)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return false, err
+	}
+	if !info.Mode().IsRegular() {
+		return false, errTagMeanwhile // a link or a folder has taken the name
 	}
 	return info.Size() == size-int64(len(back.head))+back.old, nil
 }
@@ -402,18 +428,11 @@ func restoreTags(path, undo string) error {
 	if err != nil {
 		return err
 	}
-	file, err := os.Open(path)
+	file, info, err := openSong(path)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return err
-	}
-	if err := mayWrite(path); err != nil {
-		return err
-	}
 	if info.Size() != size-int64(len(back.head))+back.old {
 		return because(Message{"reason.tag.changed", "the file was changed since its tags were written", "Why an undo cannot put the old tags of a file back: the file no longer has the size the app left it with."})
 	}
@@ -458,14 +477,14 @@ func (e tagEdit) apply(path string, file *os.File, info os.FileInfo, want *tagSu
 		if _, err := file.ReadAt(found.tail, size-int64(len(found.tail))); err != nil {
 			return err
 		}
-		err := e.inPlace(path, size)
+		err := e.inPlace(file, size)
 		if err == nil && want != nil {
 			if got, failed := sumOf(io.NewSectionReader(file, 0, size)); failed != nil || got != *want {
 				err = errTagNotRestored
 			}
 		}
 		if err != nil {
-			_ = found.inPlace(path, size) // as it was found
+			_ = found.inPlace(file, size) // as it was found
 		}
 		return err
 	}
@@ -498,6 +517,16 @@ func (e tagEdit) apply(path string, file *os.File, info os.FileInfo, want *tagSu
 		os.Remove(out.Name())
 		return err
 	}
+	// A long file takes a while to copy. One that another program changed
+	// or replaced in that time keeps what it has now: the copy is dropped.
+	current, err := os.Lstat(path)
+	if err == nil && (!os.SameFile(info, current) || current.Size() != size || !current.ModTime().Equal(info.ModTime())) {
+		err = errTagMeanwhile
+	}
+	if err != nil {
+		os.Remove(out.Name())
+		return err
+	}
 	file.Close() // Windows gives a name to another file only once nothing holds the old one open
 	if err := os.Rename(out.Name(), path); err != nil {
 		os.Remove(out.Name())
@@ -508,19 +537,14 @@ func (e tagEdit) apply(path string, file *os.File, info os.FileInfo, want *tagSu
 
 // inPlace writes the new start and the new end over the old ones, which
 // are as long.
-func (e tagEdit) inPlace(path string, size int64) error {
-	out, err := os.OpenFile(path, os.O_WRONLY, 0)
-	if err != nil {
+func (e tagEdit) inPlace(file *os.File, size int64) error {
+	if _, err := file.WriteAt(e.head, 0); err != nil {
 		return err
 	}
-	if _, err = out.WriteAt(e.head, 0); err == nil && len(e.tail) > 0 {
-		_, err = out.WriteAt(e.tail, size-int64(len(e.tail)))
+	if len(e.tail) > 0 {
+		if _, err := file.WriteAt(e.tail, size-int64(len(e.tail))); err != nil {
+			return err
+		}
 	}
-	if err == nil {
-		err = syncFile(out)
-	}
-	if closed := out.Close(); err == nil {
-		err = closed
-	}
-	return err
+	return syncFile(file)
 }

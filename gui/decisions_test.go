@@ -560,3 +560,26 @@ func TestServeTakesAnAddressThatAPersonOpened(t *testing.T) {
 		}
 	}
 }
+
+func TestFailedRulesBackupPreservesOriginalAndRetries(t *testing.T) {
+	state := t.TempDir()
+	path := filepath.Join(state, "rules.json")
+	must(t, os.WriteFile(path, []byte("unreadable"), 0o600))
+	must(t, os.Mkdir(path+".bak", 0o700))
+	app := New(state)
+	app.Open(t.TempDir())
+	settings := panels.Default()
+	settings.Add.Prefix = "new_"
+	call(t, app.Handler(Frontend()), "/api/panels", panelsRequest{State: settings}, nil)
+	if data, err := os.ReadFile(path); err != nil || string(data) != "unreadable" {
+		t.Fatalf("original lost: %s (%v)", data, err)
+	}
+	must(t, os.Remove(path+".bak"))
+	app.keepRules()
+	if data, err := os.ReadFile(path + ".bak"); err != nil || string(data) != "unreadable" {
+		t.Fatalf("backup: %s (%v)", data, err)
+	}
+	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), "new_") {
+		t.Fatalf("retry: %s (%v)", data, err)
+	}
+}

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -641,9 +640,15 @@ func LastJournal(dir string) string {
 	if dir == "" {
 		dir = HistoryDir()
 	}
-	names, _ := filepath.Glob(filepath.Join(dir, "*.jsonl"))
-	sort.Sort(sort.Reverse(sort.StringSlice(names)))
-	for _, name := range names {
+	// ReadDir sorts by name. Treat the directory literally, including
+	// brackets and other characters that a glob would interpret.
+	entries, _ := os.ReadDir(dir)
+	for i := len(entries) - 1; i >= 0; i-- {
+		entry := entries[i]
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".jsonl") {
+			continue
+		}
+		name := filepath.Join(dir, entry.Name())
 		if run, err := readJournal(name); err == nil && len(run.done)+len(run.open) > 0 && !run.undone && !run.rolledBack {
 			return name
 		}

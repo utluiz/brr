@@ -368,3 +368,17 @@ func TestStarsInARowAreCheap(t *testing.T) {
 		}
 	}
 }
+
+func TestRequiredWildcardText(t *testing.T) {
+	for _, tc := range []struct{ chain, name, want string }{
+		{`- {type: replace, find: '*\*end', with: '$1', wildcards: true}`, "ab*end", "ab"},
+		{`- {type: replace, find: '*END', with: '$1', wildcards: true, ignore_case: true}`, "abend", "ab"},
+		{"- {type: remove, text: '*cafe\u0301', wildcards: true}", "abcaféz", "z"},
+		{`- {type: remove, text: '*end', wildcards: true}`, "abc", "abc"},
+		{`- {type: replace, find: '*a?end', with: '$1$2', wildcards: true}`, "123axend", "123x"},
+	} {
+		if got := chainOut(tc.chain, tc.name); got != tc.want {
+			t.Errorf("%s on %s: got %q, want %q", tc.chain, tc.name, got, tc.want)
+		}
+	}
+}

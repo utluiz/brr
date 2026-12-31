@@ -507,6 +507,8 @@ func (h *hands) assistKeyStep(names []string) step {
 			t.fail("setting the server asked it %v", got[asked:])
 		}
 		t.picture("assist-server.png")
+		t.expect("an unsaved server address blocks requests", write("checkAssistUnsaved", "address", "https://other.example/v1")+
+			`return [`+part("create")+`.disabled && !`+part("key-save")+`.disabled, `+seen+`];`)
 
 		t.click(t.at(part("close"), 0.5), 0)
 		t.expect("a click on Close", `return [!`+dialog+`.open, "it is still open"];`)

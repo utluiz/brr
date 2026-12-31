@@ -379,3 +379,27 @@ func TestWhatIsInsideAPhotoIsKept(t *testing.T) {
 		t.Errorf("after the photo changed: %s", got)
 	}
 }
+
+func TestUnreadableJournalKeepsTagUndoAvailable(t *testing.T) {
+	app, server, dir, _ := session(t)
+	before := copyIn(t, dir, map[string]string{"song.flac": "audio/ffmpeg.flac"})
+	app.scan(true)
+	app.selectFiles(SelectRequest{Op: "all"})
+	var p Preview
+	call(t, server, "/api/chain", chainOf(stepList{{"type": "set_tag", "field": "audio.title", "text": "Updated"}}), &p)
+	report, ok := app.rename(p.Revision)
+	if !ok || report.Updated != 1 {
+		t.Fatalf("update: %+v", report)
+	}
+	must(t, os.Rename(report.Journal, report.Journal+".away"))
+	if failed, ok := app.undo(); !ok || failed.OK() || !app.UndoUpdates() {
+		t.Fatalf("lost undo after read error: %+v", failed)
+	}
+	must(t, os.Rename(report.Journal+".away", report.Journal))
+	if retry, ok := app.undo(); !ok || !retry.OK() || retry.Updated != 1 {
+		t.Fatalf("retry: %+v", retry)
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "song.flac")); err != nil || !bytes.Equal(data, before["song.flac"]) {
+		t.Fatal("song was not restored")
+	}
+}

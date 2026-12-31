@@ -101,9 +101,10 @@ func hasExtension(name string, extensions ...string) bool {
 // openPieces opens a file to be read a piece at a time; done closes it. A
 // file that cannot be opened reads as an empty one, with the reason in
 // its err. So does what is no file, without a reason: a pipe would never
-// open, and a folder or a device has nothing inside.
+// open, a folder or a device has nothing inside, and a link is the item
+// it is, never followed.
 func openPieces(path string) (file *pieces, done func()) {
-	info, err := os.Stat(path)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return &pieces{err: err}, func() {}
 	}
@@ -138,7 +139,7 @@ func (c *Chain) Prepare(ctx context.Context, in *Input) {
 	var todo []job
 	for i := range in.Files {
 		entry := &in.Files[i]
-		if entry.IsDir || in.Selected != nil && !in.Selected[i] {
+		if entry.IsDir || entry.NonRegular || in.Selected != nil && !in.Selected[i] {
 			continue
 		}
 		var kinds []*contentKind

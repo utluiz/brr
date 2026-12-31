@@ -61,6 +61,9 @@ func (a *Replace) Compile() (Transform, []Problem) {
 		return nil, []Problem{regexProblem("find", err)}
 	}
 	return func(text string, ctx *FileCtx) (string, error) {
+		if f.required != "" && !strings.Contains(text, f.required) {
+			return text, nil
+		}
 		re, err := f.regex(ctx)
 		if err != nil {
 			return text, err
@@ -318,6 +321,9 @@ func compileRemoval(text string, f *finder, occ Occurrence) (Transform, []Proble
 		return nil, []Problem{regexProblem("text", err)}
 	}
 	return func(text string, ctx *FileCtx) (string, error) {
+		if f.required != "" && !strings.Contains(text, f.required) {
+			return text, nil
+		}
 		re, err := f.regex(ctx)
 		if err != nil {
 			return text, err

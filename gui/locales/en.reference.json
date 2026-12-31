@@ -2911,9 +2911,17 @@
     "defaultMessage": "tags can be written into MP3 and FLAC files only",
     "description": "Why a rule that writes a tag fails on a file: the file is of another kind, or a folder."
   },
+  "reason.tag.link": {
+    "defaultMessage": "tags are written into a file itself, not through a link to it",
+    "description": "Why a rule that writes a tag fails on an item: the item is a symbolic link, which is renamed and never followed, so the song it leads to is left as it is."
+  },
   "reason.tag.long": {
     "defaultMessage": "the text is too long for a tag",
     "description": "Why a rule cannot write a text into a file's tags: it is far longer than any title or name."
+  },
+  "reason.tag.meanwhile": {
+    "defaultMessage": "another program changed the file meanwhile",
+    "description": "Why a file is left as it is, after a colon: between the moment the app looked at the file and the moment it would write into it, something else changed or replaced the file."
   },
   "reason.tag.number": {
     "defaultMessage": "a track or a disc is a number, such as 3 or 3/12",
@@ -4490,6 +4498,10 @@
   "regex.title": {
     "defaultMessage": "Pattern Editor",
     "description": "Title of the dialog that the button with three dots after a field for a regular expression opens; a pattern is a regular expression."
+  },
+  "session.assist.address.extras": {
+    "defaultMessage": "Leave names, passwords, ? and # out of the address.",
+    "description": "Error of AI assist when the web address typed for the user's own model server carries a user name and a password, or anything after a question mark or a hash sign; ? and # are typed as shown."
   },
   "session.assist.address.missing": {
     "defaultMessage": "Give the server's address first.",

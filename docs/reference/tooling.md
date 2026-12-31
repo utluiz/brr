@@ -106,6 +106,9 @@ Everything runs on a Mac through one entry point, `mise run <task>`; mise pins t
 | `package` | Runs `build`, tries the built app in the web view, checks the icons, then makes the downloads in `dist/release/`: macOS disk image, zips, Linux package and archives, checksums | Built; Windows installer not built |
 | `sign` | macOS signing and notarisation; Windows signing if a certificate exists | Not built |
 | `publish` | Not a task: the [release workflow](../../README.md#on-github) publishes the downloads as a GitHub release | On GitHub |
+| `docs`, `docs:dev` | The [user guide](#user-guide)'s website: built into `website/build/`, or shown while it is written | Built |
+| `docs:shots` | The guide's pictures, taken again from the app | Built; macOS only |
+| `docs:wiki` | The guide's pages, sent to the wiki of the repository | Built; run by the release workflow |
 
 Windows from a Mac:
 
@@ -230,6 +233,19 @@ Sources: [Apple: safely open apps](https://support.apple.com/en-us/102445), [Mic
     WEBKIT_UNSET_DYLD_FRAMEWORK_PATH=YES brr-gui --check -- -AppleShowScrollBars Always
   ```
 
+## User guide
+
+The guide for whoever uses brr is written once, in [`wiki/`](../../wiki/), and read in two places: the [wiki](https://github.com/utluiz/brr/wiki) of the repository and the website, https://utluiz.github.io/brr/.
+
+| Part | How |
+|---|---|
+| Pages | Markdown as the wiki of GitHub reads it: no front matter and no top heading, a link to another page is its file name (`[Tokens](Tokens)`), `_Sidebar.md` is the menu and `_Footer.md` the footer |
+| Website | [Docusaurus](https://docusaurus.io) 3, in [`website/`](../../website/). It reads `wiki/` as it is: [`wiki.js`](../../website/wiki.js) takes the menu and each page's title from `_Sidebar.md`, and turns a page's name into a link. A page is plain Markdown, not MDX, so `{name}` is text |
+| Checks | `mise run docs` fails on a link, an anchor or a picture that leads nowhere, on a page that the menu leaves out and on a menu entry without a page. The [test workflow](../../README.md#on-github) runs it |
+| Pictures | `mise run docs:shots`, on macOS. [`shots.swift`](../../website/shots/shots.swift) loads the served pages in a web view that is never shown, and [`tour.js`](../../website/shots/tour.js) sets each picture up: a folder, rules, clicks. The files shown are a made-up home folder ([`demo.sh`](../../website/shots/demo.sh)), written as `/Users/sam`, so a picture shows nothing of the machine it is taken on. The picture of Create Rules with AI needs Apple Intelligence: without it, the picture stays as it was |
+| Publishing | The [release workflow](../../README.md#on-github), after a release: the website to GitHub Pages, and `mise run docs:wiki` to the wiki, in place of what it holds. A page is edited here, never on GitHub |
+| Downloads | Node, and the packages of [`website/package-lock.json`](../../website/package-lock.json) (MIT, ISC, BSD and Apache-2.0 for the most part; none under the GPL), fetched when one of these tasks first runs. Their install scripts do not run. None of it is in the app |
+
 ## Repo layout and tests
 
 ```
@@ -245,6 +261,8 @@ regexlib/          the pattern editor's library: library.json, its search, and s
 assets/icon/       the icon's artwork, and generated/ with the files built from it
 tools/             licence check, packaging, icons, the pattern library, version numbers, the Linux test container, test retries
 vendor/            the Go dependencies, as `go mod vendor` writes them
+wiki/              the user guide: its pages, and images/ with their pictures
+website/           the guide as a website (Docusaurus), and shots/, which takes the pictures
 ```
 
 - **Table tests:** one table per action; each panel case states the command it must export.

@@ -1,0 +1,35 @@
+/* The colours of brr (docs/reference/brand.md): pine is the accent, and mint
+   stands in for it on a dark page. The shades are what Infima asks for. */
+:root {
+  --ifm-color-primary: #1b4135;
+  --ifm-color-primary-dark: #183b30;
+  --ifm-color-primary-darker: #17372d;
+  --ifm-color-primary-darkest: #132f26;
+  --ifm-color-primary-light: #25564a;
+  --ifm-color-primary-lighter: #2f6457;
+  --ifm-color-primary-lightest: #457c6e;
+  --ifm-code-font-size: 92%;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #7cc7ae;
+  --ifm-color-primary-dark: #68bea2;
+  --ifm-color-primary-darker: #5eba9c;
+  --ifm-color-primary-darkest: #469f82;
+  --ifm-color-primary-light: #90d0ba;
+  --ifm-color-primary-lighter: #9ad4c0;
+  --ifm-color-primary-lightest: #b8e1d3;
+}
+
+/* A picture of the window stands out from the page around it. */
+.markdown img {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 8px;
+  box-shadow: var(--ifm-global-shadow-lw);
+  cursor: zoom-in; /* a click opens it at full size: src/zoom.js */
+}
+
+/* A table with a long example scrolls sideways; its code stays on one line. */
+.markdown table code {
+  white-space: nowrap;
+}

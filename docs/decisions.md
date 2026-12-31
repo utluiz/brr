@@ -124,3 +124,12 @@ Smaller choices in AI assist:
 | D39 | Patterns from a model | **A request of its own, for any model the user has set up.** Small local models write patterns badly, so the tab serves best with a service; it is offered for all, since the engine checks every answer | [patterns](reference/ai.md#what-to-do-about-patterns) |
 
 **Implemented:** D37, D38, D39.
+
+## User guide
+
+| # | Decision | Choice | Detail |
+|---|---|---|---|
+| D42 | Where the guide is written | **Once, in `wiki/`, as the wiki of GitHub reads it; the website is built from the same files** with Docusaurus (MIT), which fails on a link, an anchor or a picture that leads nowhere. Alternative: pages written for the website and copied to the wiki, which drift apart | [user guide](reference/tooling.md#user-guide) |
+| D43 | When the guide is published | **With a release, by the release workflow:** the website to GitHub Pages and the pages to the wiki, so the guide describes the latest release. A candidate leaves both as they are. Alternative: at every push, which describes what nobody has downloaded | [on GitHub](../README.md#on-github) |
+
+**Implemented:** D42, D43. The two jobs that publish have not run: they need a release.

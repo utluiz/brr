@@ -6,6 +6,9 @@
 #      are built from it and tried (mise run package)
 #   3. the number is committed and tagged, and the downloads are published
 #      as a GitHub release
+#   4. the guide of that release goes to the website (GitHub Pages) and to
+#      the wiki (mise run docs, mise run docs:wiki). A candidate leaves both
+#      as they are: the guide describes the latest release.
 #
 # A number such as 1.2.0-rc.1 is a release candidate: GitHub shows it as a
 # pre-release, and it does not become the latest release.
@@ -64,6 +67,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+    outputs:
+      number: ${{ steps.version.outputs.number }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -129,3 +134,54 @@ jobs:
           # A candidate is a pre-release: it does not become the latest release.
           case "$NUMBER" in *-*) set -- "$@" --prerelease ;; esac
           gh release create "$@"
+
+  # The guide, as the release has it in wiki/. The release is published by
+  # now: a failure here leaves the guide of the release before.
+  website:
+    name: The guide, on the website
+    needs: release
+    if: ${{ !contains(needs.release.outputs.number, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write # GitHub Pages takes a site only from a run that proves which it is
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.release.outputs.number }}
+      - uses: jdx/mise-action@v5
+      - run: mise run docs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/build
+      - id: pages
+        uses: actions/deploy-pages@v5
+
+  wiki:
+    name: The guide, on the wiki
+    needs: release
+    if: ${{ !contains(needs.release.outputs.number, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the wiki is a repository beside this one
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.release.outputs.number }}
+      - name: The wiki as it is
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: .cache/wiki
+      - uses: jdx/mise-action@v5
+      - name: The pages of the release
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mise run docs:wiki

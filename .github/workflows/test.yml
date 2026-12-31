@@ -2,7 +2,8 @@
 # and release, call this one, thorough. By hand: Actions, test, Run
 # workflow, where clearing the box gives quick.
 #
-#   quick:    formatting, vet and the unit tests, on macOS, Windows and Linux
+#   quick:    formatting, vet and the unit tests, on macOS, Windows and Linux;
+#             the guide's website, built
 #   thorough: also the window check and the disk images, on two versions of
 #             macOS; the window check on Windows, and the Windows tests with
 #             their files on a network share; the Linux package, installed,
@@ -154,3 +155,14 @@ jobs:
           $env:GOTMPDIR = $env:RUNNER_TEMP   # the compiler keeps its own files off the share
           $env:TMP = $env:TEMP = '\\localhost\brr'
           mise exec -- go run ./tools/retry -- go test ./core/... ./gui/... ./cmd/brr/...
+
+  # The guide's website builds from the pages in wiki/: a link, an anchor or a
+  # picture of a page that leads nowhere fails it.
+  guide:
+    name: The guide
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: mise run docs

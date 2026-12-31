@@ -1,6 +1,6 @@
 # brr
 
-Bulk renaming goes **brr** (Bulk Rename Repeat). A bulk file renamer for macOS, Windows and Linux: one engine, driven by a CLI, a config file or a GUI. [Plan and status](docs/plan.md) · [architecture](docs/architecture.md) · [actions](docs/reference/actions.md)
+Bulk renaming goes **brr** (Bulk Rename Repeat). A bulk file renamer for macOS, Windows and Linux: one engine, driven by a CLI, a config file or a GUI. [User guide](https://utluiz.github.io/brr/) · [plan and status](docs/plan.md) · [architecture](docs/architecture.md) · [actions](docs/reference/actions.md)
 
 **Everything runs locally through `mise run <task>`.** No CI or cloud service is needed.
 
@@ -121,6 +121,21 @@ mise run package:untested   # every download, as package makes them, without try
 
 Not built: a Windows installer, signing and notarisation (`mise run sign`), and rpm, Flatpak or AppImage packages. [Detail](docs/reference/tooling.md#packaging)
 
+## User guide
+
+For whoever uses brr: the [website](https://utluiz.github.io/brr/) and the [wiki](https://github.com/utluiz/brr/wiki). The pages are written once, in [`wiki/`](wiki/), as the wiki reads them, and the website ([Docusaurus](https://docusaurus.io), in [`website/`](website/)) is built from the same files.
+
+```sh
+mise run docs:dev      # the website at http://localhost:3000/brr/; an edit in wiki/ shows at once
+mise run docs          # builds it into website/build/; a link, an anchor or a picture that leads nowhere fails it
+mise run docs:shots    # takes the pictures again from the app, into wiki/images/ (macOS; no window opens)
+```
+
+- **A new page** is a file in `wiki/` and a line in [`_Sidebar.md`](wiki/_Sidebar.md). A link to another page is its file name: `[Tokens](Tokens)`.
+- **A new picture** is an entry in [`website/shots/tour.js`](website/shots/tour.js).
+- **These tasks download:** Node and the website's packages, when one of them first runs.
+- **Published with a release,** [on GitHub](#on-github). [Detail](docs/reference/tooling.md#user-guide)
+
 ## On GitHub
 
 The workflows in [`.github/workflows/`](.github/workflows/) call the same tasks. The repo is public, so GitHub's runners are free.
@@ -129,12 +144,13 @@ The workflows in [`.github/workflows/`](.github/workflows/) call the same tasks.
 |---|---|
 | Push to the main branch, pull request | Every test: `check` and `test` on macOS, Windows and Linux; `test:window` and `test:volumes` on macOS 15 (Intel) and 26; `test:window` on Windows, and the Windows tests on a network share; on Ubuntu 24.04 and 26.04 the `.deb`, installed, and `test:window`. A **snapshot**: the downloads of that commit, kept 14 days (Actions → the run → Artifacts) |
 | By hand: Actions → **test** → Run workflow | Every test, on the chosen branch |
-| By hand: Actions → **release** → Run workflow | Every test, then the number in `VERSION` goes up (patch, minor or major, as chosen) or is set to the number typed, `package`, a commit and tag `v1.2.3`, and a GitHub release with the downloads |
+| By hand: Actions → **release** → Run workflow | Every test, then the number in `VERSION` goes up (patch, minor or major, as chosen) or is set to the number typed, `package`, a commit and tag `v1.2.3`, and a GitHub release with the downloads. Then the [user guide](#user-guide) of the release goes to the website and the wiki |
 
 - **A test command that fails runs again on GitHub,** up to three times in all, and a run that passed only then carries a warning: [`tools/retry`](tools/retry/main.go). On a developer's machine it runs once; `BRR_TEST_ATTEMPTS=3 mise run test` does the same there.
 - **A window check that fails leaves its evidence:** Actions → the run → Artifacts → `window-check-<system>` holds the pictures of the steps and, for a step that failed, a picture of the window and the state of the page; on Windows, the state of the page alone ([dev loop](docs/reference/tooling.md#dev-loop)).
 - **A release publishes nothing if a step fails.** It runs on the main branch only; the "keep" option releases the number in `VERSION` unchanged.
 - **Release candidates:** a number typed in the form's version field takes the place of the choice, and one such as `1.2.0-rc.1` is a candidate, which GitHub shows as a pre-release. From a candidate, "patch" gives its release, `1.2.0`.
+- **The guide follows a release, not a candidate.** Set up once: Settings → Pages → Source: **GitHub Actions**, and the first page of the wiki, made by hand, which the release replaces. A push builds the website with the tests and publishes nothing.
 - **Release notes:** the text of the form's notes field, then the commits made on the main branch since the last release, then GitHub's list of merged pull requests and contributors. For a release, the last release is the one before its candidates.
 
 ## More

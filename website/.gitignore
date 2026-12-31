@@ -1,0 +1,5 @@
+node_modules/
+build/
+.docusaurus/
+# Copied from assets/icon/ when the site is built.
+static/img/logo.svg

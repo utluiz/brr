@@ -179,3 +179,40 @@ run = [
   "GOOS=windows GOARCH=amd64 go test -c -o dist/windows-tests/ ./core/ ./panels/ ./gui/ ./platform/ ./platform/clitool/ ./platform/launch/ ./cmd/brr/",
   "echo 'Copy dist/windows-tests/*.exe to Windows and run each one'",
 ]
+
+# The guide for whoever uses brr. Its pages are written once, in wiki/, as the
+# wiki of GitHub reads them, and the website in website/ (Docusaurus) is built
+# from the same files. Node is a tool of these tasks alone, fetched when one of
+# them first runs, so no other task waits for it.
+[tasks.docs]
+description = "Build the guide's website from the pages in wiki/ into website/build/. A link, an anchor or a picture that leads nowhere fails it"
+dir = "{{config_root}}/website"
+tools = { node = "24" }
+run = [
+  "[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --ignore-scripts --no-audit --no-fund",
+  "npm run build",
+]
+
+[tasks."docs:dev"]
+description = "Show the guide's website at http://localhost:3000/brr/ while it is written: an edit in wiki/ shows at once"
+dir = "{{config_root}}/website"
+tools = { node = "24" }
+run = [
+  "[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --ignore-scripts --no-audit --no-fund",
+  "npm start",
+]
+
+[tasks."docs:shots"]
+description = "Take the guide's pictures again, into wiki/images/, from the app as this source builds it, on a made-up home folder. macOS only; no window opens. mise run docs:shots tokens ai takes those two alone"
+env = { GOCACHE = "{{config_root}}/.cache/go-build", GOMODCACHE = "{{config_root}}/.cache/go-mod", GOFLAGS = "{{vars.goflags}}", CGO_ENABLED = "{{vars.cgo}}", MACOSX_DEPLOYMENT_TARGET = "13.0", CGO_CFLAGS = "-O2 -mmacosx-version-min=13.0", CGO_LDFLAGS = "-mmacosx-version-min=13.0" }
+# The pictures to take, and what is on screen in each, are in website/shots/tour.js.
+run = [
+  "go build -o .cache/docs/brr ./cmd/brr",
+  "go build -o .cache/docs/brr-gui ./cmd/brr-gui",
+  "sh website/shots/demo.sh {{config_root}}/.cache/docs {{config_root}}/.cache/docs/brr",
+  "swift website/shots/shots.swift {{config_root}}/.cache/docs/brr-gui {{config_root}}/.cache/docs wiki/images",
+]
+
+[tasks."docs:wiki"]
+description = "Send the pages in wiki/ to the wiki of the repository on GitHub, in place of what it holds. The release workflow runs it"
+run = "sh website/wiki.sh"

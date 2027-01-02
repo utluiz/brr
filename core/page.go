@@ -5,8 +5,10 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -195,30 +197,40 @@ func (r textRow) middle() float64 { return (r.top + r.bottom) / 2 }
 // pageLines is the lines of a page, each one once: those of the whole
 // page, and those of the strips that the whole page does not have. A line
 // that the edge of its strip cuts is left out: half a line reads as
-// anything.
-func pageLines(read TextRead) []TextLine {
+// anything. For each line added from a strip, keep its original row
+// for measuring the space beside a number (see clearance).
+func pageLines(read TextRead) ([]TextLine, map[TextLine][]TextLine) {
 	if len(read.Parts) == 0 {
-		return nil
+		return nil, nil
 	}
-	lines := append([]TextLine(nil), read.Parts[0]...)
+	lines := slices.Clone(read.Parts[0])
+	stripRows := make(map[TextLine][]TextLine)
 	const cut = 0.004
 	for n, part := range read.Parts[1:] {
 		if n+1 >= len(pageParts) {
 			break
 		}
 		strip := pageParts[n+1]
+		var uncut []TextLine
 		for _, line := range part {
 			inner := line.Y+line.H >= strip.Y+strip.H-cut // the strip at the top ends inside the page
 			if strip.Y > 0 {
 				inner = line.Y <= strip.Y+cut
 			}
-			if inner || overlaps(line, lines) {
-				continue
+			if !inner {
+				uncut = append(uncut, line)
 			}
-			lines = append(lines, line)
+		}
+		for _, row := range textRows(uncut) {
+			for _, line := range row.lines {
+				if !overlaps(line, lines) {
+					lines = append(lines, line)
+					stripRows[line] = row.lines
+				}
+			}
 		}
 	}
-	return lines
+	return lines, stripRows
 }
 
 // overlaps reports whether a line covers the place of one of the others:
@@ -304,7 +316,7 @@ func rowPitch(rows []textRow) float64 {
 // the bottom third of the picture, and is not much smaller than the text
 // of the page: a few strokes of a drawing read as "11" are neither.
 func pageCandidates(read TextRead) []pageCandidate {
-	lines := pageLines(read)
+	lines, stripRows := pageLines(read)
 	usual := lineHeight(lines)
 	rows := textRows(lines)
 	pitch := rowPitch(rows)
@@ -323,12 +335,17 @@ func pageCandidates(read TextRead) []pageCandidate {
 		// beyond it stands apart.
 		apart := 2.0
 		if at.inner >= 0 && at.inner < len(rows) {
+			gap := abs(rows[at.inner].middle() - row.middle())
 			apart = 0
 			if pitch > 0 {
-				apart = abs(rows[at.inner].middle()-row.middle()) / pitch
+				apart = gap / pitch
+			} else if gap > 0.25 && (row.middle() < 0.1 || row.middle() > 0.9) {
+				// With too few rows to measure the usual spacing, only
+				// trust a gap over a quarter of the page at its outer tenth.
+				apart = 2
 			}
 		}
-		for n, line := range row.lines {
+		for _, line := range row.lines {
 			text := strings.TrimSpace(line.Text)
 			if middle := line.Y + line.H/2; (middle > 0.3 && middle < 0.7) || line.H < 0.007 || line.H < usual/2 {
 				continue
@@ -341,7 +358,7 @@ func pageCandidates(read TextRead) []pageCandidate {
 				said := pageLabelled.FindStringSubmatch(text)
 				number, c.score = said[1]+said[2], 10
 			case pageBare.MatchString(text):
-				if len(row.lines) > 1 && clearance(read, row.lines, n) < 1.5 {
+				if clearance(read, line, row.lines, stripRows[line]) < 1.5 {
 					continue // a piece of a line of text, not a number by itself
 				}
 				number, c.score, bare = pageBare.FindStringSubmatch(text)[1], 6, true
@@ -408,15 +425,26 @@ func (p *PageRead) with(more *PageRead) *PageRead {
 // clearance is the space between a line and the nearest other one of its
 // row, in heights of the line: a word space is a fraction of one, the
 // space beside a running head is several.
-func clearance(read TextRead, row []TextLine, n int) float64 {
-	line := row[n]
+func clearance(read TextRead, line TextLine, row, stripRow []TextLine) float64 {
+	// A word can have a wider box on the whole page than in the strip.
+	// Use the boxes read with the number, keeping any other words the
+	// strip missed so that a number in the text cannot stand alone.
+	if len(stripRow) > 0 {
+		near := slices.Clone(stripRow)
+		for _, other := range row {
+			if !overlaps(other, stripRow) {
+				near = append(near, other)
+			}
+		}
+		row = near
+	}
 	wide := 0.7 // a page is taller than it is wide
 	if read.Width > 0 && read.Height > 0 {
 		wide = float64(read.Width) / float64(read.Height)
 	}
-	nearest := 1.0
-	for i, other := range row {
-		if i != n {
+	nearest := math.Inf(1) // a number alone has no neighbour
+	for _, other := range row {
+		if other != line {
 			nearest = min(nearest, max(other.X-(line.X+line.W), line.X-(other.X+other.W), 0))
 		}
 	}

@@ -91,6 +91,14 @@ func TestThePageNumberIsTheNumberInTheMargin(t *testing.T) {
 		{"a page of text alone has none", scanOf(nil), ""},
 		{"a page with nothing on it has none", TextRead{Width: 1700, Height: 2700, Parts: [][]TextLine{nil, nil, nil}}, ""},
 		{"a page with its number alone", TextRead{Width: 1700, Height: 2700, Parts: [][]TextLine{{printed("7", 0.48, bottom)}}}, "7"},
+		{"a copybook with only instructions and a footer",
+			TextRead{Parts: [][]TextLine{{printed("Copy the poem below.", 0.06, 0.04), printed("Elizabeth Coatsworth 63", 0.68, 0.97)}}}, "63"},
+		{"a running head far above two lines of text",
+			TextRead{Parts: [][]TextLine{{printed("64 Elizabeth Coatsworth", 0.06, top), printed("A poem", 0.4, 0.40), printed("The first line", 0.3, 0.43)}}}, "64"},
+		{"two close lines in the margin",
+			TextRead{Parts: [][]TextLine{{printed("Copy the poem", 0.1, 0.90), printed("from exercise 63", 0.1, bottom)}}}, ""},
+		{"an isolated line away from the edge",
+			TextRead{Parts: [][]TextLine{{printed("Copy the poem", 0.1, top), printed("from exercise 63", 0.1, 0.75)}}}, ""},
 		{"a word for a page and a number", scanOf([]TextLine{printed("Page 12 of 300", 0.4, bottom)}), "12"},
 		{"a word, a number and a stroke", scanOf([]TextLine{printed("Page 12/300", 0.4, bottom)}), "12"},
 		{"a short word and a dot", scanOf([]TextLine{printed("p. 7", 0.45, bottom)}), "7"},
@@ -115,6 +123,35 @@ func TestThePageNumberIsTheNumberInTheMargin(t *testing.T) {
 			if got := numberOf(scanOf([]TextLine{printed(text, 0.4, bottom)})); got != "12" {
 				t.Errorf("%q: got %q, want 12", text, got)
 			}
+		}
+	}
+}
+
+func TestPageNumberSpacingInAStrip(t *testing.T) {
+	// The whole page missed the number and put the left edge of the
+	// author's name too far to the left. Only the strip saw both.
+	author := TextLine{Text: "Kobert Louis Stevenson", X: 0.083, Y: 0.968, W: 0.197, H: 0.0088}
+	name := TextLine{Text: "Kobert Louls Stevenson", X: 0.102, Y: 0.967, W: 0.177, H: 0.010}
+	number := TextLine{Text: "14", X: 0.057, Y: 0.967, W: 0.019, H: 0.010}
+	footer := func(whole, strip []TextLine) TextRead {
+		return TextRead{Width: 2479, Height: 3229, Parts: [][]TextLine{whole, nil, strip}}
+	}
+	for _, c := range []struct {
+		name string
+		read TextRead
+		want string
+	}{
+		{"number on the left", footer([]TextLine{author}, []TextLine{number, name}), "14"},
+		{"the order of the strip does not matter", footer([]TextLine{author}, []TextLine{name, number}), "14"},
+		{"number on the right at the top", scanOf([]TextLine{printed("Running head", 0.6, top)},
+			[]TextLine{printed("Running head", 0.55, top), printed("15", 0.76, top)}, nil), "15"},
+		{"the strip shows the number belongs to the words", footer([]TextLine{name}, []TextLine{number, author}), ""},
+		{"the strip missed the nearby words", footer([]TextLine{author}, []TextLine{number}), ""},
+		{"the whole page saw another word in the gap", footer([]TextLine{author, printed("a", 0.079, 0.967)}, []TextLine{number, name}), ""},
+		{"the strip cannot move a number read on the whole page", footer([]TextLine{number, author}, []TextLine{number, name}), ""},
+	} {
+		if got := numberOf(c.read); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}
 }
